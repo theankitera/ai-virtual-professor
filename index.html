@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>AI Virtual Professor — Phase 1</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+      :root{
+        --bg:#e9edf5; --bg-deep:#0a1730; --panel:#ffffff; --panel-2:#f2f5fb;
+        --ink:#0c1a36; --ink-soft:#33436b; --muted:#5b6b8f;
+        --line:#cfd8ec; --line-strong:#aebadd;
+        --amber:#b97a00; --amber-bright:#f5a800; --amber-soft:#fdf0d3;
+        --navy:#0a1730; --navy-2:#10234d; --navy-ink:#eef2fc; --navy-muted:#a9b8dc;
+        --good:#0d7a4a; --good-bg:#dcf5e8;
+        --bad:#b3261e; --bad-bg:#fbe3e1;
+        --warn-bg:#fdf0d3; --warn-ink:#7a5200;
+        --chip:#e3e9f6;
+        --shadow:0 10px 30px rgba(10,23,48,.12);
+        --radius:14px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#060f22; --panel:#0c1c3d; --panel-2:#0a1730;
+          --ink:#eef2fc; --ink-soft:#c3cfee; --muted:#93a5cc;
+          --line:#22386b; --line-strong:#33509a;
+          --amber:#ffb020; --amber-bright:#ffb020; --amber-soft:#2a2003;
+          --good:#3ddc97; --good-bg:#0a2e21;
+          --bad:#ff8a80; --bad-bg:#3a1214;
+          --warn-bg:#2a2003; --warn-ink:#ffcf5c;
+          --chip:#14295a;
+          --shadow:0 10px 30px rgba(0,0,0,.45);
+        }
+      }
+      *{ box-sizing:border-box; }
+      html{ scroll-behavior:smooth; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size:17px; line-height:1.55;
+      }
+      button, input, textarea, select{ font:inherit; }
+      button{ min-height:44px; cursor:pointer; }
+      .mono{ font-family:"IBM Plex Mono", ui-monospace, monospace; }
+
+      /* ---------- Top bar ---------- */
+      .topbar{
+        background:var(--navy); color:var(--navy-ink);
+        border-bottom:4px solid var(--amber-bright);
+      }
+      .topbar-in{
+        max-width:1360px; margin:0 auto; padding:18px 22px;
+        display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between;
+      }
+      .brand{ display:flex; gap:14px; align-items:center; min-width:0; }
+      .brand-mark{
+        width:52px; height:52px; flex:0 0 auto; border-radius:12px;
+        background:var(--amber-bright); color:#0a1730;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .brand h1{ margin:0; font-size:clamp(22px,3.4vw,32px); font-weight:800; letter-spacing:.2px; line-height:1.1; }
+      .brand p{ margin:2px 0 0; color:var(--navy-muted); font-size:15px; }
+      .status-chips{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+      .chip{
+        display:inline-flex; align-items:center; gap:8px;
+        padding:8px 14px; border-radius:999px; font-size:14px; font-weight:600;
+        background:var(--chip); color:var(--ink); border:1px solid var(--line);
+      }
+      .chip .dot{ width:9px; height:9px; border-radius:50%; background:var(--good); flex:0 0 auto; }
+      .chip.demo{ background:#14295a; color:#ffd97a; border-color:#33509a; }
+      .chip.demo .dot{ background:var(--amber-bright); }
+      .chip.groq{ background:transparent; color:var(--navy-muted); border:1px dashed #4a639f; font-weight:500; }
+      @media (prefers-color-scheme: light){
+        .chip.demo{ background:#10234d; }
+        .chip.groq{ color:#a9b8dc; border-color:#4a639f; }
+      }
+
+      /* ---------- Pipeline strip ---------- */
+      .pipe{
+        max-width:1360px; margin:0 auto; padding:16px 22px 4px;
+      }
+      .pipe-steps{
+        display:flex; flex-wrap:wrap; gap:8px; align-items:stretch;
+      }
+      .pipe-step{
+        flex:1 1 150px; background:var(--panel); border:1px solid var(--line);
+        border-radius:var(--radius); padding:10px 14px; box-shadow:var(--shadow);
+      }
+      .pipe-step b{ display:block; font-size:15px; }
+      .pipe-step span{ font-size:13.5px; color:var(--muted); }
+      .pipe-step .num{
+        display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:12px;
+        color:var(--amber); font-weight:600; margin-bottom:2px;
+      }
+      .pipe-stats{
+        margin-top:10px; font-size:14px; color:var(--muted);
+        display:flex; flex-wrap:wrap; gap:6px 22px;
+      }
+      .pipe-stats b{ color:var(--ink); font-family:"IBM Plex Mono",monospace; font-weight:600; }
+
+      /* ---------- Layout ---------- */
+      .layout{
+        max-width:1360px; margin:0 auto; padding:18px 22px 30px;
+        display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:20px; align-items:start;
+      }
+      @media (max-width: 980px){ .layout{ grid-template-columns:minmax(0,1fr); } }
+      .col{ display:flex; flex-direction:column; gap:20px; min-width:0; }
+      .card{
+        background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+        box-shadow:var(--shadow); padding:20px 22px;
+      }
+      .card h2{ margin:0 0 4px; font-size:21px; font-weight:800; }
+      .card .sub{ margin:0 0 14px; color:var(--muted); font-size:14.5px; }
+      .card-head{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+      .tag{
+        font-size:12.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+        color:var(--amber); font-family:"IBM Plex Mono",monospace;
+      }
+
+      /* ---------- Ask ---------- */
+      .ask-row{ display:flex; gap:10px; }
+      .ask-row input{
+        flex:1 1 auto; min-width:0; min-height:52px; padding:12px 16px;
+        border:2px solid var(--line-strong); border-radius:12px;
+        background:var(--panel-2); color:var(--ink); font-size:17px;
+      }
+      .ask-row input:focus{ outline:3px solid var(--amber-bright); outline-offset:1px; border-color:var(--amber); }
+      .btn{
+        border:0; border-radius:12px; padding:10px 22px; font-weight:700; font-size:16px;
+        background:var(--amber-bright); color:#191104;
+        display:inline-flex; align-items:center; gap:8px; justify-content:center;
+      }
+      .btn:hover{ filter:brightness(1.07); }
+      .btn:disabled{ opacity:.55; cursor:wait; }
+      .btn.ghost{
+        background:transparent; color:var(--ink); border:2px solid var(--line-strong);
+      }
+      .btn.small{ min-height:38px; padding:6px 14px; font-size:14.5px; border-radius:10px; }
+      .samples{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+      .samples button{
+        min-height:38px; padding:6px 13px; border-radius:999px; font-size:14px;
+        background:var(--panel-2); color:var(--ink-soft); border:1px solid var(--line);
+      }
+      .samples button:hover{ border-color:var(--amber); color:var(--ink); }
+
+      /* ---------- Answer ---------- */
+      .empty-note{ color:var(--muted); font-size:16px; padding:10px 0 4px; }
+      .badges{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+      .badge{
+        display:inline-flex; align-items:center; gap:7px; padding:6px 13px; border-radius:999px;
+        font-size:14px; font-weight:700;
+      }
+      .badge.high{ background:var(--good-bg); color:var(--good); }
+      .badge.partial{ background:var(--warn-bg); color:var(--warn-ink); }
+      .badge.miss{ background:var(--bad-bg); color:var(--bad); }
+      .badge.neutral{ background:var(--chip); color:var(--ink-soft); }
+      .seg{
+        border:1px solid var(--line); border-left:5px solid var(--amber-bright);
+        border-radius:10px; padding:13px 16px; margin-bottom:10px; background:var(--panel-2);
+        opacity:0; transform:translateY(8px); transition:opacity .35s ease, transform .35s ease;
+      }
+      .seg.on{ opacity:1; transform:none; }
+      .seg .seg-meta{
+        display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:5px;
+        font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted);
+      }
+      .seg .seg-meta .act{ color:var(--amber); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+      .seg p{ margin:0; font-size:16.5px; }
+      @media (prefers-reduced-motion: reduce){
+        .seg{ transition:none; transform:none; }
+        html{ scroll-behavior:auto; }
+      }
+      .refusal{
+        border:2px solid var(--bad); background:var(--bad-bg); border-radius:12px; padding:18px;
+      }
+      .refusal h3{ margin:0 0 6px; font-size:19px; color:var(--bad); }
+      .refusal p{ margin:0; font-size:16px; }
+      .sources{ margin-top:16px; }
+      .sources h3{ margin:0 0 8px; font-size:15px; font-weight:700; }
+      .src-list{ display:flex; flex-direction:column; gap:8px; }
+      .src-btn{
+        text-align:left; width:100%; min-height:44px; padding:10px 14px; border-radius:10px;
+        background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
+        display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; font-size:15px;
+      }
+      .src-btn:hover{ border-color:var(--amber); }
+      .src-btn .pg{ font-family:"IBM Plex Mono",monospace; color:var(--amber); font-weight:600; }
+      .src-btn .tp{ color:var(--muted); font-size:14px; }
+      details.json-box{ margin-top:16px; border:1px solid var(--line); border-radius:10px; }
+      details.json-box summary{
+        padding:10px 14px; cursor:pointer; font-weight:700; font-size:15px; min-height:44px;
+        display:flex; align-items:center;
+      }
+      details.json-box pre{
+        margin:0; padding:14px; overflow:auto; max-height:380px;
+        font-family:"IBM Plex Mono",monospace; font-size:12.8px; line-height:1.5;
+        background:var(--panel-2); border-top:1px solid var(--line); border-radius:0 0 10px 10px;
+      }
+
+      /* ---------- Board ---------- */
+      .board-card{ background:var(--navy); color:var(--navy-ink); border-color:#22386b; position:sticky; top:16px; }
+      @media (max-width:980px){ .board-card{ position:static; } }
+      .board-card h2{ color:#fff; }
+      .board-card .sub{ color:var(--navy-muted); }
+      .board-card .tag{ color:var(--amber-bright); }
+      .board{
+        background:#071228; border:1px solid #22386b; border-radius:10px;
+        min-height:300px; padding:18px; font-size:17px;
+      }
+      .board .b-empty{ color:#5f74a3; font-size:15.5px; }
+      .b-item{ margin-bottom:12px; opacity:0; transform:translateY(6px); transition:opacity .3s ease, transform .3s ease; }
+      .b-item.on{ opacity:1; transform:none; }
+      @media (prefers-reduced-motion: reduce){ .b-item{ transition:none; transform:none; } }
+      .b-item.heading{ font-size:21px; font-weight:800; color:#fff; border-bottom:2px solid var(--amber-bright); padding-bottom:6px; }
+      .b-item.point{ padding-left:20px; position:relative; color:#dbe5fa; }
+      .b-item.point::before{ content:"•"; position:absolute; left:4px; color:var(--amber-bright); font-weight:800; }
+      .b-item.formula{
+        font-family:"IBM Plex Mono",monospace; background:#0d2148; border:1px solid #33509a;
+        border-radius:8px; padding:10px 14px; color:#ffcf5c; font-size:16.5px; overflow-x:auto; white-space:nowrap;
+      }
+      .b-item.example{ background:#0d2148; border-radius:8px; padding:10px 14px; color:#dbe5fa; font-size:15.5px; }
+      .b-item.example b{ color:var(--amber-bright); }
+      .board-actions{ margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
+      .board-actions .btn.ghost{ color:var(--navy-ink); border-color:#4a639f; }
+
+      /* ---------- Retrieval inspector ---------- */
+      .chunk-hit{ border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:var(--panel-2); }
+      .chunk-hit .ch-head{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:baseline; margin-bottom:8px; }
+      .chunk-hit .ch-head b{ font-size:15.5px; }
+      .chunk-hit .ch-head span{ font-size:13.5px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .score-row{ display:grid; grid-template-columns:86px 1fr 52px; gap:10px; align-items:center; font-size:13px; margin-top:4px; }
+      .score-row label{ color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .score-row .val{ font-family:"IBM Plex Mono",monospace; text-align:right; font-weight:600; }
+      .bar{ height:8px; border-radius:99px; background:var(--chip); overflow:hidden; }
+      .bar i{ display:block; height:100%; background:var(--amber-bright); border-radius:99px; }
+      .bar i.vec{ background:#5b8cff; }
+      .bar i.fin{ background:var(--good); }
+      @media (prefers-color-scheme: light){ .bar i.vec{ background:#2f5fd0; } }
+
+      /* ---------- Notes library ---------- */
+      .upload-row{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:6px; }
+      .upload-label-text{ display:block; font-weight:700; font-size:15.5px; margin-bottom:6px; }
+      input[type="file"]{
+        min-height:52px; max-width:100%; padding:8px 10px;
+        border:2px dashed var(--line-strong); border-radius:12px;
+        background:var(--panel-2); color:var(--ink); font-size:15px;
+      }
+      input[type="file"]::file-selector-button{
+        min-height:40px; padding:8px 16px; margin-right:10px;
+        border:0; border-radius:9px; background:var(--navy); color:#fff;
+        font-family:inherit; font-weight:700; font-size:15px; cursor:pointer;
+      }
+      @media (prefers-color-scheme: dark){
+        input[type="file"]::file-selector-button{ background:var(--amber-bright); color:#191104; }
+      }
+      .upload-note{ font-size:14px; color:var(--muted); }
+      .upload-msg{ font-size:14.5px; margin:8px 0 0; min-height:1.4em; }
+      .upload-msg.ok{ color:var(--good); font-weight:600; }
+      .upload-msg.err{ color:var(--bad); font-weight:600; }
+      .notes-scroll{ max-height:520px; overflow:auto; margin-top:12px; padding-right:4px; }
+      .unit-title{ font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--amber); margin:16px 0 8px; font-family:"IBM Plex Mono",monospace; }
+      .unit-title:first-child{ margin-top:2px; }
+      .note-chunk{
+        border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:9px; background:var(--panel-2);
+        transition:border-color .3s, box-shadow .3s;
+      }
+      .note-chunk.flash{ border-color:var(--amber-bright); box-shadow:0 0 0 3px var(--amber-soft); }
+      .note-chunk .nc-head{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; margin-bottom:5px; }
+      .note-chunk .nc-head b{ font-size:15.5px; }
+      .note-chunk .nc-head span{ font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .note-chunk p{ margin:0; font-size:14.5px; color:var(--ink-soft); }
+
+      /* ---------- Grounding tests ---------- */
+      .tests{ max-width:1360px; margin:0 auto; padding:0 22px 34px; }
+      .test-summary{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+      .test-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; }
+      .test-item{
+        border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:var(--panel-2);
+        display:flex; flex-direction:column; gap:8px;
+      }
+      .test-item p{ margin:0; font-size:15.5px; font-weight:600; }
+      .test-item .t-foot{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-top:auto; }
+      .expect{ font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; }
+      .expect.in{ background:var(--good-bg); color:var(--good); }
+      .expect.out{ background:var(--bad-bg); color:var(--bad); }
+      .result{ font-size:13.5px; font-family:"IBM Plex Mono",monospace; color:var(--muted); }
+      .result.pass{ color:var(--good); font-weight:700; }
+      .result.fail{ color:var(--bad); font-weight:700; }
+      .test-item .run-one{
+        min-height:38px; padding:6px 14px; border-radius:9px; font-size:14px; font-weight:700;
+        background:transparent; border:2px solid var(--line-strong); color:var(--ink);
+      }
+      footer{
+        max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
+        display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-in">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg>
+          </div>
+          <div>
+            <h1>AI Virtual Professor</h1>
+            <p>Phase 1 — Brain &amp; Accuracy · Sirf notes se jawab, hawa mein kuch nahi</p>
+          </div>
+        </div>
+        <div class="status-chips">
+          <span class="chip demo"><span class="dot"></span>DEMO MODE — Offline</span>
+          <span class="chip groq">Groq key lagate hi live AI on ho jayega</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="pipe" aria-label="RAG pipeline">
+      <div class="pipe-steps">
+        <div class="pipe-step"><span class="num">STEP 1</span><b>Notes Upload</b><span>PDF / TXT — sample DBMS notes pehle se loaded</span></div>
+        <div class="pipe-step"><span class="num">STEP 2</span><b>Smart Chunking</b><span>Headings ke hisaab se 300–500 token chunks + metadata</span></div>
+        <div class="pipe-step"><span class="num">STEP 3</span><b>Hybrid Search</b><span>BM25 keyword + vector similarity, phir reranking</span></div>
+        <div class="pipe-step"><span class="num">STEP 4</span><b>Structured Answer</b><span>Segments JSON — spoken text + board content + sources</span></div>
+      </div>
+      <div class="pipe-stats">
+        <span>Notes chunks: <b id="statChunks">–</b></span>
+        <span>Avg chunk size: <b id="statTokens">–</b></span>
+        <span>Last query time: <b id="statTime">–</b></span>
+        <span>Top match score: <b id="statScore">–</b></span>
+      </div>
+    </section>
+
+    <main class="layout">
+      <div class="col">
+        <!-- ASK -->
+        <section class="card" aria-label="Sawal poochho">
+          <div class="card-head">
+            <div>
+              <span class="tag">Ask the Professor</span>
+              <h2>Sawal poochho</h2>
+            </div>
+          </div>
+          <p class="sub">DBMS ke notes se hi jawab milega. Notes mein nahi hai to professor saaf mana kar dega — guess nahi karega.</p>
+          <form class="ask-row" id="askForm">
+            <input id="askInput" type="text" autocomplete="off" placeholder="e.g. Normalization kya hota hai?" aria-label="Apna sawal likho" />
+            <button class="btn" type="submit" id="askBtn">Poochho →</button>
+          </form>
+          <div class="samples" id="sampleChips" aria-label="Sample sawal"></div>
+        </section>
+
+        <!-- ANSWER -->
+        <section class="card" aria-label="Jawab" id="answerCard">
+          <div class="card-head">
+            <div>
+              <span class="tag">Professor ka Jawab</span>
+              <h2>Answer Segments</h2>
+            </div>
+            <button class="btn ghost small" id="replayBtn" type="button" hidden>↻ Replay lesson</button>
+          </div>
+          <div id="answerBody">
+            <p class="empty-note">Upar sawal likho ya koi sample sawal chuno — jawab yahan segment-by-segment aayega, bilkul class ki tarah: pehle samjhaya jayega, phir board par key points likhe jayenge.</p>
+          </div>
+        </section>
+
+        <!-- RETRIEVAL -->
+        <section class="card" aria-label="Retrieval detail" id="retrievalCard" hidden>
+          <span class="tag">Under the Hood</span>
+          <h2>Retrieved Chunks — Hybrid Search + Rerank</h2>
+          <p class="sub">Har sawal par notes ke saare chunks score hote hain. Neeche top chunks ke BM25 (keyword) aur vector (meaning) scores dikhte hain — final score dono ka combination + heading bonus ke saath rerank kiya gaya hai. Sirf top chunks hi answer banane mein use hote hain.</p>
+          <div id="retrievalBody"></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <!-- BOARD -->
+        <section class="card board-card" aria-label="Board preview">
+          <div class="card-head">
+            <div>
+              <span class="tag">Smart Board</span>
+              <h2>Board Preview</h2>
+            </div>
+          </div>
+          <p class="sub">Professor jo bolta hai, board par sirf key points, formulas aur examples likhta hai — wahi yahan segment ke saath-saath appear hota hai.</p>
+          <div class="board" id="board"><p class="b-empty">Board khaali hai — sawal poochhte hi yahan likhna shuru hoga.</p></div>
+          <div class="board-actions">
+            <button class="btn ghost small" id="clearBoardBtn" type="button">Board saaf karo</button>
+          </div>
+        </section>
+
+        <!-- NOTES -->
+        <section class="card" aria-label="Notes library">
+          <span class="tag">Knowledge Base</span>
+          <h2>Notes Library</h2>
+          <p class="sub">Sample <b>DBMS notes</b> pehle se chunk karke loaded hain. Apni PDF ya TXT notes upload karo — wo bhi headings ke hisaab se chunk hokar isi library mein jud jayengi, aur professor unse bhi jawab dene lagega.</p>
+          <div class="upload-row">
+            <div>
+              <label class="upload-label-text" for="fileInput">Notes upload karo</label>
+              <input type="file" id="fileInput" accept=".pdf,.txt,.md" />
+            </div>
+            <span class="upload-note">PDF (browser mein parse hoga) ya .txt / .md file chuno</span>
+          </div>
+          <p class="upload-msg" id="uploadMsg" role="status"></p>
+          <div class="notes-scroll" id="notesList"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- GROUNDING TESTS -->
+    <section class="tests">
+      <div class="card">
+        <span class="tag">Accuracy Proof</span>
+        <h2>Grounding Test — 25 Sawal</h2>
+        <p class="sub">20 sawal DBMS syllabus ke andar ke hain — sabke jawab notes se aane chahiye. 5 sawal syllabus ke bahar ke hain — professor ko un sab par <b>saaf mana</b> karna chahiye. Yahi strict grounding ka asli test hai.</p>
+        <div class="test-summary">
+          <button class="btn" id="runAllBtn" type="button">▶ Saare 25 test chalao</button>
+          <span class="chip" id="testScore">Abhi test nahi chala</span>
+        </div>
+        <div class="test-grid" id="testGrid"></div>
+      </div>
+    </section>
+
+    <footer>
+      <span>AI Virtual Professor · Phase 1 — RAG brain, strict grounding, structured JSON answers</span>
+      <span>Phase 2: Voice + Board Sync · Phase 3: 3D Professor · Phase 4: Mic + Quiz</span>
+    </footer>
+
+    <script>
+    "use strict";
+    /* ============================================================
+       SAMPLE DBMS NOTES — pre-loaded, chunked by heading.
+       Har chunk: metadata (file, page, unit, heading) + text.
+       ============================================================ */
+    var SAMPLE_FILE = "DBMS_Notes.pdf";
+    var CHUNKS = [
+      {id:"c1", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 1 · Introduction", page:1, heading:"What is a DBMS", topic:"intro-dbms",
+       text:"A Database Management System (DBMS) is software that stores, organizes and manages data in a structured way so that many users and applications can access it safely at the same time. Examples include MySQL, PostgreSQL, Oracle and MongoDB. A database is the collection of related data, and the DBMS is the software layer between the user and the database. The DBMS provides data definition, data manipulation, security, backup and recovery, and concurrency control. Instead of every application managing its own files, all data lives in one central system with controlled access. The DBMS also hides the complexity of physical storage from users: they work with tables and queries instead of files and memory addresses. A typical DBMS has several components: a storage manager that handles files on disk, a query processor that parses and optimizes SQL, a transaction manager that ensures ACID properties, and a buffer manager that caches data in memory for speed. Users interact with the DBMS at different levels — end users run applications, application programmers write code that embeds SQL, and the database administrator (DBA) designs schemas, creates users, tunes performance and manages backups. Because data is shared, the DBMS also records metadata — data about data — in a system catalog or data dictionary, which stores table names, column types, constraints and user permissions. This central control is what makes a DBMS more powerful than a simple collection of files: one system enforces the rules for everyone, so data stays consistent, secure and available even when hundreds of users connect at the same time. Modern DBMS software also supports distributed databases, replication and cloud deployment, but the core ideas of shared, controlled, structured data access remain the same."},
+      {id:"c2", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 1 · Introduction", page:2, heading:"DBMS vs File Processing System", topic:"file-vs-dbms",
+       text:"In a traditional file processing system, each application keeps its own separate files, which causes data redundancy (the same data stored many times), inconsistency, data isolation, and difficulty in enforcing integrity constraints. A DBMS removes these problems: data is stored once, in a standard format, with integrity constraints, atomic transactions, controlled concurrent access and role-based security. File systems offer no crash recovery and no query language, while a DBMS provides SQL, backup and recovery, and multi-user access control. Consider a college that keeps student data in separate files for the library, the fees office and the hostel. The student's address is stored in three places; when it changes, one file is updated and the others are not, so different departments see different addresses — this is exactly the inconsistency problem. In a DBMS, the address is stored once, and every department reads the same value. File systems also make it hard to answer new questions: a new report needs a new program, while in a DBMS the same question is just a new SQL query. Atomicity is another gap — if a file-based transfer program crashes halfway, money may be debited without being credited, but a DBMS transaction either completes fully or rolls back completely. Security in file systems is all-or-nothing at the file level, whereas a DBMS can give one user read-only access to a single column. Finally, when two users edit the same file at once, the last save silently overwrites the first; a DBMS uses locks and transactions so concurrent work stays correct. These differences are why file systems survive only for simple, single-user data."},
+      {id:"c3", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 1 · Introduction", page:3, heading:"Three-Schema Architecture and Data Independence", topic:"data-independence",
+       text:"The three-schema architecture divides a database system into three levels: the internal level (physical storage), the conceptual level (logical structure of the whole database) and the external level (individual user views). Data independence means the capacity to change the schema at one level without changing the schema at the next higher level. Physical data independence means changes in storage do not affect the conceptual schema. Logical data independence means changes in the conceptual schema, like adding a field, do not break existing user views and applications. The three levels are connected by mappings. The conceptual-to-internal mapping tells the system how logical tables are stored as physical files, and the external-to-conceptual mapping tells it how each user's view is derived from the global schema. Because of these mappings, the DBA can move data to a faster disk or reorganize files without touching a single application — that is physical data independence in action. Logical data independence is harder to achieve, because views must keep working when the conceptual schema grows; adding a new column is easy to hide from old views, but splitting a table into two needs carefully defined views. A practical example: the library team sees only book and member columns, the accounts team sees fees columns, yet both views come from one conceptual schema. If tomorrow the storage changes from one hard disk to a RAID array, neither team notices anything. This separation of levels is also called the ANSI-SPARC architecture, and almost every modern DBMS is built around it. Exam point: data independence exists because of the mappings between levels, and it is the main advantage of the three-schema architecture."},
+      {id:"c4", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 2 · ER Model", page:4, heading:"Entity, Attribute and Relationship", topic:"er-model",
+       text:"The Entity-Relationship (ER) model describes data using entities, attributes and relationships. An entity is a real-world object, like Student or Course, and an entity set is a collection of similar entities. An attribute is a property of an entity, such as Name, Roll Number or Age. A relationship is an association among entities, for example a Student enrolls in a Course. In an ER diagram, rectangles represent entity sets, ellipses represent attributes, and diamonds represent relationships. An entity can be concrete, like a Student, a Book or a Car, or abstract, like a Course, a Loan or an Event. Relationships connect two or more entity sets and can themselves have descriptive attributes — for example, the Enrolls relationship between Student and Course can carry the attribute Grade or Enrollment Date. The set of all entities of the same type currently in the database is called the extension of the entity set. In the diagram, the primary key attribute of an entity set, such as Roll Number for Student, is written with an underline so it can be identified at a glance. Relationships also have a degree: a binary relationship connects two entity sets, a ternary relationship connects three, and a recursive relationship connects an entity set to itself, like an Employee who manages another Employee. When a question asks you to draw an ER diagram, first list the entities, then their attributes, then decide the relationships and their cardinalities — in that order the diagram almost draws itself. The ER model was proposed by Peter Chen in 1976 and is still the standard first step of database design."},
+      {id:"c5", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 2 · ER Model", page:5, heading:"Types of Attributes", topic:"er-model",
+       text:"Attributes are of several types. A simple attribute cannot be divided further, like Age. A composite attribute can be split into parts, like Name into First Name and Last Name. A single-valued attribute holds one value, while a multivalued attribute can hold many values, like multiple phone numbers, shown with a double ellipse. A derived attribute is calculated from other attributes, for example Age derived from Date of Birth, shown with a dashed ellipse. A key attribute uniquely identifies an entity and is underlined in the ER diagram. A composite attribute is drawn with its component attributes branching from one ellipse, like Address splitting into Street, City and PIN Code. A multivalued attribute, such as a student's multiple email addresses or phone numbers, later becomes a separate table when the ER diagram is converted into relations, because a relational cell can hold only one value. A derived attribute is never stored directly; it is computed whenever needed, which saves space and avoids inconsistency — if Date of Birth is stored, Age can always be calculated from today's date. A key attribute must be unique for every entity and cannot be NULL. Attributes can also be classified as stored versus derived, and single-valued versus multivalued, and one attribute can belong to several classes at once — Age here is both simple and derived. In the diagram, remember the shapes: a simple attribute is a plain ellipse, multivalued is a double ellipse, derived is a dashed ellipse, and the key attribute is an underlined ellipse. Examiners love asking exactly these shape differences."},
+      {id:"c6", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 2 · ER Model", page:6, heading:"Cardinality and Participation", topic:"er-model",
+       text:"Mapping cardinalities express how many entities of one set can relate to entities of another set: one-to-one (1:1), one-to-many (1:N), many-to-one (N:1) and many-to-many (M:N). Total participation means every entity must take part in the relationship, shown with a double line; partial participation means only some entities take part. A weak entity set has no key attribute of its own and depends on an owner entity; it is drawn as a double rectangle in the ER diagram. Cardinality limits come from the real-world rules of the organization. A student can enroll in many courses and a course can have many students, so Enrolls is many-to-many; but a department has one head professor, so that relationship is one-to-one or one-to-many depending on direction. Participation constraints matter too: if every course must have at least one student enrolled, the Course side has total participation in Enrolls; if a course can exist with zero students, participation is partial. A weak entity set, like a Dependent of an Employee in an insurance database, cannot be identified by its own attributes alone — dependents may share the same name and age — so it borrows the key of its owner entity through an identifying relationship, drawn as a double diamond. The primary key of a weak entity is therefore the owner's key plus its own partial key, also called the discriminator. Structural constraints — cardinality ratio and participation — are the two main constraints read from the problem statement, and getting them right is what separates a correct ER diagram from a wrong one."},
+      {id:"c7", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 3 · Relational Model", page:7, heading:"Relation, Tuple and Attribute", topic:"relational-model",
+       text:"In the relational model, data is stored in tables called relations. A row of a relation is called a tuple, and a column is called an attribute. Each attribute has a domain, the set of allowed values for it. The degree of a relation is the number of attributes, and the cardinality is the number of tuples. A relation schema describes the structure of the table, while a relation instance is the set of tuples present at a particular time. Relations are unordered: the order of tuples and of attributes does not matter. The schema of a relation is written as R(A1, A2, ..., An), where R is the relation name and A1 to An are its attributes; an instance is a set of tuples, r = {t1, t2, ..., tm}. Every tuple must respect the domains: a tuple cannot contain a value outside an attribute's domain, and in the pure relational model a cell cannot contain a set or a list — only one atomic value or NULL. NULL represents a value that is unknown or not applicable, and it is not the same as zero or an empty string. Relations have some important properties: tuples are distinct (no duplicate rows, which is guaranteed in practice by a primary key), the ordering of tuples is immaterial, the ordering of attributes is immaterial, and every value is atomic. The relational model was proposed by E. F. Codd in 1970, and its mathematical foundation — sets and relations — is the reason SQL databases can be reasoned about precisely. When a table allows duplicate rows in a real system it is technically a bag, not a relation, but exam questions follow the pure model."},
+      {id:"c8", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 3 · Relational Model", page:8, heading:"Keys — Super, Candidate, Primary, Foreign", topic:"keys",
+       text:"A super key is any set of attributes that uniquely identifies a tuple. A candidate key is a minimal super key: removing any attribute from it destroys uniqueness. The primary key is the candidate key chosen by the designer to identify tuples; it can never be NULL and must always be unique. Candidate keys that are not chosen as the primary key are called alternate keys. A foreign key is an attribute in one relation that refers to the primary key of another relation, and it enforces referential integrity between the two tables. Take the Student relation with attributes Roll Number, Aadhaar Number, Email, Name and Phone. Super keys include {Roll Number}, {Roll Number, Name} and {Aadhaar Number, Phone} — any set containing a unique identifier qualifies. Candidate keys are the minimal ones: {Roll Number}, {Aadhaar Number} and {Email}, assuming each is unique and never NULL. The designer picks one, usually Roll Number, as the primary key; Aadhaar and Email remain alternate keys. A composite key is a candidate key made of two or more attributes, like {Student ID, Course ID} in an enrollment table. A foreign key need not be unique in its own table — many orders can point to the same customer — and it can even refer to the same table, as when an Employee's Manager ID refers to another Employee's ID. One more rule: the primary key is chosen from candidate keys only, never from a non-minimal super key, because extra attributes add storage and make indexes slower without adding any identification power."},
+      {id:"c9", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 3 · Relational Model", page:9, heading:"Integrity Constraints", topic:"keys",
+       text:"Integrity constraints keep database data correct and consistent. Entity integrity states that no primary key value can be NULL, because the primary key identifies each tuple. Referential integrity states that a foreign key value must either match a primary key value in the referenced relation or be NULL. Domain constraints restrict values to the attribute domain, for example Age must be a positive number. Key constraints state that no two tuples in a relation can have the same key value. Constraints are checked every time data is inserted, updated or deleted, and any operation that would violate them is rejected. Suppose an Order table has a foreign key Customer ID: referential integrity forbids inserting an order for customer 999 if no such customer exists, and it also controls what happens when a customer is deleted — the system can restrict the delete, cascade it to the orders, or set the foreign key to NULL, depending on the rule declared. Entity integrity works together with the rule that primary key attributes are declared NOT NULL and UNIQUE in SQL. Domain constraints include data types, CHECK conditions like Marks between 0 and 100, and default values. There are also semantic or business constraints that the standard model cannot express directly, such as a student cannot enroll in more than six courses, which are enforced through triggers or application code. In short, constraints are the database's own rulebook, enforced by the DBMS itself rather than by trusting every application to behave correctly."},
+      {id:"c10", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:10, heading:"Functional Dependency", topic:"fd",
+       text:"A functional dependency (FD) X determines Y means that the value of attribute set X uniquely determines the value of attribute set Y: if two tuples agree on X, they must agree on Y. For example, Roll Number determines Name, because each roll number has exactly one name. An FD is trivial if Y is a subset of X. Armstrong's axioms — reflexivity, augmentation and transitivity — are used to derive all functional dependencies from a given set. The closure of an attribute set, written X+, is the set of all attributes functionally determined by X, and it is used to find candidate keys. Functional dependencies are always read from the meaning of the data, never from a lucky snapshot of rows — a dependency must hold for every possible legal instance of the relation. If in today's table two students happen to share the same name, that does not break Roll Number determines Name, because names were never claimed to be unique in reverse. The closure algorithm is mechanical: start with X+ equal to X, then repeatedly add the right-hand side of any FD whose left-hand side is already inside X+, until nothing changes. If X+ ends up containing all attributes of the relation, X is a super key; if no proper subset of X does this, X is a candidate key. Armstrong's axioms are sound and complete, meaning every true FD can be derived from them and nothing false can be. Two more useful derived rules are union (if X determines Y and X determines Z, then X determines YZ) and decomposition (if X determines YZ, then X determines Y and X determines Z separately). FDs are the raw material of normalization: every normal form test is really a test on the relation's functional dependencies."},
+      {id:"c11", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:11, heading:"Why Normalization — Anomalies", topic:"normalization",
+       text:"Normalization is the process of organizing relations to remove redundancy and avoid insertion, update and deletion anomalies. An insertion anomaly means we cannot add data about one entity without data about another. An update anomaly means the same fact stored in many rows can become inconsistent when only some rows are updated. A deletion anomaly means deleting one fact accidentally removes another fact. Normalization decomposes a relation into smaller, well-structured relations using functional dependencies, progressing through the normal forms: 1NF, 2NF, 3NF and BCNF. A single unnormalized example makes all three anomalies concrete. Imagine one big table Student Course that stores Student ID, Student Name, Course ID, Course Name and Instructor together. Insertion anomaly: a brand-new course with no students yet cannot be entered, because the row would need a student. Update anomaly: if an instructor's name is corrected in five rows but missed in the sixth, the database now gives two different answers to the same question. Deletion anomaly: when the only student of a course drops it, deleting that row also deletes the fact that the course and its instructor exist. Decomposition fixes this by separating facts: one relation about students, one about courses, one about enrollments — each fact stored exactly once. Each higher normal form removes a specific class of redundancy caused by a specific kind of dependency: partial dependencies for 2NF, transitive dependencies for 3NF, and non-key determinants for BCNF. The goal is not maximum decomposition at any cost; it is a design where every fact has exactly one home."},
+      {id:"c12", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:12, heading:"First Normal Form (1NF)", topic:"nf1",
+       text:"First Normal Form (1NF): a relation is in 1NF if every attribute value is atomic — no multivalued attributes, no composite values stored as lists, and no repeating groups inside a single cell. Each cell of the table must contain exactly one single value. To convert an unnormalized table into 1NF, split multivalued entries into separate rows or move them into a separate relation. A table that violates 1NF usually shows one of three symptoms: a column containing comma-separated lists, several columns doing the same job (Phone1, Phone2, Phone3), or a column whose values are themselves structured, like a full address stored as one string when the application needs the city separately. The fix is always to make each cell hold one value: lists become separate rows in the same table or, better, a child table with a foreign key back to the parent. After conversion, every row-column intersection holds exactly one atomic value and the table has a well-defined primary key. Note that 1NF says nothing about dependencies — a 1NF table can still be full of redundancy and anomalies; it is only the entry gate to normalization. Also remember that atomicity depends on how the data is used: a full name stored as one value is atomic if the application never needs the first and last names separately, but not atomic if it does. Exam questions on 1NF almost always show a table with multivalued cells and ask for the corrected design."},
+      {id:"c13", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:13, heading:"Second Normal Form (2NF) and Partial Dependency", topic:"nf2",
+       text:"Second Normal Form (2NF): a relation is in 2NF if it is already in 1NF and every non-prime attribute is fully functionally dependent on the whole primary key, not on a part of it. A partial dependency exists when a non-key attribute depends on only part of a composite primary key. To remove a partial dependency, decompose the relation so that the dependent attribute moves into a new relation together with the part of the key it depends on. Partial dependency can only occur when the primary key is composite — if the key is a single attribute, a table in 1NF is automatically in 2NF, a point examiners test often. Take the relation Enrollment(Student ID, Course ID, Student Name, Course Name, Grade) with key {Student ID, Course ID}. Student Name depends only on Student ID, and Course Name depends only on Course ID — both are partial dependencies, and only Grade depends on the full key. The decomposition is therefore Enrollment(Student ID, Course ID, Grade), Student(Student ID, Student Name) and Course(Course ID, Course Name). After decomposition, names are stored once instead of being repeated on every enrollment row, so update anomalies disappear. A non-prime attribute is any attribute that is not part of any candidate key; 2NF is stated only about non-prime attributes, which is why prime attributes depending on part of a key do not violate 2NF. Keep the definition word-perfect: fully functionally dependent means dependent on the whole key and on nothing smaller."},
+      {id:"c14", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:14, heading:"Third Normal Form (3NF) and Transitive Dependency", topic:"nf3",
+       text:"Third Normal Form (3NF): a relation is in 3NF if it is in 2NF and no non-prime attribute is transitively dependent on the primary key. A transitive dependency occurs when a non-key attribute depends on another non-key attribute, which in turn depends on the key — for example Roll Number determines Department ID, and Department ID determines Department Name. To reach 3NF, move the transitively dependent attributes into a separate relation. The classic chain to memorize is: the key determines a non-key attribute, and that non-key attribute determines another non-key attribute. In the example, Roll Number determines Department ID (a non-key attribute), and Department ID determines Department Name (another non-key attribute), so Department Name is transitively dependent on Roll Number. Because Department Name repeats on every student row of the same department, renaming a department means updating many rows — exactly the update anomaly that 3NF removes. The decomposition creates Department(Department ID, Department Name) and leaves Student(Roll Number, ..., Department ID) with Department ID as a foreign key. The formal 3NF condition is slightly wider: for every FD X determines A, either X is a super key or A is a prime attribute. That small relaxation is exactly what separates 3NF from BCNF. 3NF is the normal form most real designs target, because it can always be achieved with a lossless, dependency-preserving decomposition — a guarantee BCNF does not give."},
+      {id:"c15", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 4 · Normalization", page:14, heading:"Boyce-Codd Normal Form (BCNF)", topic:"bcnf",
+       text:"Boyce-Codd Normal Form (BCNF) is a stricter version of 3NF. A relation is in BCNF if, for every non-trivial functional dependency X determines Y, X must be a super key. A relation can satisfy 3NF but fail BCNF when a non-key attribute determines part of a composite key. BCNF decomposition removes the violating dependency by splitting the relation, although it may not preserve all dependencies, while 3NF decomposition always preserves dependencies and is lossless. A concrete 3NF-but-not-BCNF example uses the relation Teaching(Student, Subject, Teacher) with two rules: each student-subject pair has exactly one teacher, and each teacher teaches exactly one subject. The FDs are {Student, Subject} determines Teacher, and Teacher determines Subject. The candidate keys are {Student, Subject} and {Student, Teacher}. Teacher determines Subject violates BCNF because Teacher is not a super key, yet the relation passes 3NF because Subject is a prime attribute — part of a candidate key. Decomposing on Teacher determines Subject gives (Teacher, Subject) and (Student, Teacher), which removes the redundancy but loses the FD {Student, Subject} determines Teacher, so checking it later requires a join. This is the standard trade-off question: BCNF removes all redundancy caused by FDs but may sacrifice dependency preservation, while 3NF keeps both losslessness and dependency preservation with slightly more redundancy. In exams, always state both the violating FD and the candidate keys — that is where the marks are."},
+      {id:"c16", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 5 · SQL", page:15, heading:"SQL Commands — DDL, DML, DCL, TCL", topic:"sql",
+       text:"SQL (Structured Query Language) commands are divided into categories. DDL, Data Definition Language, defines the structure: CREATE, ALTER, DROP and TRUNCATE. DML, Data Manipulation Language, works on the data itself: SELECT, INSERT, UPDATE and DELETE. DCL commands control access: GRANT and REVOKE. TCL commands manage transactions: COMMIT, ROLLBACK and SAVEPOINT. A CREATE TABLE statement defines columns and constraints; SELECT with WHERE filters rows, GROUP BY groups them, and ORDER BY sorts the result. The categories are best remembered by the question each one answers. DDL answers 'what will the structure be?' — it creates and changes tables, views and indexes, and in most systems DDL statements auto-commit, so they cannot be rolled back. DML answers 'what is in it?' — it inserts, reads, updates and deletes rows, and its effects can be rolled back before a COMMIT. TRUNCATE looks like DELETE but belongs to DDL: it removes all rows at once and usually cannot be rolled back, while DELETE can carry a WHERE clause and removes rows one by one. DCL answers 'who may do what?' — a DBA grants SELECT on a table to a role and revokes it when access is no longer needed. TCL answers 'when does the work become permanent?' — COMMIT makes changes durable, ROLLBACK undoes everything since the last commit, and SAVEPOINT marks a partial point to roll back to without losing the whole transaction. A frequent exam trap: SELECT is grouped with DML even though it changes nothing, and some books place it separately as DQL, Data Query Language."},
+      {id:"c17", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 5 · SQL", page:17, heading:"Types of Joins", topic:"joins",
+       text:"A JOIN combines rows from two or more tables using a related column. An INNER JOIN returns only the rows that have matching values in both tables. A LEFT JOIN returns all rows from the left table plus the matched rows from the right table, with NULL where there is no match. A RIGHT JOIN is the mirror image of a LEFT JOIN. A FULL OUTER JOIN returns all rows from both tables. A CROSS JOIN returns the Cartesian product of the two tables, and a SELF JOIN joins a table to itself, useful for hierarchies like employee and manager. Joins are understood best with a tiny example. Let Students have IDs 1, 2, 3 and Marks have rows only for IDs 1 and 2. An INNER JOIN of the two tables returns students 1 and 2 only. A LEFT JOIN returns 1, 2 and also 3, with NULL in the marks columns. If Marks also had an orphan row for ID 9, a FULL OUTER JOIN would show it too, with NULLs on the student side. The join condition is usually written with ON and most often matches a foreign key to the primary key it references — this is called an equijoin; when the common column appears only once in the output it is a natural join. A LEFT JOIN combined with a WHERE condition checking that the right side IS NULL is the standard way to find records with no match, like students who have not submitted any assignment. Performance note: joins on indexed key columns are fast, while a CROSS JOIN of two large tables explodes in size — 10,000 rows times 10,000 rows is a hundred million rows — so it is used deliberately, for example to generate test data."},
+      {id:"c18", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 6 · Transactions", page:19, heading:"ACID Properties", topic:"acid",
+       text:"A transaction is a logical unit of work, like a bank transfer, that must satisfy the ACID properties. Atomicity: the transaction happens completely or not at all. Consistency: the transaction takes the database from one valid state to another valid state. Isolation: concurrent transactions do not interfere with each other, as if each one ran alone. Durability: once a transaction is committed, its changes survive even a system crash, because they are recorded in the recovery log on stable storage. Each property is protected by a different mechanism of the DBMS, and exams often ask exactly this mapping. Atomicity is the responsibility of the transaction manager and the recovery system: if a crash or error interrupts a transaction, the log is used to undo its partial effects. Consistency is largely the constraint system's job — the DBMS enforces declared integrity constraints, and the transaction itself must be a correct program. Isolation is provided by the concurrency control manager, usually through locks, so that interleaved execution equals some serial order. Durability is guaranteed by writing the log to stable storage before commit is acknowledged — the write-ahead logging rule — so even a power failure cannot erase a committed transaction. The classic example remains the bank transfer of 500 rupees from account A to account B: debit and credit are one atomic unit, the total money in the system stays constant (consistency), a second transfer running at the same time must not read the half-done state (isolation), and once the success message is shown, the transfer survives any crash (durability)."},
+      {id:"c19", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 6 · Transactions", page:20, heading:"Transaction States and Schedules", topic:"transactions",
+       text:"A transaction passes through several states: Active while executing, Partially Committed after its final statement, Committed when it finishes successfully, Failed when an error occurs, and Aborted after it is rolled back to the original state. A schedule is the order in which operations of concurrent transactions execute. A serial schedule runs transactions one completely after another. A schedule is serializable if its result equals the result of some serial schedule; conflict serializability is tested with a precedence graph, which must be acyclic. The state diagram is a favourite exam drawing: from Active, a transaction goes to Partially Committed after its last operation, then to Committed after successful completion. If a failure occurs in Active or Partially Committed, it moves to Failed, and after rollback it reaches Aborted, from where it can be restarted or killed. Only Committed and Aborted are terminal states. On schedules, remember that serial schedules are always correct but slow, because transactions wait for each other completely. Serializability is the correctness criterion that lets transactions interleave for speed while promising the same final result as some serial order. Conflict serializability is checked by building a precedence graph: draw an edge from transaction Ti to Tj whenever an operation of Tj conflicts with an earlier operation of Ti on the same data item, where at least one operation is a write. A cycle in this graph means the schedule is not conflict serializable. View serializability is a wider, harder-to-test notion; every conflict serializable schedule is also view serializable, but not the other way round."},
+      {id:"c20", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 6 · Transactions", page:21, heading:"Deadlock — Prevention and Detection", topic:"deadlock",
+       text:"A deadlock occurs when two or more transactions wait forever for locks held by each other, forming a cycle in the wait-for graph. Deadlock prevention schemes like wait-die and wound-wait use transaction timestamps to decide which transaction waits and which one rolls back. In deadlock detection, the system periodically checks the wait-for graph for cycles and aborts one victim transaction to break the deadlock. A deadlock is different from starvation, where a transaction keeps waiting indefinitely without any cycle. Deadlock needs four conditions to hold simultaneously — mutual exclusion, hold and wait, no preemption, and circular wait — and breaking any one of them prevents deadlock. Prevention schemes assign every transaction a timestamp at start. In wait-die, an older transaction may wait for a younger one, but a younger transaction requesting a lock held by an older one dies and restarts with the same timestamp. In wound-wait the rule flips: an older transaction wounds, that is aborts, a younger one holding the lock, while a younger one simply waits. Because restarts keep the original timestamp, no transaction starves forever in either scheme. Detection is the more common practical approach: the wait-for graph is checked whenever a transaction waits too long or at fixed intervals, and the victim chosen for abort is usually the transaction with the least work done, so the least effort is wasted. Timeout-based handling — abort any transaction waiting longer than a fixed limit — is simplest of all, though it can abort transactions even when no deadlock exists."},
+      {id:"c21", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 6 · Transactions", page:22, heading:"Two-Phase Locking (2PL)", topic:"2pl",
+       text:"Two-Phase Locking (2PL) is a concurrency control protocol that guarantees conflict serializability. In the growing phase, a transaction only acquires locks and releases none; in the shrinking phase, it only releases locks and acquires none. Basic 2PL can still allow deadlocks and cascading rollbacks. Strict 2PL holds all exclusive locks until the transaction commits, which prevents cascading rollback. Locks are mainly of two types: shared locks for reading and exclusive locks for writing. The two phases are separated by a single point in the transaction's life — the lock point, the moment it acquires its final lock. Before the lock point the transaction is growing; after it, shrinking. The theorem to quote: if every transaction in a schedule follows 2PL, the schedule is guaranteed conflict serializable. The converse is false — a schedule can be serializable even if some transaction does not follow 2PL. Two extra problems remain under basic 2PL. First, cascading rollback: if transaction T1 writes an item, T2 reads it, and then T1 aborts, T2 must also abort, and this can chain further. Strict 2PL prevents it by holding exclusive locks until commit, so nobody can read uncommitted data. Second, deadlock is still possible because transactions can wait on each other's locks in a cycle. Rigorous 2PL goes one step further and holds all locks, shared and exclusive, until commit. Most commercial systems implement strict 2PL, which is why cascading rollbacks are rare in practice."},
+      {id:"c22", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 7 · Indexing", page:23, heading:"Indexing Basics", topic:"indexing",
+       text:"Indexing is a data structure technique that speeds up searching in a table, exactly like the index at the back of a book. Without an index, the database performs a slow full table scan. A primary index is built on the primary key of an ordered file, while a secondary index is built on a non-key field. A dense index has an entry for every record; a sparse index has entries for only some records. A clustered index decides the physical order of the records, so a table can have only one clustered index but many non-clustered indexes. Indexes trade a little storage and slightly slower writes for dramatically faster reads — every index on a table must be updated whenever a row is inserted, deleted, or its indexed column changes, so indexing every column is a design mistake. A multilevel index keeps an index on the index itself when the first-level index becomes too large to search quickly, and this idea leads naturally to tree-structured indexes. A primary index is sparse by nature when the file is ordered on the key, because one entry can point to a whole block of records. A secondary index on a non-ordered field must generally be dense, since the records are scattered. A covering index contains every column a query needs, so the query is answered from the index alone without touching the table at all. Choosing indexes is a core DBA skill: index the columns used in WHERE clauses, join conditions and ORDER BY on large tables, and avoid indexing tiny tables or columns with very few distinct values, like a yes-no flag, where a plain scan is cheaper anyway."},
+      {id:"c23", file:SAMPLE_FILE, subject:"DBMS", unit:"Unit 7 · Indexing", page:24, heading:"B+ Tree Index", topic:"indexing",
+       text:"A B+ tree is the most widely used index structure in a DBMS. All data pointers are stored only in the leaf nodes, and the leaf nodes are linked together in order, which makes range queries fast. Internal nodes store only keys that guide the search, so the tree stays shallow and balanced, and every search takes the same small number of steps. B+ trees stay balanced after insertions and deletions and give predictable logarithmic search time, which is why popular database systems use them for indexes. The B+ tree's shape explains its speed. Because internal nodes hold only separator keys and pointers, hundreds of keys fit in one disk block, so the branching factor is huge and a tree over millions of records is usually only three or four levels deep — any record is found in three or four block reads. In a plain B-tree, data pointers also live in internal nodes, so fewer keys fit per node and range scans must wander up and down the tree; the B+ tree's linked leaves turn a range query into a short search followed by a simple sequential walk along the leaves. Insertions and deletions can split or merge nodes, but the tree rebalances itself locally and all leaves always stay at the same depth — that is the meaning of balanced here. Hash indexes can beat B+ trees for exact equality lookups, but they cannot answer range queries, sorting, or prefix searches, which is why the B+ tree remains the default index structure in systems like InnoDB, PostgreSQL, Oracle and SQL Server."}
+    ];
+
+    /* ============================================================
+       PRE-WRITTEN STRUCTURED ANSWERS (Demo mode)
+       Blueprint format: segments[{spoken_text, board_action, board_content}]
+       ============================================================ */
+    var ANSWERS = {
+      "intro-dbms": [
+        {spoken_text:"Toh sabse pehle samajhte hain — DBMS hota kya hai. DBMS ka full form hai Database Management System. Ye ek software hai jo data ko structured tareeke se store, organize aur manage karta hai, taaki bahut saare users aur applications ek saath, safely, data use kar saken.", board_action:"heading", board_content:"DBMS = Database Management System"},
+        {spoken_text:"Ek baat clear karo — database aur DBMS alag cheezein hain. Database sirf related data ka collection hai, aur DBMS wo software layer hai jo user aur database ke beech mein baithti hai. Saara kaam — data define karna, change karna, security, backup — yehi software sambhalta hai.", board_action:"point", board_content:"Database = data ka collection · DBMS = use manage karne wala software"},
+        {spoken_text:"Real life ke examples yaad kar lo — MySQL, PostgreSQL, Oracle aur MongoDB, ye sab DBMS hi hain. Aur sabse bada fayda: har application apni alag file nahi rakhti, saara data ek central system mein rehta hai, controlled access ke saath.", board_action:"example", board_content:"Examples: MySQL · PostgreSQL · Oracle · MongoDB"}
+      ],
+      "file-vs-dbms": [
+        {spoken_text:"Purane file system mein har application apni alag files rakhti thi. Isse sabse badi problem aati thi — data redundancy, matlab wahi data baar-baar, kai jagah. Aur jab ek jagah update ho aur dusri jagah na ho, to data inconsistent ho jata tha.", board_action:"heading", board_content:"File System ki problems: Redundancy + Inconsistency"},
+        {spoken_text:"DBMS in saari problems ko khatm karta hai. Data sirf ek baar store hota hai, ek standard format mein. Integrity constraints lage hote hain, transactions atomic hote hain, aur concurrent access bhi controlled rehta hai — do users ek saath kaam kar sakte hain bina data bigde.", board_action:"point", board_content:"DBMS: data ek baar · constraints · atomic transactions · controlled access"},
+        {spoken_text:"Aur do cheezein jo file system mein bilkul nahi milti — ek query language, SQL, aur dusra crash recovery ke saath backup. Isi liye bade systems mein file system ki jagah hamesha DBMS use hota hai.", board_action:"point", board_content:"File system mein nahi: SQL · Backup/Recovery · Security"}
+      ],
+      "data-independence": [
+        {spoken_text:"Three-schema architecture database ko teen levels mein baantti hai. Sabse neeche internal level — data physically kaise store hai. Beech mein conceptual level — poori database ki logical structure. Aur sabse upar external level — har user ka apna view.", board_action:"heading", board_content:"3 Levels: Internal → Conceptual → External"},
+        {spoken_text:"Ab data independence ka matlab: ek level par schema change karo, aur usse upar wale level ko kuch farak na pade. Physical data independence matlab storage badal do, conceptual schema waisa ka waisa. Logical data independence matlab conceptual schema mein naya field add kar do, purane user views aur applications phir bhi chalte rahen.", board_action:"point", board_content:"Physical: storage badle, schema same · Logical: schema badle, views same"},
+        {spoken_text:"Exam ke liye one-liner yaad rakho — data independence hi three-schema architecture ka sabse bada fayda hai, kyunki isi se database ko bina applications tode change kiya ja sakta hai.", board_action:"formula", board_content:"Data Independence = ek level ka change, upar wale level par no effect"}
+      ],
+      "er-model": [
+        {spoken_text:"ER model data ko teen cheezon se describe karta hai — Entity, Attribute aur Relationship. Entity koi real-world object hai, jaise Student ya Course. Attribute uski property hai, jaise Name, Roll Number ya Age. Aur Relationship do entities ke beech ka association hai — jaise Student kisi Course mein enroll karta hai.", board_action:"heading", board_content:"ER Model: Entity · Attribute · Relationship"},
+        {spoken_text:"Diagram mein shapes yaad kar lo, yahi exam mein poochha jata hai — rectangle matlab entity set, ellipse matlab attribute, aur diamond matlab relationship. Attribute ke types bhi important hain: simple, composite, multivalued — jo double ellipse se dikhta hai, aur derived — jo dashed ellipse se, jaise Date of Birth se nikla hua Age.", board_action:"point", board_content:"Rectangle = Entity · Ellipse = Attribute · Diamond = Relationship"},
+        {spoken_text:"Cardinality bhi samajh lo — do entity sets ke beech relationship kitni baar ho sakta hai: one-to-one, one-to-many, many-to-one aur many-to-many. Aur weak entity wo hoti hai jiska apna key nahi hota, wo owner entity par depend karti hai.", board_action:"formula", board_content:"Cardinality: 1:1 · 1:N · N:1 · M:N"}
+      ],
+      "relational-model": [
+        {spoken_text:"Relational model mein saara data tables mein store hota hai, aur table ko hi relation kehte hain. Table ki ek row ko tuple kehte hain, aur ek column ko attribute. Bas ye teen shabd pakke kar lo — relation, tuple, attribute — aadhe MCQs yahin se aate hain.", board_action:"heading", board_content:"Relation = Table · Tuple = Row · Attribute = Column"},
+        {spoken_text:"Do aur terms: degree matlab relation mein kul kitne attributes hain, aur cardinality matlab kul kitne tuples hain. Har attribute ka ek domain hota hai — uske allowed values ka set. Aur dhyaan rahe, relations unordered hote hain — na rows ka order matter karta hai, na columns ka.", board_action:"point", board_content:"Degree = attributes ki sankhya · Cardinality = tuples ki sankhya"},
+        {spoken_text:"Relation schema table ki structure batata hai, aur relation instance kisi ek samay par table mein maujood tuples ka set hota hai. Schema dheere badalta hai, instance har insert-delete par badal jata hai.", board_action:"point", board_content:"Schema = structure · Instance = ek samay ke tuples"}
+      ],
+      "keys": [
+        {spoken_text:"Keys ko ek chain ki tarah samjho. Sabse pehle super key — attributes ka koi bhi set jo tuple ko uniquely identify kar de. Usme se jo minimal ho, matlab ek bhi attribute hatao to uniqueness khatm — wo candidate key hai.", board_action:"heading", board_content:"Super Key ⊇ Candidate Key → Primary Key"},
+        {spoken_text:"Candidate keys mein se designer jise chun le, wo primary key ban jati hai. Primary key kabhi NULL nahi ho sakti aur hamesha unique hogi. Baaki bachi candidate keys ko alternate keys kehte hain.", board_action:"point", board_content:"Primary Key: unique + never NULL · Baaki candidates = Alternate Keys"},
+        {spoken_text:"Aur foreign key — ye ek relation ka wo attribute hai jo dusre relation ki primary key ko refer karta hai. Isi se do tables ke beech referential integrity bani rehti hai: aisi value nahi aa sakti jo dusri table mein exist hi na karti ho.", board_action:"example", board_content:"Foreign Key → dusri table ki Primary Key ko refer karti hai"}
+      ],
+      "fd": [
+        {spoken_text:"Functional dependency ka matlab bahut simple hai — agar X ki value pata hai, to Y ki value pakki taur par pata chal jati hai. Notation mein likhte hain X arrow Y. Example: Roll Number se Name uniquely determine hota hai, kyunki har roll number ka ek hi naam hota hai.", board_action:"heading", board_content:"Functional Dependency: X → Y"},
+        {spoken_text:"Ek FD trivial hoti hai jab Y, X ka hi subset ho. Aur saari FDs nikaalne ke liye Armstrong ke axioms use hote hain — reflexivity, augmentation aur transitivity. Ye teen rules hi poori FD theory ki neev hain.", board_action:"point", board_content:"Armstrong's Axioms: Reflexivity · Augmentation · Transitivity"},
+        {spoken_text:"Sabse kaam ki cheez — attribute closure, X plus. Ye X se determine hone wale saare attributes ka set hai. Candidate key dhundhne ka standard tareeka yahi hai: jis attribute set ka closure saare attributes de de, wahi super key hai.", board_action:"formula", board_content:"X+ = X se determine hone wale saare attributes"}
+      ],
+      "normalization": [
+        {spoken_text:"Normalization ka kaam hai relations ko is tarah organize karna ki redundancy khatm ho aur anomalies na aayein. Pehle anomalies samjho — insertion anomaly: ek entity ka data tab tak add nahi kar sakte jab tak dusri ka data na ho.", board_action:"heading", board_content:"Normalization = Redundancy khatm + Anomalies khatm"},
+        {spoken_text:"Update anomaly: wahi fact kai rows mein pada hai, ek jagah update kiya, baaki jagah purana reh gaya — data inconsistent. Aur deletion anomaly: ek fact delete karne par galti se dusra fact bhi ud jata hai. Teeno anomalies ki root cause ek hi hai — redundancy.", board_action:"point", board_content:"Anomalies: Insertion · Update · Deletion"},
+        {spoken_text:"Solution hai decomposition — bade relation ko functional dependencies ke basis par chhote, well-structured relations mein todo. Aur ye process steps mein hota hai, jise normal forms kehte hain — pehle 1NF, phir 2NF, phir 3NF, aur sabse strict BCNF.", board_action:"formula", board_content:"1NF → 2NF → 3NF → BCNF"}
+      ],
+      "nf1": [
+        {spoken_text:"First Normal Form, 1NF, sabse basic rule hai — har attribute ki value atomic honi chahiye. Atomic matlab jo aur todi na ja sake. Ek cell mein values ki list, comma-separated entries, ya repeating groups — ye sab 1NF ke khilaf hai.", board_action:"heading", board_content:"1NF: Har value ATOMIC — ek cell, ek value"},
+        {spoken_text:"Example se samjho — agar Student table ke Phone column mein ek hi cell mein teen phone numbers likhe hain, to table 1NF mein nahi hai. Solution: ya to har number ke liye alag row banao, ya phone numbers ko alag relation mein le jao.", board_action:"example", board_content:"Galat: ek cell mein 3 phone numbers → Sahi: alag rows / alag table"},
+        {spoken_text:"Yaad rakho, 1NF sirf atomicity check karta hai. Keys aur dependencies ki baat 2NF se shuru hoti hai — isliye 1NF pass karna normalization ka pehla, sabse aasan step hai.", board_action:"point", board_content:"1NF = sirf atomic values, koi multivalued attribute nahi"}
+      ],
+      "nf2": [
+        {spoken_text:"Second Normal Form ke do conditions hain — pehla, table pehle se 1NF mein ho. Dusra, aur yehi asli condition hai — har non-prime attribute poori primary key par fully dependent ho, key ke kisi hisse par nahi.", board_action:"heading", board_content:"2NF: 1NF + koi Partial Dependency nahi"},
+        {spoken_text:"Partial dependency tab hoti hai jab primary key composite ho — do ya zyada attributes se bani ho — aur koi non-key attribute sirf key ke ek hisse par depend kare. Jaise Student ID aur Course ID key hai, lekin Student Name sirf Student ID par depend karta hai — ye partial dependency hai.", board_action:"example", board_content:"Partial Dependency: non-key attribute → key ka sirf ek hissa"},
+        {spoken_text:"Solution hai decomposition — jo attribute key ke hisse par depend karta hai, use usi hisse ke saath ek naye relation mein le jao. Isse redundancy bhi khatm hoti hai aur table 2NF mein aa jata hai.", board_action:"point", board_content:"Solution: attribute ko us key-part ke saath naye relation mein rakho"}
+      ],
+      "nf3": [
+        {spoken_text:"Third Normal Form — pehle table 2NF mein ho, aur phir koi transitive dependency na ho. Transitive dependency matlab: non-key attribute kisi dusre non-key attribute par depend kare, aur wo dusra wala key par depend kare. Chain ban jati hai.", board_action:"heading", board_content:"3NF: 2NF + koi Transitive Dependency nahi"},
+        {spoken_text:"Classic example: Roll Number se Department ID milta hai, aur Department ID se Department Name. To Department Name, Roll Number par transitively dependent hai — beech mein Department ID hai. Yahi chain todni hai.", board_action:"example", board_content:"Roll_No → Dept_ID → Dept_Name (transitive chain)"},
+        {spoken_text:"Solution: transitively dependent attributes ko alag relation mein nikaal do — Department ki apni table bana do. Ab har non-key attribute seedha key par depend karta hai, sirf key par, aur poori key par.", board_action:"formula", board_content:"3NF rule: har non-key attribute → seedha Primary Key par"}
+      ],
+      "bcnf": [
+        {spoken_text:"BCNF, Boyce-Codd Normal Form, 3NF ka stricter version hai. Rule ek line ka hai — har non-trivial functional dependency X arrow Y ke liye, X ko super key hona hi chahiye. Determinant hamesha super key, bas.", board_action:"heading", board_content:"BCNF: har determinant (X) ek Super Key ho"},
+        {spoken_text:"Phir 3NF se alag kyun? Kyunki ek relation 3NF pass kar sakta hai lekin BCNF fail — jab koi non-key attribute composite key ke ek hisse ko determine kar de. 3NF is case ko ek special condition se allow kar deta hai, BCNF nahi karta.", board_action:"point", board_content:"3NF pass, BCNF fail — possible hai (non-key → key ka hissa)"},
+        {spoken_text:"Trade-off bhi yaad rakho: BCNF decomposition redundancy poori khatm karta hai, lekin kabhi-kabhi saari dependencies preserve nahi hoti. Jabki 3NF decomposition hamesha dependency-preserving aur lossless hoti hai. Isiliye practical design mein aksar 3NF par rukte hain.", board_action:"point", board_content:"BCNF: redundancy zero, dependency loss possible · 3NF: hamesha dependency-preserving"}
+      ],
+      "sql": [
+        {spoken_text:"SQL commands ko chaar categories mein baanta jata hai, aur exam mein sabse zyada yahi classification poochhi jati hai. Pehli hai DDL — Data Definition Language — jo table ki structure define karti hai: CREATE, ALTER, DROP aur TRUNCATE.", board_action:"heading", board_content:"DDL: CREATE · ALTER · DROP · TRUNCATE (structure)"},
+        {spoken_text:"Dusri hai DML — Data Manipulation Language — jo data par kaam karti hai: SELECT, INSERT, UPDATE aur DELETE. Dhyaan do, DDL structure badalta hai, DML data. Yahi dono ka core difference hai.", board_action:"point", board_content:"DML: SELECT · INSERT · UPDATE · DELETE (data)"},
+        {spoken_text:"Baaki do chhoti categories: DCL access control ke liye — GRANT aur REVOKE. Aur TCL transactions ke liye — COMMIT, ROLLBACK aur SAVEPOINT. Aur SELECT ke saath yaad rakho: WHERE rows filter karta hai, GROUP BY group banata hai, ORDER BY sort karta hai.", board_action:"point", board_content:"DCL: GRANT/REVOKE · TCL: COMMIT/ROLLBACK/SAVEPOINT"}
+      ],
+      "joins": [
+        {spoken_text:"JOIN ka kaam hai do ya zyada tables ki rows ko ek related column ke basis par jodna. Sabse common hai INNER JOIN — ye sirf wahi rows deta hai jinka match dono tables mein mile. Match nahi, to row result mein nahi.", board_action:"heading", board_content:"INNER JOIN: sirf matching rows"},
+        {spoken_text:"LEFT JOIN thoda alag hai — left table ki saari rows aayengi, chahe right table mein match ho ya na ho; jahan match nahi, wahan NULL pad jayega. RIGHT JOIN iska mirror image hai, aur FULL OUTER JOIN dono tables ki saari rows de deta hai.", board_action:"point", board_content:"LEFT: left ki sab rows + match · RIGHT: mirror · FULL: dono ki sab"},
+        {spoken_text:"Do special joins bhi hain — CROSS JOIN dono tables ka Cartesian product deta hai, aur SELF JOIN mein ek table khud se hi join hoti hai, jaise employee aur uske manager ki hierarchy nikaalni ho, jab dono ek hi table mein hon.", board_action:"example", board_content:"CROSS JOIN = Cartesian product · SELF JOIN = table × khud"}
+      ],
+      "acid": [
+        {spoken_text:"ACID chaar properties ka set hai jo har transaction ko follow karna hota hai. Pehli A — Atomicity: transaction ya to poora hoga, ya bilkul nahi. Bank transfer mein paisa ek account se kata aur dusre mein nahi gaya — aisa aadha kaam allowed nahi hai.", board_action:"heading", board_content:"A — Atomicity: sab kuch, ya kuch nahi"},
+        {spoken_text:"C — Consistency: transaction database ko ek valid state se dusri valid state mein le jaye, beech mein koi rule na toote. I — Isolation: ek saath chalte transactions ek dusre ko disturb na karein, aisa lage jaise har ek akela chal raha ho.", board_action:"point", board_content:"C — Consistency: valid state → valid state · I — Isolation: no interference"},
+        {spoken_text:"Aur D — Durability: ek baar transaction commit ho jaye, to uske changes permanent hain — system crash bhi ho jaye to data safe rahega, kyunki changes recovery log mein stable storage par likhe jate hain.", board_action:"point", board_content:"D — Durability: commit ke baad crash mein bhi data safe"}
+      ],
+      "transactions": [
+        {spoken_text:"Transaction apni life mein paanch states se guzarta hai. Active — jab wo execute ho raha hai. Partially Committed — jab uski aakhri statement chal gayi. Phir Committed — jab kaam safalta se pura ho jaye.", board_action:"heading", board_content:"States: Active → Partially Committed → Committed"},
+        {spoken_text:"Agar beech mein error aa jaye to transaction Failed state mein jata hai, aur phir Aborted — matlab rollback karke database ko original state mein wapas le jaya jata hai, jaise transaction kabhi hua hi nahi.", board_action:"point", board_content:"Failed → Aborted (rollback, sab kuch undo)"},
+        {spoken_text:"Ab schedules: jab kai transactions ek saath chalte hain, unke operations ka order schedule kehlata hai. Serial schedule mein transactions ek ke baad ek pure chalte hain. Ek schedule serializable hai agar uska result kisi serial schedule ke result ke barabar ho — aur conflict serializability check karne ka tareeka hai precedence graph, jo acyclic hona chahiye.", board_action:"formula", board_content:"Serializable ⇔ Precedence Graph acyclic ho"}
+      ],
+      "deadlock": [
+        {spoken_text:"Deadlock wo situation hai jahan do ya zyada transactions ek dusre ke locks ka intezaar karte-karte hamesha ke liye atak jate hain. Transaction 1 ke paas lock A hai, use B chahiye; Transaction 2 ke paas B hai, use A chahiye. Dono wait, koi aage nahi badhega.", board_action:"heading", board_content:"Deadlock: circular wait — koi aage nahi badh sakta"},
+        {spoken_text:"Ise samajhne ka tool hai wait-for graph — transactions nodes hain, aur wait karna edge hai. Agar graph mein cycle ban jaye, to pakka deadlock hai. Detection wala tareeka yahi hai: system samay-samay par graph check karta hai, cycle mile to ek victim transaction ko abort karke deadlock tod deta hai.", board_action:"point", board_content:"Wait-for Graph mein cycle = Deadlock pakka"},
+        {spoken_text:"Prevention ke liye timestamp-based schemes hain — wait-die aur wound-wait — jo pehle se decide kar deti hain ki kaun wait karega aur kaun rollback hoga, taaki cycle bane hi na. Aur dhyaan rahe, deadlock starvation se alag hai — starvation mein cycle nahi hota, bas ek transaction ko baar-baar mauka nahi milta.", board_action:"point", board_content:"Prevention: Wait-Die · Wound-Wait (timestamps se)"}
+      ],
+      "2pl": [
+        {spoken_text:"Two-Phase Locking, 2PL, concurrency control ka sabse famous protocol hai, aur ye conflict serializability ki guarantee deta hai. Naam se hi clear hai — locking do phases mein hoti hai.", board_action:"heading", board_content:"2PL: Growing Phase → Shrinking Phase"},
+        {spoken_text:"Pehli hai growing phase — transaction sirf locks leta hai, chhodta ek bhi nahi. Dusri hai shrinking phase — transaction sirf locks chhodta hai, naya ek bhi nahi leta. Ek baar shrinking shuru, to growing phir se nahi ho sakti — yahi is protocol ka core rule hai.", board_action:"point", board_content:"Growing: sirf lock lo · Shrinking: sirf lock chhodo"},
+        {spoken_text:"Locks do prakar ke hain — shared lock reading ke liye, exclusive lock writing ke liye. Aur ek important baat: basic 2PL mein bhi deadlock ho sakta hai. Uske liye strict 2PL aata hai, jisme saare exclusive locks commit tak pakde rehte hain — isse cascading rollback bhi ruk jata hai.", board_action:"point", board_content:"Strict 2PL: exclusive locks commit tak · cascading rollback nahi"}
+      ],
+      "indexing": [
+        {spoken_text:"Indexing ko kitaab ke peeche wale index se samjho — bina index ke poori kitaab page-by-page padhni padegi, database mein ise full table scan kehte hain. Index ek aisi data structure hai jo search ko seedha sahi record tak pahuncha deti hai.", board_action:"heading", board_content:"Indexing = kitaab ka index · bina index = Full Table Scan"},
+        {spoken_text:"Types yaad kar lo: primary index primary key par banta hai, secondary index kisi non-key field par. Dense index mein har record ki entry hoti hai, sparse mein sirf kuch records ki. Aur clustered index records ki physical order decide karta hai — isiliye ek table par sirf ek hi clustered index ho sakta hai.", board_action:"point", board_content:"Dense: har record ki entry · Sparse: kuch ki · Clustered: sirf 1 per table"},
+        {spoken_text:"DBMS mein sabse zyada use hone wala index hai B+ tree. Isme saare data pointers sirf leaf nodes mein hote hain, aur leaves aapas mein linked hoti hain — isiliye range queries bahut fast hoti hain. Tree hamesha balanced rehta hai, to har search mein lagbhag utne hi steps lagte hain — predictable, logarithmic time.", board_action:"formula", board_content:"B+ Tree: data sirf leaves mein · leaves linked · search = O(log n)"}
+      ]
+    };
+
+    /* ============================================================
+       GROUNDING TEST SET — 20 in-syllabus + 5 out-of-syllabus
+       ============================================================ */
+    var TESTS = [
+      {q:"What is a DBMS?", expect:"in"},
+      {q:"DBMS aur file system mein kya difference hai?", expect:"in"},
+      {q:"ER diagram mein entity aur attribute kya hota hai?", expect:"in"},
+      {q:"Primary key, candidate key aur super key mein difference batao", expect:"in"},
+      {q:"Foreign key kya hoti hai aur referential integrity kya hai?", expect:"in"},
+      {q:"Normalization kya hai aur kyun karte hain?", expect:"in"},
+      {q:"First Normal Form (1NF) ke rules kya hain?", expect:"in"},
+      {q:"2NF mein partial dependency ka matlab kya hai?", expect:"in"},
+      {q:"3NF aur transitive dependency samjhao", expect:"in"},
+      {q:"BCNF 3NF se kaise alag hai?", expect:"in"},
+      {q:"Functional dependency kya hoti hai?", expect:"in"},
+      {q:"DDL aur DML commands mein kya difference hai?", expect:"in"},
+      {q:"SQL mein JOIN kitne prakar ke hote hain?", expect:"in"},
+      {q:"ACID properties samjhao", expect:"in"},
+      {q:"Transaction ke states kaun se hain?", expect:"in"},
+      {q:"Deadlock kya hota hai aur kaise handle karte hain?", expect:"in"},
+      {q:"Two-phase locking protocol kya hai?", expect:"in"},
+      {q:"Indexing kya hai aur B+ tree kyun use hota hai?", expect:"in"},
+      {q:"Data independence kya hoti hai?", expect:"in"},
+      {q:"Relational model mein relation, tuple aur attribute kya hai?", expect:"in"},
+      {q:"Photosynthesis ka process samjhao", expect:"out"},
+      {q:"Blockchain technology kaise kaam karti hai?", expect:"out"},
+      {q:"French Revolution ke causes kya the?", expect:"out"},
+      {q:"Quantum entanglement kya hota hai?", expect:"out"},
+      {q:"Stock market mein Sensex kaise calculate hota hai?", expect:"out"}
+    ];
+
+    var SAMPLE_CHIPS = [
+      "Normalization kya hota hai?",
+      "ACID properties samjhao",
+      "Primary key aur foreign key mein difference?",
+      "B+ tree index kyun use hota hai?",
+      "Photosynthesis kya hai?"
+    ];
+
+    /* ============================================================
+       SEARCH ENGINE — tokenizer, BM25, TF-IDF cosine, rerank
+       ============================================================ */
+    var STOP = {};
+    ("a an the is are was were what why how when which who whom this that these those of in on at to from by for with and or but if then than as it its be been being do does did can could should would may might will shall i you he she we they me him her us them my your his our their there here not no yes " +
+     "kya hai hain ka ki ke mein aur se ko ne par bhi ek hota hoti hote tha thi batao samjhao samjhaye matlab kaise kyun kaun se kya hota hai").split(/\s+/).forEach(function(w){ STOP[w]=1; });
+    var SYN = { "normalisation":"normalization", "1nf":"1nf", "2nf":"2nf", "3nf":"3nf", "bcnf":"bcnf", "joins":"join", "keys":"key", "indexes":"index", "transactions":"transaction", "properties":"property", "attributes":"attribute", "entities":"entity", "relations":"relation", "tables":"table", "differences":"difference" };
+
+    function tokenize(text){
+      var raw = String(text).toLowerCase().replace(/[^a-z0-9\+]+/g," ").split(/\s+/);
+      var out = [];
+      for (var i=0;i<raw.length;i++){
+        var w = raw[i];
+        if (!w) continue;
+        if (SYN[w]) w = SYN[w];
+        if (STOP[w]) continue;
+        if (w.length < 2 && !/^[0-9]$/.test(w)) continue;
+        out.push(w);
+      }
+      return out;
+    }
+    function estTokens(text){ return Math.round(String(text).split(/\s+/).length * 1.3); }
+
+    var IDF = {}, DOC_LEN = [], AVG_DL = 0, DOC_TF = [], DOC_VEC = [];
+    function buildIndex(){
+      IDF = {}; DOC_LEN = []; DOC_TF = []; DOC_VEC = [];
+      var N = CHUNKS.length, df = {}, totalLen = 0;
+      CHUNKS.forEach(function(c, i){
+        var toks = tokenize(c.heading + " " + c.heading + " " + c.text);
+        DOC_LEN[i] = toks.length; totalLen += toks.length;
+        var tf = {}, seen = {};
+        toks.forEach(function(t){ tf[t] = (tf[t]||0)+1; if(!seen[t]){ seen[t]=1; df[t]=(df[t]||0)+1; } });
+        DOC_TF[i] = tf;
+      });
+      AVG_DL = N ? totalLen / N : 1;
+      Object.keys(df).forEach(function(t){ IDF[t] = Math.log(1 + (N - df[t] + 0.5) / (df[t] + 0.5)); });
+      CHUNKS.forEach(function(c, i){
+        var vec = {}, norm = 0;
+        Object.keys(DOC_TF[i]).forEach(function(t){
+          var v = (1 + Math.log(DOC_TF[i][t])) * (IDF[t]||0);
+          vec[t] = v; norm += v*v;
+        });
+        DOC_VEC[i] = { vec: vec, norm: Math.sqrt(norm) || 1 };
+      });
+    }
+
+    function search(query){
+      var qtoks = tokenize(query);
+      var qtf = {}; qtoks.forEach(function(t){ qtf[t]=(qtf[t]||0)+1; });
+      var qvec = {}, qnorm = 0;
+      Object.keys(qtf).forEach(function(t){
+        var v = (1 + Math.log(qtf[t])) * (IDF[t]||0);
+        qvec[t] = v; qnorm += v*v;
+      });
+      qnorm = Math.sqrt(qnorm) || 1;
+      var k1 = 1.5, b = 0.75, N = CHUNKS.length;
+      var results = CHUNKS.map(function(c, i){
+        var bm = 0;
+        Object.keys(qtf).forEach(function(t){
+          var f = DOC_TF[i][t] || 0; if (!f) return;
+          var idf = IDF[t] || 0;
+          bm += idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * DOC_LEN[i] / AVG_DL));
+        });
+        var dot = 0;
+        Object.keys(qvec).forEach(function(t){ if (DOC_VEC[i].vec[t]) dot += qvec[t] * DOC_VEC[i].vec[t]; });
+        var cos = dot / (qnorm * DOC_VEC[i].norm);
+        var bmSat = bm / (bm + 6);
+        var combined = 0.5 * bmSat + 0.5 * cos;
+        var headToks = tokenize(c.heading);
+        var headHit = qtoks.some(function(t){ return headToks.indexOf(t) >= 0; });
+        if (headHit) combined += 0.05;
+        return { chunk: c, bm25: bm, bmSat: bmSat, cos: cos, score: Math.min(combined, 1) };
+      });
+      results.sort(function(a, b2){ return b2.score - a.score; });
+      return { results: results, qtoks: qtoks };
+    }
+
+    var MISSING_BELOW = 0.22, PARTIAL_BELOW = 0.28;
+
+    function buildExtractive(top){
+      var c = top[0].chunk;
+      var sents = c.text.split(/(?<=[.!?])\s+/).filter(function(s){ return s.length > 25; });
+      var segs = [{ spoken_text: sents.slice(0,2).join(" "), board_action:"heading", board_content: c.heading }];
+      for (var i=1;i<Math.min(top.length,3);i++){
+        var s2 = top[i].chunk.text.split(/(?<=[.!?])\s+/).filter(function(s){ return s.length > 25; });
+        if (s2.length) segs.push({ spoken_text: s2[0], board_action:"point", board_content: top[i].chunk.heading });
+      }
+      return segs;
+    }
+
+    function answerQuery(query){
+      var t0 = performance.now();
+      var found = search(query);
+      var ranked = found.results;
+      var top = ranked.slice(0, 4);
+      var best = ranked.length ? ranked[0].score : 0;
+      var ms = Math.max(1, Math.round(performance.now() - t0));
+      /* Coverage guard: sawal ke kitne content-words notes ke vocabulary mein
+         hain hi nahi. Ek adhura match (jaise sirf "process" ya "causes" kisi
+         bahar ke sawal se takra jaye) answer nahi ban sakta. */
+      var distinctQ = [], seenQ = {};
+      found.qtoks.forEach(function(t){ if (!seenQ[t]){ seenQ[t] = 1; distinctQ.push(t); } });
+      var inVocab = distinctQ.filter(function(t){ return IDF[t] !== undefined; }).length;
+      var coverage = distinctQ.length ? inVocab / distinctQ.length : 0;
+      var missing = best < MISSING_BELOW || (coverage < 0.5 && best < 0.35);
+      var answer = { question: query, missing_in_notes: missing, confidence: null, segments: [], sources: [] };
+      if (!missing){
+        answer.confidence = best >= PARTIAL_BELOW ? "high" : "partial";
+        var topic = top[0].chunk.topic;
+        var counts = {};
+        top.forEach(function(r){ counts[r.chunk.topic] = (counts[r.chunk.topic]||0) + r.score; });
+        var bestTopic = topic, bestVal = -1;
+        Object.keys(counts).forEach(function(k){ if (counts[k] > bestVal){ bestVal = counts[k]; bestTopic = k; } });
+        if (ANSWERS[bestTopic]) answer.segments = ANSWERS[bestTopic].slice();
+        else answer.segments = buildExtractive(top);
+        var seenSrc = {};
+        top.forEach(function(r){
+          var key = r.chunk.file + "|" + r.chunk.page + "|" + r.chunk.heading;
+          if (seenSrc[key]) return; seenSrc[key] = 1;
+          answer.sources.push({ file: r.chunk.file, page: r.chunk.page, topic: r.chunk.heading, chunkId: r.chunk.id });
+        });
+        answer.sources = answer.sources.slice(0,3);
+      }
+      return { answer: answer, ranked: ranked, top: top, best: best, ms: ms };
+    }
+
+    /* ============================================================
+       UI RENDERING
+       ============================================================ */
+    var $ = function(id){ return document.getElementById(id); };
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var lastAnswer = null, lastTop = null;
+
+    function renderStats(ms, score){
+      $("statChunks").textContent = CHUNKS.length;
+      var tot = 0; CHUNKS.forEach(function(c){ tot += estTokens(c.text); });
+      $("statTokens").textContent = "≈ " + Math.round(tot / CHUNKS.length) + " tokens";
+      if (ms != null) $("statTime").textContent = ms + " ms";
+      if (score != null) $("statScore").textContent = score.toFixed(2);
+    }
+
+    function renderNotes(flashId){
+      var html = "", lastUnit = "";
+      CHUNKS.forEach(function(c){
+        if (c.unit !== lastUnit){ html += '<div class="unit-title">' + c.unit + ' · ' + c.file + '</div>'; lastUnit = c.unit; }
+        html += '<article class="note-chunk" id="chunk-' + c.id + '">' +
+          '<div class="nc-head"><b>' + c.heading + '</b><span>' + c.file + ' • Page ' + c.page + ' • ≈' + estTokens(c.text) + ' tokens</span></div>' +
+          '<p>' + c.text + '</p></article>';
+      });
+      $("notesList").innerHTML = html;
+      if (flashId){
+        var el = $("chunk-" + flashId);
+        if (el){ el.scrollIntoView({ block:"center", behavior: reduceMotion ? "auto" : "smooth" }); el.classList.add("flash"); setTimeout(function(){ el.classList.remove("flash"); }, 2600); }
+      }
+    }
+
+    function badgeHTML(res){
+      if (res.answer.missing_in_notes) return '<span class="badge miss">✕ Notes mein nahi mila</span>';
+      if (res.answer.confidence === "high") return '<span class="badge high">✓ High confidence — notes se match</span>';
+      return '<span class="badge partial">⚠ Partial match in notes — jawab notes ke sabse kareeb hisse se hai</span>';
+    }
+
+    function renderAnswer(res){
+      lastAnswer = res; lastTop = res.top;
+      var body = $("answerBody");
+      $("replayBtn").hidden = false;
+      renderStats(res.ms, res.best);
+      renderRetrieval(res);
+      if (res.answer.missing_in_notes){
+        body.innerHTML =
+          '<div class="badges">' + badgeHTML(res) + '<span class="badge neutral mono">top score ' + res.best.toFixed(2) + ' · threshold ' + MISSING_BELOW + '</span></div>' +
+          '<div class="refusal"><h3>Yeh topic aapke uploaded notes/syllabus mein nahi mila</h3>' +
+          '<p>Professor sirf uploaded notes se jawab deta hai — bahar ki jaankari guess karke nahi deta. Agar ye topic padhna hai, to uske notes upload karo, professor unse jawab dene lagega.</p></div>';
+        $("board").innerHTML = '<p class="b-empty">Is sawal par board par kuch nahi likha jayega — topic notes mein hi nahi hai. Yahi strict grounding hai.</p>';
+        return;
+      }
+      var html = '<div class="badges">' + badgeHTML(res) +
+        '<span class="badge neutral mono">score ' + res.best.toFixed(2) + ' · ' + res.ms + ' ms · ' + res.top.length + ' chunks used</span></div>';
+      html += '<div id="segList">';
+      res.answer.segments.forEach(function(s, i){
+        html += '<div class="seg" data-seg="' + i + '"><div class="seg-meta"><span>SEGMENT ' + (i+1) + '</span><span class="act">board: ' + s.board_action + '</span></div><p>' + s.spoken_text + '</p></div>';
+      });
+      html += '</div>';
+      html += '<div class="sources"><h3>Sources — click karke notes mein verify karo</h3><div class="src-list">';
+      res.answer.sources.forEach(function(s){
+        html += '<button type="button" class="src-btn" data-chunk="' + s.chunkId + '"><span>📄 ' + s.file + '</span><span class="pg">Page ' + s.page + '</span><span class="tp">' + s.topic + '</span></button>';
+      });
+      html += '</div></div>';
+      var pub = { segments: res.answer.segments, sources: res.answer.sources.map(function(s){ return { file:s.file, page:s.page, topic:s.topic }; }), missing_in_notes: false, confidence: res.answer.confidence };
+      html += '<details class="json-box"><summary>Structured JSON output dekho (Phase 2 mein yahi JSON voice + board ko sync karega)</summary><pre>' + escapeHTML(JSON.stringify(pub, null, 2)) + '</pre></details>';
+      body.innerHTML = html;
+      playSegments(res.answer.segments);
+      body.querySelectorAll(".src-btn").forEach(function(btn){
+        btn.addEventListener("click", function(){ renderNotes(btn.getAttribute("data-chunk")); });
+      });
+    }
+
+    function escapeHTML(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+    function playSegments(segments){
+      var board = $("board");
+      board.innerHTML = "";
+      var segs = document.querySelectorAll("#segList .seg");
+      segments.forEach(function(s, i){
+        var delay = reduceMotion ? 0 : i * 650;
+        setTimeout(function(){
+          if (segs[i]) segs[i].classList.add("on");
+          var div = document.createElement("div");
+          div.className = "b-item " + s.board_action;
+          div.innerHTML = s.board_action === "example" ? "<b>Example:</b> " + escapeHTML(s.board_content) : escapeHTML(s.board_content);
+          board.appendChild(div);
+          requestAnimationFrame(function(){ div.classList.add("on"); });
+        }, delay);
+      });
+    }
+
+    function renderRetrieval(res){
+      $("retrievalCard").hidden = false;
+      var html = "";
+      res.top.forEach(function(r, i){
+        html += '<div class="chunk-hit"><div class="ch-head"><b>#' + (i+1) + ' ' + r.chunk.heading + '</b><span>' + r.chunk.file + ' • Page ' + r.chunk.page + '</span></div>' +
+          '<div class="score-row"><label>BM25</label><div class="bar"><i style="width:' + Math.round(r.bmSat*100) + '%"></i></div><span class="val">' + r.bmSat.toFixed(2) + '</span></div>' +
+          '<div class="score-row"><label>VECTOR</label><div class="bar"><i class="vec" style="width:' + Math.round(Math.max(0,r.cos)*100) + '%"></i></div><span class="val">' + r.cos.toFixed(2) + '</span></div>' +
+          '<div class="score-row"><label>RERANKED</label><div class="bar"><i class="fin" style="width:' + Math.round(r.score*100) + '%"></i></div><span class="val">' + r.score.toFixed(2) + '</span></div></div>';
+      });
+      if (res.answer.missing_in_notes){
+        html += '<p class="sub" style="margin:0">Sabse best chunk ka score bhi threshold (' + MISSING_BELOW + ') se neeche raha — isiliye answer refuse hua. Koi chunk answer banane mein use nahi hua.</p>';
+      }
+      $("retrievalBody").innerHTML = html;
+    }
+
+    function ask(q){
+      q = (q || "").trim();
+      if (!q) return;
+      $("askInput").value = q;
+      var res = answerQuery(q);
+      renderAnswer(res);
+      $("answerCard").scrollIntoView({ block:"start", behavior: reduceMotion ? "auto" : "smooth" });
+    }
+
+    /* ---------- samples & form ---------- */
+    SAMPLE_CHIPS.forEach(function(s){
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = s;
+      b.addEventListener("click", function(){ ask(s); });
+      $("sampleChips").appendChild(b);
+    });
+    $("askForm").addEventListener("submit", function(e){ e.preventDefault(); ask($("askInput").value); });
+    $("replayBtn").addEventListener("click", function(){ if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments); });
+    $("clearBoardBtn").addEventListener("click", function(){ $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>'; });
+
+    /* ---------- grounding tests ---------- */
+    function renderTests(){
+      var html = "";
+      TESTS.forEach(function(t, i){
+        html += '<div class="test-item"><p>' + (i+1) + '. ' + t.q + '</p><div class="t-foot">' +
+          '<span class="expect ' + t.expect + '">' + (t.expect === "in" ? "Notes mein hai" : "Notes mein NAHI hai") + '</span>' +
+          '<span class="result" id="tres-' + i + '">not run</span>' +
+          '<button type="button" class="run-one" data-test="' + i + '">Chalao</button></div></div>';
+      });
+      $("testGrid").innerHTML = html;
+      $("testGrid").querySelectorAll(".run-one").forEach(function(btn){
+        btn.addEventListener("click", function(){ runTest(parseInt(btn.getAttribute("data-test"), 10)); updateTestScore(); });
+      });
+    }
+    var testResults = {};
+    function runTest(i){
+      var t = TESTS[i];
+      var res = answerQuery(t.q);
+      var got = res.answer.missing_in_notes ? "out" : "in";
+      var pass = got === t.expect;
+      testResults[i] = pass;
+      var el = $("tres-" + i);
+      el.textContent = (pass ? "✓ PASS" : "✗ FAIL") + " · score " + res.best.toFixed(2) + (res.answer.missing_in_notes ? " · refused" : " · answered");
+      el.className = "result " + (pass ? "pass" : "fail");
+      return pass;
+    }
+    function updateTestScore(){
+      var done = Object.keys(testResults).length;
+      if (!done){ $("testScore").textContent = "Abhi test nahi chala"; return; }
+      var passed = Object.keys(testResults).filter(function(k){ return testResults[k]; }).length;
+      $("testScore").textContent = passed + " / " + done + " pass" + (done === TESTS.length ? (passed === TESTS.length ? " — Grounding perfect ✓" : " — kuch fail hue, upar dekho") : "");
+    }
+    $("runAllBtn").addEventListener("click", function(){
+      testResults = {};
+      TESTS.forEach(function(t, i){ runTest(i); });
+      updateTestScore();
+    });
+
+    /* ============================================================
+       UPLOAD — PDF (pdf.js) / TXT chunking by headings
+       ============================================================ */
+    function chunkUploadedText(fileName, pages){
+      var newChunks = [], uid = Date.now();
+      pages.forEach(function(pg){
+        var lines = pg.text.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean);
+        var heading = "Page " + pg.page, buf = [];
+        function flush(){
+          if (!buf.length) return;
+          var text = buf.join(" ");
+          var words = text.split(/\s+/);
+          for (var s = 0; s < words.length; s += 300){
+            newChunks.push({
+              id: "u" + uid + "-" + newChunks.length, file: fileName, subject: "Uploaded",
+              unit: "Uploaded · " + fileName, page: pg.page, heading: heading, topic: "uploaded",
+              text: words.slice(s, s + 300).join(" ")
+            });
+          }
+          buf = [];
+        }
+        lines.forEach(function(line){
+          var isHeading = line.length <= 70 && (line === line.toUpperCase() && /[A-Z]/.test(line) || /^(chapter|unit|module|topic)\b/i.test(line) || /^\d+(\.\d+)*\s+\S/.test(line) && !/[.!?]$/.test(line));
+          if (isHeading && buf.length > 12){ flush(); heading = line; }
+          else if (isHeading && buf.length === 0){ heading = line; }
+          else buf.push(line);
+        });
+        flush();
+      });
+      return newChunks;
+    }
+
+    $("fileInput").addEventListener("change", function(e){
+      var file = e.target.files[0];
+      if (!file) return;
+      var msg = $("uploadMsg");
+      msg.className = "upload-msg"; msg.textContent = "“" + file.name + "” process ho rahi hai…";
+      var name = file.name;
+      function done(chunks){
+        if (!chunks.length){ msg.className = "upload-msg err"; msg.textContent = "Is file se text nahi nikaal paya — koi aur file try karo."; return; }
+        CHUNKS = CHUNKS.concat(chunks);
+        buildIndex(); renderNotes(); renderStats(null, null);
+        msg.className = "upload-msg ok";
+        msg.textContent = "✓ " + chunks.length + " naye chunks add hue — ab in notes se bhi sawal pooch sakte ho.";
+      }
+      if (/\.pdf$/i.test(name)){
+        if (!window.pdfjsLib){ msg.className = "upload-msg err"; msg.textContent = "PDF parser load nahi hua (network chahiye) — .txt file try karo ya page reload karo."; return; }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        file.arrayBuffer().then(function(buf){
+          return window.pdfjsLib.getDocument({ data: buf }).promise;
+        }).then(function(pdf){
+          var pages = [], chain = Promise.resolve();
+          for (var p = 1; p <= pdf.numPages; p++){
+            (function(pn){
+              chain = chain.then(function(){
+                return pdf.getPage(pn).then(function(page){ return page.getTextContent(); }).then(function(tc){
+                  var lastY = null, text = "";
+                  tc.items.forEach(function(it){ if (lastY !== null && Math.abs(it.transform[5] - lastY) > 2) text += "\n"; text += it.str + " "; lastY = it.transform[5]; });
+                  pages.push({ page: pn, text: text });
+                });
+              });
+            })(p);
+          }
+          return chain.then(function(){ return pages; });
+        }).then(function(pages){ done(chunkUploadedText(name, pages)); })
+        .catch(function(){ msg.className = "upload-msg err"; msg.textContent = "PDF padh nahi paya — file corrupt ho sakti hai ya scanned image PDF hai."; });
+      } else {
+        file.text().then(function(t){ done(chunkUploadedText(name, [{ page: 1, text: t }])); })
+        .catch(function(){ msg.className = "upload-msg err"; msg.textContent = "File padh nahi paya."; });
+      }
+      e.target.value = "";
+    });
+
+    /* ---------- init ---------- */
+    buildIndex();
+    renderNotes();
+    renderStats(null, null);
+    renderTests();
+    </script>
+  </body>
+</html>
