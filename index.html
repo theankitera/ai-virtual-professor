@@ -11,6 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="assets/professor/GLTFLoader.js"></script>
+    <script src="assets/professor/meshopt_decoder.js"></script>
     <style>
       :root{
         --bg:#e9edf5; --bg-deep:#0a1730; --panel:#ffffff; --panel-2:#f2f5fb;
@@ -327,7 +329,7 @@
       }
     </style>
       <style>
-      .prof-stage{position:relative;height:300px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#16283f,#0f1b2d)}
+      .prof-stage{position:relative;height:clamp(400px,58vw,500px);border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 18%,#31577d 0,#1b3555 42%,#0f1b2d 100%)}
       .prof-stage canvas{display:block;width:100%;height:100%}
       .prof-status{position:absolute;left:12px;bottom:10px;color:#f5e9d3;font-size:13px;background:rgba(15,27,45,.65);padding:4px 10px;border-radius:999px}
     </style>
@@ -412,8 +414,8 @@
       <div class="col">
         <!-- 3D PROFESSOR -->
         <section class="card" aria-label="3D Professor">
-          <div class="card-head"><div><span class="tag">Phase 3 · 3D Professor</span><h2>Professor Sir</h2></div></div>
-          <div class="prof-stage" id="profStage"><div class="prof-status" id="profStatus">Professor taiyaar hain — sawal poochho</div></div>
+          <div class="card-head"><div><span class="tag">Phase 3 · Realistic 3D Professor</span><h2>Professor Sir</h2></div></div>
+          <div class="prof-stage" id="profStage"><div class="prof-status" id="profStatus">Realistic Professor load ho rahe hain…</div></div>
         </section>
 
         <!-- BOARD -->
@@ -1665,80 +1667,148 @@
     }
     </script>
     <script>
-    /* ===== Phase 3: 3D Professor (Three.js, procedural — GLB rig baad mein swap hoga) ===== */
+    /* ===== Phase 3: Realistic Indian Professor (rigged GLB + talk/idle/thoughtful clips) ===== */
     (function initProfessor(){
       var stage = $("profStage"), status = $("profStatus");
-      var state = { speaking:false, gestureT:0 };
+      var state = { speaking:false, ready:false, current:null, gestureUntil:0 };
+      var actions = {}, mixer = null;
+      function setStatus(text){ if (status) status.textContent = text; }
+      function playAction(name){
+        if (!state.ready || !actions[name] || state.current === name) return;
+        var next = actions[name], prev = state.current ? actions[state.current] : null;
+        next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.35).play();
+        if (prev && prev !== next) prev.fadeOut(0.35);
+        state.current = name;
+      }
       window.professor3D = {
-        setSpeaking: function(on){ state.speaking = !!on; if (status) status.textContent = on ? "Professor bol rahe hain…" : "Professor taiyaar hain — sawal poochho"; },
-        gesture: function(){ state.gestureT = 1; }
+        setSpeaking: function(on){
+          state.speaking = !!on;
+          setStatus(on ? "Professor bol rahe hain…" : "Professor taiyaar hain — sawal poochho");
+          playAction(on ? "talk" : "idle");
+        },
+        gesture: function(){
+          if (state.speaking) { playAction("talk"); return; }
+          state.gestureUntil = Date.now() + 2600;
+          playAction("thoughtful");
+        }
       };
-      if (!window.THREE || !stage){ if (status) status.textContent = "3D load nahi hua — awaaz + board phir bhi chalega"; return; }
+      if (!window.THREE || !THREE.GLTFLoader || !window.MeshoptDecoder || !stage){
+        setStatus("3D load nahi hua — awaaz + board phir bhi chalega");
+        return;
+      }
       try {
         var scene = new THREE.Scene();
-        var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100); camera.position.set(0, 1.55, 4.6);
+        var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
         var renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         stage.insertBefore(renderer.domElement, status);
-        scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-        var key = new THREE.DirectionalLight(0xffe2b0, 0.9); key.position.set(2,4,4); scene.add(key);
-        var rim = new THREE.DirectionalLight(0x7fb2ff, 0.45); rim.position.set(-3,2,-2); scene.add(rim);
-        function mat(c){ return new THREE.MeshStandardMaterial({ color:c, roughness:0.65, metalness:0.05 }); }
-        var prof = new THREE.Group(); scene.add(prof);
-        // Torso: navy jacket + cream shirt + amber tie
-        var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.72, 1.15, 24), mat(0x1d3557)); torso.position.y = 0.15; prof.add(torso);
-        var shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.42, 1.0, 24), mat(0xf7ead2)); shirt.position.set(0, 0.22, 0.28); shirt.scale.z = 0.55; prof.add(shirt);
-        var tie = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.04), mat(0xf5a524)); tie.position.set(0, 0.30, 0.52); prof.add(tie);
-        // Head group (nod/breathing yahin)
-        var head = new THREE.Group(); head.position.y = 1.18; prof.add(head);
-        var skull = new THREE.Mesh(new THREE.SphereGeometry(0.46, 32, 24), mat(0xe8b48c)); skull.scale.set(0.92, 1.05, 0.95); head.add(skull);
-        var hair = new THREE.Mesh(new THREE.SphereGeometry(0.475, 32, 24, 0, Math.PI*2, 0, Math.PI*0.52), mat(0x3a2c22)); hair.position.y = 0.06; hair.scale.set(0.94,1.02,0.97); head.add(hair);
-        var nose = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 12), mat(0xdd9f72)); nose.rotation.x = Math.PI/2; nose.position.set(0,-0.03,0.45); head.add(nose);
-        // Aankhein + brows (blink = scaleY)
-        var eyes = [];
-        [-0.16, 0.16].forEach(function(x){
-          var white = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), mat(0xffffff)); white.position.set(x, 0.08, 0.40); head.add(white);
-          var pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), mat(0x1a1a1a)); pupil.position.set(x, 0.08, 0.465); head.add(pupil);
-          eyes.push(white, pupil);
-          var brow = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), mat(0x3a2c22)); brow.position.set(x, 0.22, 0.42); brow.rotation.z = x < 0 ? 0.12 : -0.12; head.add(brow);
-          var ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 8, 32), mat(0x222222)); ring.position.set(x, 0.08, 0.44); head.add(ring);
-        });
-        var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.02), mat(0x222222)); bridge.position.set(0, 0.10, 0.45); head.add(bridge);
-        // Munh (lip-sync flap = scaleY)
-        var mouth = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), mat(0x8c3b34)); mouth.position.set(0, -0.24, 0.40); mouth.scale.set(1.15, 0.18, 0.4); head.add(mouth);
-        // Baahen: left rest, right board ki taraf gesture
-        function arm(side){
-          var g = new THREE.Group(); g.position.set(0.58*side, 0.55, 0);
-          var upper = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.85, 16), mat(0x1d3557)); upper.position.y = -0.4; g.add(upper);
-          var hand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat(0xe8b48c)); hand.position.y = -0.88; g.add(hand);
-          g.rotation.z = 0.35*side; prof.add(g); return g;
-        }
-        var armL = arm(-1), armR = arm(1);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.12));
+        var key = new THREE.DirectionalLight(0xffe2b0, 1.18);
+        key.position.set(2.4, 4.2, 4.2); key.castShadow = true;
+        key.shadow.mapSize.set(1024, 1024);
+        key.shadow.camera.left = -1.4; key.shadow.camera.right = 1.4;
+        key.shadow.camera.top = 2.4; key.shadow.camera.bottom = -0.4;
+        scene.add(key);
+        var rim = new THREE.DirectionalLight(0x7fb2ff, 0.55);
+        rim.position.set(-3, 2.4, -2.2); scene.add(rim);
+
+        var floor = new THREE.Mesh(
+          new THREE.CircleGeometry(1.08, 56),
+          new THREE.MeshStandardMaterial({ color:0x294766, roughness:0.88, metalness:0.02 })
+        );
+        floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; floor.receiveShadow = true;
+        scene.add(floor);
+        var ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.02, 1.08, 56),
+          new THREE.MeshBasicMaterial({ color:0xf5a800, side:THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.012; scene.add(ring);
+
         function resize(){
-          var w = stage.clientWidth || 600, h = stage.clientHeight || 300;
-          renderer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix();
+          var w = stage.clientWidth || 600, h = stage.clientHeight || 460;
+          renderer.setSize(w, h);
+          camera.aspect = w / h;
+          var fitHeight = 2.02 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+          var fitWidth = 1.28 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+          camera.position.set(0, 1.02, Math.max(fitHeight, fitWidth) + 0.28);
+          camera.lookAt(0, 0.94, 0);
+          camera.updateProjectionMatrix();
         }
         resize(); window.addEventListener("resize", resize);
-        var clock = new THREE.Clock(), nextBlink = 2.5, blinkT = 0;
+
+        var loader = new THREE.GLTFLoader();
+        loader.setMeshoptDecoder(window.MeshoptDecoder);
+        Promise.all([
+          loader.loadAsync("assets/professor/professor-indian.glb"),
+          loader.loadAsync("assets/professor/idle.glb"),
+          loader.loadAsync("assets/professor/talk.glb"),
+          loader.loadAsync("assets/professor/thoughtful.glb")
+        ]).then(function(parts){
+          var prof = parts[0].scene;
+          prof.traverse(function(obj){
+            if (obj.isMesh){
+              obj.castShadow = true;
+              var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach(function(mat){
+                if (/body/i.test(mat.name)) mat.color = new THREE.Color(0xdcc0aa);
+              });
+            }
+          });
+          scene.add(prof);
+
+          var head = prof.getObjectByName("Bip01_Head");
+          if (head){
+            var glasses = new THREE.Group();
+            var gm = new THREE.MeshStandardMaterial({ color:0x151515, roughness:0.32, metalness:0.28 });
+            [-0.034, 0.034].forEach(function(x){
+              var lens = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0022, 8, 36), gm);
+              lens.position.set(x, 0, 0); glasses.add(lens);
+            });
+            var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.004), gm);
+            glasses.add(bridge);
+            head.add(glasses);
+            prof.updateMatrixWorld(true);
+            var headWorldPos = new THREE.Vector3(); head.getWorldPosition(headWorldPos);
+            var desiredPos = headWorldPos.clone().add(new THREE.Vector3(0, 0.096, 0.118));
+            glasses.scale.y = 0.78;
+            glasses.position.copy(head.worldToLocal(desiredPos.clone()));
+            var headWorldQuat = new THREE.Quaternion(); head.getWorldQuaternion(headWorldQuat);
+            glasses.quaternion.copy(headWorldQuat.invert());
+          }
+
+          mixer = new THREE.AnimationMixer(prof);
+          actions.idle = mixer.clipAction(parts[1].animations[0]);
+          actions.talk = mixer.clipAction(parts[2].animations[0]);
+          actions.thoughtful = mixer.clipAction(parts[3].animations[0]);
+          Object.keys(actions).forEach(function(name){
+            actions[name].setLoop(THREE.LoopRepeat, Infinity);
+            actions[name].enabled = true;
+          });
+          state.ready = true;
+          window.professor3DReady = true;
+          playAction(state.speaking ? "talk" : "idle");
+          setStatus(state.speaking ? "Professor bol rahe hain…" : "Professor taiyaar hain — sawal poochho");
+        }).catch(function(){
+          setStatus("Realistic 3D load nahi hua — awaaz + board phir bhi chalega");
+        });
+
+        var clock = new THREE.Clock();
         (function animate(){
           requestAnimationFrame(animate);
-          var t = clock.getElapsedTime(), dt = Math.min(clock.getDelta ? 0.016 : 0.016, 0.05);
-          prof.position.y = Math.sin(t*1.4)*0.02;                       // breathing
-          head.rotation.x = Math.sin(t*0.9)*0.045 + (state.speaking ? Math.sin(t*3.2)*0.05 : 0); // nod
-          head.rotation.y = Math.sin(t*0.5)*0.10;
-          if (t > nextBlink){ blinkT = 0.22; nextBlink = t + 2.4 + Math.random()*1.8; }
-          var eyeScale = 1;
-          if (blinkT > 0){ blinkT -= 0.016; eyeScale = Math.max(0.08, Math.abs(blinkT-0.11)/0.11); }
-          eyes.forEach(function(e){ e.scale.y = eyeScale; });
-          var target = state.speaking ? 0.45 + Math.abs(Math.sin(t*11))*0.85 + Math.abs(Math.sin(t*5.3))*0.3 : 0.18;
-          mouth.scale.y += (target - mouth.scale.y)*0.45;               // lip-sync flap
-          if (state.gestureT > 0) state.gestureT = Math.max(0, state.gestureT - 0.012);
-          var g = Math.sin(Math.min(1, state.gestureT)*Math.PI);
-          armR.rotation.z = 0.35 + g*1.15; armR.rotation.x = -g*0.5;   // board ki taraf ishara
-          armL.rotation.z = -0.35 - Math.sin(t*1.4)*0.03;
+          var dt = Math.min(clock.getDelta(), 0.05);
+          if (mixer) mixer.update(dt);
+          if (!state.speaking && state.current === "thoughtful" && Date.now() > state.gestureUntil) playAction("idle");
           renderer.render(scene, camera);
         })();
-      } catch(e){ if (status) status.textContent = "3D load nahi hua — awaaz + board phir bhi chalega"; }
+      } catch(e){
+        setStatus("3D load nahi hua — awaaz + board phir bhi chalega");
+      }
     })();
     </script>
   </body>

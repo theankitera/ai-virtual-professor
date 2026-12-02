@@ -2,7 +2,7 @@
 
 A 3D AI teacher that explains college subjects in Hindi and English, answers doubts **only from your own notes** — and says clearly when something isn't in the notes, instead of making it up.
 
-> **Status: Phase 2 built** — live AI answers via Groq (`/api/ask`) + voice/board sync. The site runs in demo mode until the `GROQ_API_KEY` env var is set on Vercel (one step, below). No 3D yet.
+> **Status: Phase 3 built** — live AI answers via Groq (`/api/ask`), voice/board sync, support inbox, and a realistic rigged 3D Indian professor with idle/talk/thoughtful animations.
 
 **Live:** https://my-ai-professor.vercel.app
 
@@ -13,6 +13,7 @@ A 3D AI teacher that explains college subjects in Hindi and English, answers dou
 - **Strict grounding** — answers come only from the retrieved note chunks. Out-of-notes questions are refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"* — never guessed.
 - **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
 - **Support inbox** — students can submit doubts, notes requests and feedback from the site. Requests are stored in a Cloudflare Worker inbox for owner review; they are not sent directly to the owner’s personal agent as instructions. Missing-notes answers include a one-click button to send that doubt to the inbox.
+- **Realistic Indian professor** — full-body rigged 3D professor in a smart blazer, shirt, jeans and glasses. He idles naturally, gestures while talking, and uses a thoughtful pose for board gestures.
 - **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. Voice input is shown in the box in English/Hinglish (for example “what is dbms” or “dbms kya hai”), and the professor answers in a Hinglish pattern with a natural Indian neural voice (Edge PrabhatNeural via `/api/tts`), and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
 - **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
 - **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
@@ -46,13 +47,13 @@ The same key can power other projects — no second key needed. Never commit the
 | PDF parsing | pdf.js (CDN) |
 | LLM (live mode) | Groq free tier — qwen3.8-27b → gpt-oss-120b → gpt-oss-20b → allam-2-7b |
 | Voice | Browser speech recognition (hi-IN, Roman Hinglish transcript) + Edge neural TTS PrabhatNeural; browser voice fallback |
-| 3D avatar (Phase 3) | V5 rig → .glb/.vrm, Three.js |
+| 3D avatar (Phase 3) | Rigged GLB professor + idle/talk/thoughtful clips, Three.js; model license in `assets/professor/LICENSE.txt` |
 
 ## Roadmap
 
 - **Phase 1 — Brain + accuracy** ✅ RAG, JSON answers, sources, grounding test 25/25.
 - **Phase 2 — Voice + board sync** ✅ Groq live answers (`/api/ask`), speech + board in sync, play/pause/stop. (Live AI activates when `GROQ_API_KEY` is set on Vercel.)
-- **Phase 3 — 3D professor** ✅ Procedural Three.js professor with blink, lip-sync mouth and board gesture; V5 .glb swap planned.
+- **Phase 3 — 3D professor** ✅ Realistic rigged Indian professor (GLB) with glasses, natural idle, talking gestures with jaw/lip movement, and thoughtful pose.
 - **Phase 4 — Polish**: follow-up doubts, quiz mode, leaderboard, progress dashboard.
 
 ## Honest limits
