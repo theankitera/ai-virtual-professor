@@ -461,6 +461,7 @@
         <button type="button" id="alwaysListenBtn" aria-pressed="false">🎙️ Always Listen</button>
         <button type="button" id="classroomDoubtBtn">✋ Doubt</button>
         <button type="button" id="captionBtn" aria-pressed="true" title="Live captions on/off">CC</button>
+        <button type="button" id="speedBtn" title="Lesson ki speed badlo (0.75x - 1.5x)">⏩ 1×</button>
         <button type="button" id="classroomBoardBtn" title="Board ke points PNG image mein download karo">⬇ Board</button>
         <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
         <button type="button" id="menuBtn">☰ Notes / Quiz / Progress</button>
@@ -586,6 +587,7 @@
             <button class="btn ghost small" id="playBtn" type="button">▶ Play</button>
             <button class="btn ghost small" id="pauseBtn" type="button">⏸ Pause</button>
             <button class="btn ghost small" id="stopBtn" type="button">⏹ Stop</button>
+            <button class="btn ghost small" id="speedBtn2" type="button" title="Lesson ki speed badlo (0.75x - 1.5x)">⏩ Speed 1×</button>
             <button class="btn ghost small" id="doubtBtn" type="button">✋ Doubt poochho</button>
             <button class="btn ghost small" id="downloadBoardBtn" type="button">⬇ Board PNG download</button>
             <button class="btn ghost small" id="clearBoardBtn" type="button">Board saaf karo</button>
@@ -1279,6 +1281,35 @@
        browser/timed voice ho to andaze ke samay se). Awaaz saaf na aaye to
        bhi lesson padh kar samajh aata hai. CC button se band/chalu, pasand
        localStorage mein yaad rehti hai. */
+    /* ---------- Lesson speed ----------
+       Student apni speed chun sakta hai: 0.75x dheere samajhne ke liye,
+       1.25x/1.5x tez revision ke liye. Server audio par playbackRate
+       turant badalta hai, browser voice par agle segment se rate badalta
+       hai, captions ka samay bhi speed ke hisaab se chalta hai.
+       Pasand localStorage mein yaad rehti hai. */
+    var SPEEDS = [0.75, 1, 1.25, 1.5];
+    var lessonSpeed = 1;
+    try {
+      var savedSpeed = parseFloat(localStorage.getItem("professorSpeed"));
+      if (SPEEDS.indexOf(savedSpeed) >= 0) lessonSpeed = savedSpeed;
+    } catch (e) {}
+    function speedLabel(){ return (lessonSpeed === 1 ? "1" : String(lessonSpeed)) + "×"; }
+    function updateSpeedBtns(){
+      var a = $("speedBtn"); if (a) a.textContent = "⏩ " + speedLabel();
+      var b = $("speedBtn2"); if (b) b.textContent = "⏩ Speed " + speedLabel();
+    }
+    function setLessonSpeed(v){
+      if (SPEEDS.indexOf(v) < 0) return;
+      lessonSpeed = v;
+      try { localStorage.setItem("professorSpeed", String(v)); } catch (e) {}
+      if (player.audio) player.audio.playbackRate = lessonSpeed;
+      updateSpeedBtns();
+      updateVoiceStatus("<b>Lesson speed " + speedLabel() + "</b> — professor ab is speed par samjhayega.");
+    }
+    function cycleLessonSpeed(){
+      var i = SPEEDS.indexOf(lessonSpeed);
+      setLessonSpeed(SPEEDS[(i + 1) % SPEEDS.length]);
+    }
     var captionsOn = true;
     try { captionsOn = localStorage.getItem("professorCaptions") !== "off"; } catch (e) {}
     var captionState = { timer: null, startedAt: 0, elapsed: 0, durationMs: 0, audioDriven: false, words: 0 };
@@ -1317,7 +1348,7 @@
       captionState.elapsed = 0; captionState.audioDriven = false;
       var words = String(text || "").trim().split(/\s+/).filter(Boolean);
       captionState.words = words.length;
-      captionState.durationMs = Math.max(1800, words.length * 380);
+      captionState.durationMs = Math.max(1800, words.length * 380) / lessonSpeed;
       if (!bar || !captionsOn || !words.length){ if (bar){ bar.classList.remove("on"); bar.innerHTML = ""; } return; }
       bar.innerHTML = words.map(function(w){ return '<span class="cap-word">' + escapeHTML(w) + "</span>"; }).join(" ");
       bar.classList.add("on");
@@ -1421,7 +1452,7 @@
         var advanced = false;
         var startedAt = Date.now();
         var wordCount = Math.max(1, text.split(/\s+/).length);
-        var minMs = Math.max(1800, wordCount * 300);
+        var minMs = Math.max(1800, wordCount * 300) / lessonSpeed;
         var advance = function(){
           if (advanced) return; advanced = true;
           if (player.timer){ clearTimeout(player.timer); player.timer = null; }
@@ -1438,7 +1469,7 @@
           var u = new SpeechSynthesisUtterance(chunks[chunkIdx]);
           u.lang = voice && voice.lang ? voice.lang : "en-IN";
           if (voice) u.voice = voice;
-          u.rate = 0.88;
+          u.rate = 0.88 * lessonSpeed;
           u.pitch = 0.96;
           u.volume = 1;
           u.onend = function(){ speakChunk(chunkIdx + 1); };
@@ -1446,11 +1477,11 @@
           window.speechSynthesis.speak(u);
         };
         speakChunk(0);
-        var estMs = Math.max(7000, wordCount * 700) + 5000;
+        var estMs = (Math.max(7000, wordCount * 700) + 5000) / lessonSpeed;
         player.timer = setTimeout(function(){ if (!player.paused) advance(); }, estMs);
       } else {
         player.phase = "timed";
-        var ms = reduceMotion ? 60 : Math.max(1400, text.split(/\s+/).length * 380);
+        var ms = reduceMotion ? 60 : Math.max(1400, text.split(/\s+/).length * 380) / lessonSpeed;
         player.timer = setTimeout(function(){ speakNext(token); }, ms);
       }
       updatePlayerButtons();
@@ -1460,6 +1491,7 @@
       revealSegment(player.idx);
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var audio = new Audio(url);
+      audio.playbackRate = lessonSpeed;
       player.audio = audio;
       showCaption(s.spoken_text);
       captionState.audioDriven = true;
@@ -1565,6 +1597,9 @@
     });
     $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
     updateCaptionBtn();
+    updateSpeedBtns();
+    if ($("speedBtn")) $("speedBtn").addEventListener("click", cycleLessonSpeed);
+    if ($("speedBtn2")) $("speedBtn2").addEventListener("click", cycleLessonSpeed);
     $("captionBtn").addEventListener("click", function(){
       captionsOn = !captionsOn;
       try { localStorage.setItem("professorCaptions", captionsOn ? "on" : "off"); } catch (e) {}
@@ -1764,6 +1799,20 @@
         if (doubtLesson && doubtLesson.asked) resumeDoubtLesson();
         else if (player.paused) resumePlayer();
         updateVoiceStatus("<b>Command mil gaya:</b> Lesson wapas chal raha hai.");
+        return;
+      }
+      if (/^(tez bolo|speed badhao|jaldi bolo|fast karo)$/.test(normalized)){
+        var si = SPEEDS.indexOf(lessonSpeed);
+        setLessonSpeed(SPEEDS[Math.min(SPEEDS.length - 1, si + 1)]);
+        return;
+      }
+      if (/^(dheere bolo|slow karo|speed kam karo|aaram se bolo)$/.test(normalized)){
+        var sj = SPEEDS.indexOf(lessonSpeed);
+        setLessonSpeed(SPEEDS[Math.max(0, sj - 1)]);
+        return;
+      }
+      if (/^(normal speed|speed normal karo)$/.test(normalized)){
+        setLessonSpeed(1);
         return;
       }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
