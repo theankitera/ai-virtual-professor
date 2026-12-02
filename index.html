@@ -227,6 +227,9 @@
       .b-item.example b{ color:var(--amber-bright); }
       .board-actions{ margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
       .board-actions .btn.ghost{ color:var(--navy-ink); border-color:#4a639f; }
+      .seg.speaking{ outline:2px solid var(--amber-bright); outline-offset:2px; }
+      .b-item.bullet{ padding-left:20px; position:relative; color:#dbe5fa; }
+      .b-item.latex,.b-item.table,.b-item.diagram{ color:#dbe5fa; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:15px; white-space:pre-wrap; }
 
       /* ---------- Retrieval inspector ---------- */
       .chunk-hit{ border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:var(--panel-2); }
@@ -310,12 +313,12 @@
           </div>
           <div>
             <h1>AI Virtual Professor</h1>
-            <p>Phase 1 — Brain &amp; Accuracy · Sirf notes se jawab, hawa mein kuch nahi</p>
+            <p>Phase 2 — Voice + Board Sync · Sirf notes se jawab, hawa mein kuch nahi</p>
           </div>
         </div>
         <div class="status-chips">
-          <span class="chip demo"><span class="dot"></span>DEMO MODE — Offline</span>
-          <span class="chip groq">Groq key lagate hi live AI on ho jayega</span>
+          <span class="chip demo" id="demoChip"><span class="dot"></span><span id="demoChipText">DEMO MODE — Offline jawab</span></span>
+          <span class="chip groq" id="groqChip">Groq key lagte hi live AI on ho jayega</span>
         </div>
       </div>
     </header>
@@ -325,7 +328,7 @@
         <div class="pipe-step"><span class="num">STEP 1</span><b>Notes Upload</b><span>PDF / TXT — sample DBMS notes pehle se loaded</span></div>
         <div class="pipe-step"><span class="num">STEP 2</span><b>Smart Chunking</b><span>Headings ke hisaab se 300–500 token chunks + metadata</span></div>
         <div class="pipe-step"><span class="num">STEP 3</span><b>Hybrid Search</b><span>BM25 keyword + vector similarity, phir reranking</span></div>
-        <div class="pipe-step"><span class="num">STEP 4</span><b>Structured Answer</b><span>Segments JSON — spoken text + board content + sources</span></div>
+        <div class="pipe-step"><span class="num">STEP 4</span><b>Structured Answer</b><span>Groq AI segments JSON — awaaz + board sync + sources</span></div>
       </div>
       <div class="pipe-stats">
         <span>Notes chunks: <b id="statChunks">–</b></span>
@@ -385,9 +388,12 @@
               <h2>Board Preview</h2>
             </div>
           </div>
-          <p class="sub">Professor jo bolta hai, board par sirf key points, formulas aur examples likhta hai — wahi yahan segment ke saath-saath appear hota hai.</p>
+          <p class="sub">Professor bolte hue board par key points likhta hai — jis segment ki awaaz chal rahi hoti hai, usi ka point board par appear hota hai. Play / Pause / Stop se control karo.</p>
           <div class="board" id="board"><p class="b-empty">Board khaali hai — sawal poochhte hi yahan likhna shuru hoga.</p></div>
           <div class="board-actions">
+            <button class="btn ghost small" id="playBtn" type="button">▶ Play</button>
+            <button class="btn ghost small" id="pauseBtn" type="button">⏸ Pause</button>
+            <button class="btn ghost small" id="stopBtn" type="button">⏹ Stop</button>
             <button class="btn ghost small" id="clearBoardBtn" type="button">Board saaf karo</button>
           </div>
         </section>
@@ -425,8 +431,8 @@
     </section>
 
     <footer>
-      <span>AI Virtual Professor · Phase 1 — RAG brain, strict grounding, structured JSON answers</span>
-      <span>Phase 2: Voice + Board Sync · Phase 3: 3D Professor · Phase 4: Mic + Quiz</span>
+      <span>AI Virtual Professor · Phase 2 — Live AI (Groq) + voice/board sync, strict grounding</span>
+      <span>Phase 3: 3D Professor · Phase 4: Mic + Quiz + Progress</span>
     </footer>
 
     <script>
@@ -634,8 +640,23 @@
      "kya hai hain ka ki ke mein aur se ko ne par bhi ek hota hoti hote tha thi batao samjhao samjhaye matlab kaise kyun kaun se kya hota hai").split(/\s+/).forEach(function(w){ STOP[w]=1; });
     var SYN = { "normalisation":"normalization", "1nf":"1nf", "2nf":"2nf", "3nf":"3nf", "bcnf":"bcnf", "joins":"join", "keys":"key", "indexes":"index", "transactions":"transaction", "properties":"property", "attributes":"attribute", "entities":"entity", "relations":"relation", "tables":"table", "differences":"difference" };
 
+    /* Devanagari sawal ke common technical shabd English term se map karo,
+       warna tokenizer Hindi script ko hata deta hai aur search khaali reh jata hai. */
+    var DEV_MAP = [
+      ["नॉर्मलाइज़ेशन","normalization"],["नॉर्मलाइजेशन","normalization"],["नार्मलाइज़ेशन","normalization"],
+      ["डेटाबेस","database"],["ट्रांजैक्शन","transaction"],["ट्रांजेक्शन","transaction"],
+      ["इंडेक्स","index"],["कुंजी","key"],["प्राइमरी","primary"],["फॉरेन","foreign"],
+      ["टेबल","table"],["क्वेरी","query"],["जॉइन","join"],["एसीआईडी","acid"],
+      ["डेडलॉक","deadlock"],["एंटिटी","entity"],["एट्रिब्यूट","attribute"],
+      ["रिलेशन","relation"],["स्कीमा","schema"],["कंस्ट्रेंट","constraint"],
+      ["फंक्शनल","functional"],["डिपेंडेंसी","dependency"],["रिडंडेंसी","redundancy"],
+      ["क्या","kya"],["है","hai"],["हैं","hain"],["होता","hota"],["होती","hoti"],
+      ["कैसे","kaise"],["क्यों","kyun"],["बताओ","batao"],["समझाओ","samjhao"],["मतलब","matlab"]
+    ];
     function tokenize(text){
-      var raw = String(text).toLowerCase().replace(/[^a-z0-9\+]+/g," ").split(/\s+/);
+      var t = String(text).toLowerCase();
+      for (var d = 0; d < DEV_MAP.length; d++) t = t.split(DEV_MAP[d][0]).join(" " + DEV_MAP[d][1] + " ");
+      var raw = t.replace(/[^a-z0-9\+]+/g," ").split(/\s+/);
       var out = [];
       for (var i=0;i<raw.length;i++){
         var w = raw[i];
@@ -803,10 +824,11 @@
         return;
       }
       var html = '<div class="badges">' + badgeHTML(res) +
+        '<span class="badge neutral">' + (res.answer.ai ? '🤖 Live AI jawab' : '📚 Demo jawab (notes se)') + '</span>' +
         '<span class="badge neutral mono">score ' + res.best.toFixed(2) + ' · ' + res.ms + ' ms · ' + res.top.length + ' chunks used</span></div>';
       html += '<div id="segList">';
       res.answer.segments.forEach(function(s, i){
-        html += '<div class="seg" data-seg="' + i + '"><div class="seg-meta"><span>SEGMENT ' + (i+1) + '</span><span class="act">board: ' + s.board_action + '</span></div><p>' + s.spoken_text + '</p></div>';
+        html += '<div class="seg" data-seg="' + i + '"><div class="seg-meta"><span>SEGMENT ' + (i+1) + '</span><span class="act">board: ' + escapeHTML(String(s.board_action || 'point')) + '</span></div><p>' + escapeHTML(s.spoken_text) + '</p></div>';
       });
       html += '</div>';
       html += '<div class="sources"><h3>Sources — click karke notes mein verify karo</h3><div class="src-list">';
@@ -815,7 +837,7 @@
       });
       html += '</div></div>';
       var pub = { segments: res.answer.segments, sources: res.answer.sources.map(function(s){ return { file:s.file, page:s.page, topic:s.topic }; }), missing_in_notes: false, confidence: res.answer.confidence };
-      html += '<details class="json-box"><summary>Structured JSON output dekho (Phase 2 mein yahi JSON voice + board ko sync karega)</summary><pre>' + escapeHTML(JSON.stringify(pub, null, 2)) + '</pre></details>';
+      html += '<details class="json-box"><summary>Structured JSON output dekho (yahi JSON voice + board ko sync karta hai)</summary><pre>' + escapeHTML(JSON.stringify(pub, null, 2)) + '</pre></details>';
       body.innerHTML = html;
       playSegments(res.answer.segments);
       body.querySelectorAll(".src-btn").forEach(function(btn){
@@ -825,22 +847,126 @@
 
     function escapeHTML(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
-    function playSegments(segments){
-      var board = $("board");
-      board.innerHTML = "";
-      var segs = document.querySelectorAll("#segList .seg");
-      segments.forEach(function(s, i){
-        var delay = reduceMotion ? 0 : i * 650;
-        setTimeout(function(){
-          if (segs[i]) segs[i].classList.add("on");
-          var div = document.createElement("div");
-          div.className = "b-item " + s.board_action;
-          div.innerHTML = s.board_action === "example" ? "<b>Example:</b> " + escapeHTML(s.board_content) : escapeHTML(s.board_content);
-          board.appendChild(div);
-          requestAnimationFrame(function(){ div.classList.add("on"); });
-        }, delay);
-      });
+    /* ---------- voice + board sync player (Phase 2) ----------
+       Segment N ki awaaz chalte hi board par segment N likha jata hai.
+       Hindi (Devanagari) segment -> hi-IN voice, baaki -> en-IN voice.
+       Voice na mile to text-only sync (padhne ke hisaab se delay). */
+    var player = { segments: [], idx: -1, playing: false, paused: false, timer: null, token: 0 };
+    function boardClass(action){
+      if (action === "bullet") return "point";
+      if (action === "latex") return "formula";
+      if (action === "table" || action === "diagram") return "point";
+      return action || "point";
     }
+    function pickVoice(lang){
+      if (!("speechSynthesis" in window)) return null;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var want = lang === "hi-IN" ? ["hi-in", "hi"] : ["en-in", "en-gb", "en-us", "en"];
+      for (var w = 0; w < want.length; w++){
+        for (var i = 0; i < voices.length; i++){
+          if ((voices[i].lang || "").toLowerCase().replace("_", "-").indexOf(want[w]) === 0) return voices[i];
+        }
+      }
+      return null;
+    }
+    function revealSegment(i){
+      var segs = document.querySelectorAll("#segList .seg");
+      segs.forEach(function(el, j){
+        el.classList.toggle("on", j <= i);
+        el.classList.toggle("speaking", j === i);
+      });
+      var board = $("board");
+      if (i === 0) board.innerHTML = "";
+      var s = player.segments[i];
+      if (!s) return;
+      var div = document.createElement("div");
+      div.className = "b-item " + boardClass(s.board_action);
+      div.innerHTML = s.board_action === "example" ? "<b>Example:</b> " + escapeHTML(s.board_content) : escapeHTML(s.board_content);
+      board.appendChild(div);
+      requestAnimationFrame(function(){ div.classList.add("on"); });
+    }
+    function updatePlayerButtons(){
+      var has = player.segments.length > 0;
+      $("playBtn").disabled = !has || (player.playing && !player.paused);
+      $("pauseBtn").disabled = !player.playing;
+      $("pauseBtn").textContent = player.paused ? "▶ Resume" : "⏸ Pause";
+      $("stopBtn").disabled = !player.playing && player.idx < 0;
+    }
+    function stopPlayer(){
+      player.token++;
+      player.playing = false; player.paused = false; player.idx = -1;
+      if (player.timer){ clearTimeout(player.timer); player.timer = null; }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      document.querySelectorAll("#segList .seg.speaking").forEach(function(el){ el.classList.remove("speaking"); });
+      updatePlayerButtons();
+    }
+    function speakNext(token){
+      if (token !== player.token || !player.playing) return;
+      player.idx++;
+      if (player.idx >= player.segments.length){ stopPlayer(); return; }
+      var s = player.segments[player.idx];
+      revealSegment(player.idx);
+      var text = (s.spoken_text || "").trim();
+      var lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+      if (("speechSynthesis" in window) && text){
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        var v = pickVoice(lang);
+        if (v) u.voice = v;
+        u.rate = 0.98;
+        var advanced = false;
+        var advance = function(){
+          if (advanced) return; advanced = true;
+          if (player.timer){ clearTimeout(player.timer); player.timer = null; }
+          speakNext(token);
+        };
+        u.onend = advance;
+        u.onerror = advance;
+        window.speechSynthesis.speak(u);
+        // Kuch browsers onend miss kar dete hain — safety timer se aage badho
+        var estMs = Math.max(5000, text.split(/\s+/).length * 550) + 4000;
+        player.timer = setTimeout(function(){ if (!player.paused) advance(); }, estMs);
+      } else {
+        var ms = reduceMotion ? 60 : Math.max(1400, text.split(/\s+/).length * 380);
+        player.timer = setTimeout(function(){ speakNext(token); }, ms);
+      }
+      updatePlayerButtons();
+    }
+    function playSegments(segments){
+      stopPlayer();
+      player.segments = segments || [];
+      if (!player.segments.length){ updatePlayerButtons(); return; }
+      player.playing = true; player.paused = false; player.idx = -1;
+      var token = ++player.token;
+      if (("speechSynthesis" in window) && !window.speechSynthesis.getVoices().length){
+        var started = false;
+        var kick = function(){ if (!started){ started = true; speakNext(token); } };
+        window.speechSynthesis.onvoiceschanged = kick;
+        setTimeout(kick, 600);
+      } else {
+        speakNext(token);
+      }
+      updatePlayerButtons();
+    }
+    function resumePlayer(){
+      player.paused = false;
+      if (("speechSynthesis" in window) && window.speechSynthesis.paused) window.speechSynthesis.resume();
+      else if (player.playing) speakNext(player.token);
+      updatePlayerButtons();
+    }
+    $("playBtn").addEventListener("click", function(){
+      if (player.paused) resumePlayer();
+      else if (player.segments.length) playSegments(player.segments);
+    });
+    $("pauseBtn").addEventListener("click", function(){
+      if (!player.playing) return;
+      if (player.paused){ resumePlayer(); return; }
+      player.paused = true;
+      if (("speechSynthesis" in window) && window.speechSynthesis.speaking) window.speechSynthesis.pause();
+      if (player.timer){ clearTimeout(player.timer); player.timer = null; }
+      updatePlayerButtons();
+    });
+    $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
 
     function renderRetrieval(res){
       $("retrievalCard").hidden = false;
@@ -857,13 +983,87 @@
       $("retrievalBody").innerHTML = html;
     }
 
+    var askToken = 0;
+    var aiState = "unknown"; // unknown | live | demo
+    function setAiChip(){
+      if (aiState === "live"){
+        $("demoChip").innerHTML = '<span class="dot"></span><span>LIVE AI — Groq connected</span>';
+        $("groqChip").textContent = "Jawab live AI se, sirf notes ke chunks par grounded";
+      } else if (aiState === "demo"){
+        $("demoChipText").textContent = "DEMO MODE — Offline jawab";
+        $("groqChip").textContent = "Vercel mein GROQ_API_KEY lagte hi live AI on ho jayega";
+      }
+    }
+    function scrollAnswer(){
+      $("answerCard").scrollIntoView({ block:"start", behavior: reduceMotion ? "auto" : "smooth" });
+    }
+    function mapAiSources(aiSources, res){
+      var out = [], seen = {};
+      (aiSources || []).forEach(function(s){
+        var hit = null;
+        res.top.forEach(function(r){
+          if (!hit && String(r.chunk.page) === String(s.page) && (!s.heading || r.chunk.heading === s.heading)) hit = r.chunk;
+        });
+        if (!hit) res.top.forEach(function(r){ if (!hit && String(r.chunk.page) === String(s.page)) hit = r.chunk; });
+        if (hit && !seen[hit.id]){ seen[hit.id] = 1; out.push({ file: hit.file, page: hit.page, topic: hit.heading, chunkId: hit.id }); }
+      });
+      return out.length ? out : res.answer.sources;
+    }
     function ask(q){
       q = (q || "").trim();
       if (!q) return;
       $("askInput").value = q;
+      stopPlayer();
+      var token = ++askToken;
       var res = answerQuery(q);
-      renderAnswer(res);
-      $("answerCard").scrollIntoView({ block:"start", behavior: reduceMotion ? "auto" : "smooth" });
+      if (res.answer.missing_in_notes){ renderAnswer(res); scrollAnswer(); return; }
+      // Live AI try karo — key na ho ya error aaye to demo jawab chalega
+      $("replayBtn").hidden = true;
+      renderStats(res.ms, res.best);
+      renderRetrieval(res);
+      $("answerBody").innerHTML = '<p class="empty-note">Professor soch raha hai… notes ke chunks se jawab bana raha hai.</p>';
+      scrollAnswer();
+      var payload = {
+        question: q,
+        language: /[\u0900-\u097F]/.test(q) ? "hindi" : "hinglish",
+        chunks: res.top.map(function(r){
+          return { text: r.chunk.text, subject: r.chunk.subject, unit: r.chunk.unit, page: r.chunk.page, heading: r.chunk.heading, file: r.chunk.file };
+        })
+      };
+      var controller = ("AbortController" in window) ? new AbortController() : null;
+      var timer = controller ? setTimeout(function(){ controller.abort(); }, 30000) : null;
+      fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      }).then(function(r){ return r.json().catch(function(){ return null; }); })
+      .then(function(data){
+        if (timer) clearTimeout(timer);
+        if (token !== askToken) return;
+        if (data && !data.error && Array.isArray(data.segments) && (data.segments.length || data.missing_in_notes)){
+          aiState = "live"; setAiChip();
+          renderAnswer({
+            answer: {
+              question: q,
+              missing_in_notes: !!data.missing_in_notes,
+              confidence: data.confidence || res.answer.confidence,
+              segments: data.segments,
+              sources: mapAiSources(data.sources, res),
+              ai: true, model: data.model || ""
+            },
+            ranked: res.ranked, top: res.top, best: res.best, ms: res.ms
+          });
+        } else {
+          aiState = "demo"; setAiChip();
+          renderAnswer(res);
+        }
+      }).catch(function(){
+        if (timer) clearTimeout(timer);
+        if (token !== askToken) return;
+        aiState = "demo"; setAiChip();
+        renderAnswer(res);
+      });
     }
 
     /* ---------- samples & form ---------- */
@@ -875,7 +1075,7 @@
     });
     $("askForm").addEventListener("submit", function(e){ e.preventDefault(); ask($("askInput").value); });
     $("replayBtn").addEventListener("click", function(){ if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments); });
-    $("clearBoardBtn").addEventListener("click", function(){ $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>'; });
+    $("clearBoardBtn").addEventListener("click", function(){ stopPlayer(); $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>'; });
 
     /* ---------- grounding tests ---------- */
     function renderTests(){
@@ -993,6 +1193,8 @@
     renderNotes();
     renderStats(null, null);
     renderTests();
+    updatePlayerButtons();
+    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
     </script>
   </body>
 </html>

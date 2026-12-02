@@ -2,50 +2,62 @@
 
 A 3D AI teacher that explains college subjects in Hindi and English, answers doubts **only from your own notes** — and says clearly when something isn't in the notes, instead of making it up.
 
-> **Status: Phase 1 complete** — the RAG brain works fully in the browser. No 3D yet, no API key needed for the demo.
+> **Status: Phase 2 built** — live AI answers via Groq (`/api/ask`) + voice/board sync. The site runs in demo mode until the `GROQ_API_KEY` env var is set on Vercel (one step, below). No 3D yet.
 
-## What Phase 1 does
+**Live:** https://my-ai-professor.vercel.app
+
+## What it does
 
 - **Sample DBMS notes pre-loaded** (7 units, 23 chunks, 300–500 tokens each, with file / page / unit / heading metadata) — try it instantly, no login.
-- **Real hybrid search** — BM25 keyword + TF-IDF vector + heading-bonus reranking, top 4–5 chunks.
-- **Structured JSON answers** — every answer comes as segments (`spoken_text` + `board_action` + `board_content`) with sources and a `missing_in_notes` flag.
-- **Board preview** — key points and formulas appear on a whiteboard panel as the professor "speaks".
-- **Clickable sources** — every factual answer cites file • Page N, so students can verify.
-- **Confidence / partial-match badge** — shown when the retrieved context only partly matches.
-- **Retrieval inspector** — see every chunk's BM25 / vector / reranked score.
-- **Grounding test panel** — 20 syllabus questions + 5 out-of-syllabus questions. **Verified 25/25 pass**: in-syllabus questions answered, out-of-syllabus questions correctly refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"*.
-- **Upload your own notes** — PDF / TXT / Markdown files are chunked and added to the same search (PDF parsing uses pdf.js from CDN; TXT/MD work fully offline).
+- **Real hybrid search** — BM25 keyword + TF-IDF vector + heading-bonus reranking, top chunks only. Devanagari questions work too (common technical terms are mapped).
+- **Strict grounding** — answers come only from the retrieved note chunks. Out-of-notes questions are refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"* — never guessed.
+- **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
+- **Voice + board sync (Phase 2)** — the professor speaks each segment (browser speech synthesis: Hindi segment → hi-IN voice, Hinglish/English → en-IN voice) and the board writes that segment's key point at the same time. Play / Pause / Stop controls included. No voice available → text-only sync, nothing breaks.
+- **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
+- **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
+- **Grounding test panel** — 20 syllabus + 5 out-of-syllabus questions, **verified 25/25 pass**.
+- **Upload your own notes** — PDF / TXT / Markdown, chunked by headings into the same search (PDF parsing uses pdf.js from CDN).
 
 ## Demo mode vs live AI
 
-This Phase 1 demo runs **entirely in the browser** — no API key, no server, no cost. A `DEMO MODE` chip and a clear *"Groq key lagate hi live AI on ho jayega"* state are shown; nothing fakes live AI.
+- **Demo mode (no key):** answers are generated in the browser from the notes (pre-written segment answers + extractive fallback). A `DEMO MODE` chip is shown; nothing fakes live AI.
+- **Live AI (key set):** the browser sends the question + top note chunks to `/api/ask` (Vercel serverless function), which calls Groq with a strict-grounding prompt and returns the same structured JSON. Model chain (free tier, verified 2026-12-02): `qwen/qwen3.8-27b` → `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → `allam-2-7b`. If the key is missing or Groq fails, the site silently falls back to demo answers.
 
-When a free Groq API key is added, the same RAG pipeline will call the LLM (llama-3.3-70b) for live answers. One key also powers the shop assistant — no second key needed.
+### Turn on live AI (one step)
+
+1. Vercel → project **ai-virtual-professor** → Settings → Environment Variables.
+2. Add `GROQ_API_KEY` = your free Groq key (Production), Save.
+3. Redeploy (Deployments → latest → Redeploy).
+
+The same key can power other projects — no second key needed. Never commit the key to this repo.
 
 ## How to run
 
-Just open `index.html` in a browser. No build step, no install.
+- **Full experience:** deploy on Vercel (static `index.html` + `api/ask.js` serverless function). No build step.
+- **Demo only:** just open `index.html` in a browser — search, board, voice and tests work; live AI needs the `/api/ask` endpoint.
 
 ## Tech stack (100% free)
 
 | Layer | Choice |
 |---|---|
-| Frontend | HTML + Tailwind, vanilla JS |
+| Frontend | Single-file HTML/CSS/vanilla JS |
 | Search | In-browser BM25 + TF-IDF + reranking |
 | PDF parsing | pdf.js (CDN) |
-| LLM (live mode) | Groq — llama-3.3-70b-versatile |
-| Voice (Phase 2) | Edge-TTS (word timestamps for lip-sync) |
+| LLM (live mode) | Groq free tier — qwen3.8-27b → gpt-oss-120b → gpt-oss-20b → allam-2-7b |
+| Voice | Browser speech synthesis now; Edge-TTS word timestamps planned with 3D lip-sync |
 | 3D avatar (Phase 3) | V5 rig → .glb/.vrm, Three.js |
 
 ## Roadmap
 
-- **Phase 1 — Brain + accuracy** ✅ (this repo): RAG, JSON answers, sources, grounding test.
-- **Phase 2 — Voice + board sync**: Edge-TTS audio + word timestamps; whiteboard writes in sync with speech.
-- **Phase 3 — 3D professor**: V5 rig with blink, idle motion and audio-driven lip-sync.
-- **Phase 4 — Polish**: mic input (Groq Whisper), follow-up doubts, quiz mode, progress dashboard.
+- **Phase 1 — Brain + accuracy** ✅ RAG, JSON answers, sources, grounding test 25/25.
+- **Phase 2 — Voice + board sync** ✅ Groq live answers (`/api/ask`), speech + board in sync, play/pause/stop. (Live AI activates when `GROQ_API_KEY` is set on Vercel.)
+- **Phase 3 — 3D professor**: V5 rig exported to .glb (Kaggle Blender), Three.js, blink/idle motion, lip-sync blendshapes.
+- **Phase 4 — Polish**: mic input (Groq Whisper), follow-up doubts, quiz mode, leaderboard, progress dashboard.
 
 ## Honest limits
 
-- Phase 1 answers come from the loaded notes (sample DBMS notes or your uploads). Out-of-syllabus questions are refused, not answered.
+- Answers come only from the loaded notes (sample DBMS notes or your uploads). Out-of-notes questions are refused, not answered.
+- Live AI needs the `GROQ_API_KEY` env var on Vercel; until then the site is in demo mode.
+- Voice quality depends on the browser's installed voices (hi-IN / en-IN preferred; graceful text-only fallback).
 - PDF parsing needs the pdf.js CDN; without internet, TXT/MD uploads still work.
-- The 3D professor and voice are not in this phase yet.
+- The 3D professor is not in this phase yet.
