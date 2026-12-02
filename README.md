@@ -14,7 +14,7 @@ A 3D AI teacher that explains college subjects in Hindi and English, answers dou
 - **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
 - **Support inbox** — students can submit doubts, notes requests and feedback from the site. Requests are stored in a Cloudflare Worker inbox for owner review; they are not sent directly to the owner’s personal agent as instructions. Missing-notes answers include a one-click button to send that doubt to the inbox.
 - **Realistic Indian professor** — full-body rigged 3D professor in a smart blazer, shirt, jeans and glasses. He idles naturally, gestures while talking, and uses a thoughtful pose for board gestures.
-- **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. Voice input is shown in the box in English/Hinglish (for example “what is dbms” or “dbms kya hai”), and the professor answers in a Hinglish pattern with a natural Indian neural voice (Edge PrabhatNeural via `/api/tts`), and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
+- **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. Voice input is shown in the box in English/Hinglish (for example “what is dbms” or “dbms kya hai”), and the professor answers in a Hinglish pattern with a natural Indian male neural voice (Edge MadhurNeural via `/api/tts`), and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
 - **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
 - **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
 - **Grounding test panel** — 20 syllabus + 5 out-of-syllabus questions, **verified 25/25 pass**.
@@ -46,7 +46,7 @@ The same key can power other projects — no second key needed. Never commit the
 | Search | In-browser BM25 + TF-IDF + reranking |
 | PDF parsing | pdf.js (CDN) |
 | LLM (live mode) | Groq free tier — qwen3.8-27b → gpt-oss-120b → gpt-oss-20b → allam-2-7b |
-| Voice | Browser speech recognition (hi-IN, Roman Hinglish transcript) + Edge neural TTS PrabhatNeural; browser voice fallback |
+| Voice | Browser speech recognition (hi-IN, Roman Hinglish transcript) + Edge neural TTS MadhurNeural; browser voice fallback |
 | 3D avatar (Phase 3) | Rigged GLB professor + idle/talk/thoughtful clips, Three.js; model license in `assets/professor/LICENSE.txt` |
 
 ## Roadmap

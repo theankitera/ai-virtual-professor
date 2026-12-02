@@ -352,9 +352,70 @@
       .prof-stage{position:relative;height:clamp(400px,58vw,500px);border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 18%,#31577d 0,#1b3555 42%,#0f1b2d 100%)}
       .prof-stage canvas{display:block;width:100%;height:100%}
       .prof-status{position:absolute;left:12px;bottom:10px;color:#f5e9d3;font-size:13px;background:rgba(15,27,45,.65);padding:4px 10px;border-radius:999px}
+
+      /* ---------- Full-screen classroom: professor + board only ---------- */
+      .classroom-ui{display:none}
+      .start-overlay{display:none}
+      body.immersive{height:100dvh;overflow:hidden;background:#071228}
+      body.immersive .topbar,body.immersive .pipe,body.immersive .tests,body.immersive footer{display:none!important}
+      body.immersive .layout{max-width:none;height:100dvh;margin:0;padding:0;display:block}
+      body.immersive .col{display:contents}
+      body.immersive .card{display:none}
+      body.immersive #boardCard{display:block;position:fixed;inset:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;background:#071228;box-shadow:none}
+      body.immersive #boardCard .card-head,body.immersive #boardCard .sub{display:none}
+      body.immersive #boardCard .board{height:100dvh;min-height:0;margin:0;border:14px solid #5b3a1e;border-radius:0;background:radial-gradient(circle at 30% 20%,#12315f 0,#071228 62%);padding:104px 46vw 168px 58px;overflow:auto;font-size:clamp(18px,2vw,25px);box-shadow:inset 0 0 0 3px #22386b,inset 0 0 90px rgba(0,0,0,.45)}
+      body.immersive #boardCard .b-item{max-width:620px}
+      body.immersive #boardCard .board-actions{display:none}
+      body.immersive #profCard{display:block;position:fixed;inset:0;z-index:2;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}
+      body.immersive #profCard .card-head{display:none}
+      body.immersive #profStage{height:100dvh;border-radius:0;background:transparent}
+      body.immersive #profStage canvas{transform:translateX(17vw)}
+      body.immersive .prof-status{left:50%;bottom:104px;transform:translateX(-50%);white-space:nowrap}
+      body.immersive #askCard{display:block;position:fixed;left:50%;bottom:18px;z-index:8;width:min(940px,95vw);transform:translateX(-50%);margin:0;padding:12px;background:rgba(7,18,40,.78);border:1px solid rgba(245,168,0,.45);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+      body.immersive #askCard .card-head,body.immersive #askCard .sub,body.immersive #askCard .samples{display:none}
+      body.immersive #askCard .voice-status{color:#dbe5fa;margin:8px 4px 0;text-align:center}
+      body.immersive #askCard .voice-status b{color:#ffcf5c}
+      body.immersive .classroom-ui{display:flex;position:fixed;top:0;left:0;right:0;z-index:9;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;color:#fff;pointer-events:none}
+      .classroom-brand{display:flex;align-items:center;gap:10px;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+      .classroom-brand span{color:#ffcf5c}
+      .classroom-actions{display:flex;gap:8px;pointer-events:auto}
+      .classroom-actions button{min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(7,18,40,.72);color:#fff;padding:7px 14px;font-weight:700;backdrop-filter:blur(8px)}
+      .classroom-actions button.active{background:#c62828;border-color:#ff8a80}
+      body.immersive .start-overlay{display:grid;position:fixed;inset:auto 0 112px 0;z-index:10;place-items:center;pointer-events:none}
+      .start-card{pointer-events:auto;text-align:center;background:rgba(7,18,40,.82);border:1px solid rgba(245,168,0,.55);border-radius:20px;padding:18px 22px;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);backdrop-filter:blur(10px);max-width:min(560px,92vw)}
+      .start-card h2{margin:0 0 6px;font-size:clamp(22px,4vw,34px)}
+      .start-card p{margin:0 0 14px;color:#c3cfee}
+      .start-card button{border:0;border-radius:999px;background:#f5a800;color:#191104;font-weight:900;padding:13px 24px;font-size:17px}
+      body.voice-focus #boardCard .board{box-shadow:inset 0 0 0 3px #f5a800,inset 0 0 90px rgba(0,0,0,.45),0 0 0 4px rgba(245,168,0,.35)}
+      body.voice-focus .prof-status{background:#b97a00;color:#fff}
+      @media (max-width:760px){
+        body.immersive #boardCard .board{border-width:8px;padding:82px 22px 46dvh 22px;font-size:18px}
+        body.immersive #profStage canvas{transform:translateY(15dvh)}
+        body.immersive .prof-status{bottom:118px}
+        
+        body.immersive .start-overlay{bottom:150px}
+        .classroom-brand{font-size:14px}
+        .classroom-actions button{padding:6px 10px;font-size:13px}
+      }
+
     </style>
   </head>
-  <body>
+  <body class="immersive">
+    <div class="classroom-ui" aria-label="Classroom controls">
+      <div class="classroom-brand">🎓 AI Virtual <span>Professor</span></div>
+      <div class="classroom-actions">
+        <button type="button" id="alwaysListenBtn" aria-pressed="false">🎙️ Always Listen</button>
+        <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
+        <button type="button" id="menuBtn">☰ Notes / Quiz</button>
+      </div>
+    </div>
+    <div class="start-overlay" id="startOverlay">
+      <div class="start-card">
+        <h2>“Hello Professor”</h2>
+        <p>Class start karo — phir professor hamesha sunega. “Hello Professor” bolte hi focus on hoga, phir apna sawal bolo.</p>
+        <button type="button" id="startClassBtn">🎙️ Class Start Karo</button>
+      </div>
+    </div>
     <header class="topbar">
       <div class="topbar-in">
         <div class="brand">
@@ -391,7 +452,7 @@
     <main class="layout">
       <div class="col">
         <!-- ASK -->
-        <section class="card" aria-label="Sawal poochho">
+        <section class="card" id="askCard" aria-label="Sawal poochho">
           <div class="card-head">
             <div>
               <span class="tag">Ask the Professor</span>
@@ -404,7 +465,7 @@
             <button class="btn mic" type="button" id="micBtn" aria-label="Voice command se sawal bolo">🎤 Bolo</button>
             <button class="btn" type="submit" id="askBtn">Poochho →</button>
           </form>
-          <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Voice command ke liye mic dabao. “Ruk jao”, “pause karo”, “dobara bolo” jaise command bhi chalenge.</p>
+          <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Class start karke “Hello Professor” bolo — focus on hoga, phir sawal bolo.</p>
           <div class="samples" id="sampleChips" aria-label="Sample sawal"></div>
         </section>
 
@@ -433,13 +494,13 @@
 
       <div class="col">
         <!-- 3D PROFESSOR -->
-        <section class="card" aria-label="3D Professor">
+        <section class="card" id="profCard" aria-label="3D Professor">
           <div class="card-head"><div><span class="tag">Phase 3 · Realistic 3D Professor</span><h2>Professor Sir</h2></div></div>
           <div class="prof-stage" id="profStage"><div class="prof-status" id="profStatus">Realistic Professor load ho rahe hain…</div></div>
         </section>
 
         <!-- BOARD -->
-        <section class="card board-card" aria-label="Board preview">
+        <section class="card board-card" id="boardCard" aria-label="Board preview">
           <div class="card-head">
             <div>
               <span class="tag">Smart Board</span>
@@ -447,7 +508,7 @@
             </div>
           </div>
           <p class="sub">Professor bolte hue board par key points likhta hai — jis segment ki awaaz chal rahi hoti hai, usi ka point board par appear hota hai. Play / Pause / Stop se control karo.</p>
-          <div class="board" id="board"><p class="b-empty">Board khaali hai — sawal poochhte hi yahan likhna shuru hoga.</p></div>
+          <div class="board" id="board"><p class="b-empty">Board ready hai — “Hello Professor” bolo, phir apna sawal bolo.</p></div>
           <div class="board-actions">
             <button class="btn ghost small" id="playBtn" type="button">▶ Play</button>
             <button class="btn ghost small" id="pauseBtn" type="button">⏸ Pause</button>
@@ -1030,7 +1091,7 @@
       var el = $("voiceStatus");
       if (!el) return;
       if (message){ el.innerHTML = message; return; }
-      el.innerHTML = "<b>Natural Indian voice ready:</b> Prabhat (Edge neural). Mic dabakar Hindi/Hinglish mein sawal bolo — box mein English/Hinglish hi likha aayega.";
+      el.innerHTML = "<b>Professor ready hai.</b> Class start karke “Hello Professor” bolo — focus on hoga, phir sawal bolo.";
     }
     function cleanSpeechText(text){
       var devanagari = /[\u0900-\u097F]/.test(text || "");
@@ -1095,6 +1156,7 @@
     }
     function stopPlayer(){
       if (window.professor3D) window.professor3D.setSpeaking(false);
+      if (window.__resumeVoiceAfterLesson) window.__resumeVoiceAfterLesson();
       player.token++;
       player.playing = false; player.paused = false; player.idx = -1;
       player.phase = "idle"; player.pendingUrl = null;
@@ -1119,7 +1181,7 @@
       var promise = fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text, voice: "PrabhatNeural" })
+        body: JSON.stringify({ text: text, voice: "MadhurNeural" })
       }).then(function(r){
         if (!r.ok) throw new Error("tts " + r.status);
         return r.blob();
@@ -1227,7 +1289,9 @@
       else speakBrowserFallback(s, token, false);
     }
     function playSegments(segments){
+      if (window.__suspendVoiceForLesson) window.__suspendVoiceForLesson();
       stopPlayer();
+      if (window.__suspendVoiceForLesson) window.__suspendVoiceForLesson();
       player.segments = segments || [];
       if (!player.segments.length){ updatePlayerButtons(); return; }
       player.playing = true; player.paused = false; player.idx = -1;
@@ -1286,7 +1350,7 @@
       var btn = $("micBtn");
       if (!btn) return;
       btn.classList.toggle("listening", listening);
-      btn.textContent = listening ? "⏹ Sun raha…" : "🎤 Bolo";
+      btn.textContent = listening ? "🎙️ Listening…" : "🎤 Bolo";
       btn.setAttribute("aria-pressed", listening ? "true" : "false");
     }
     /* Voice recognition Hindi script mein likhta hai, lekin box mein
@@ -1310,7 +1374,7 @@
       ["फर्स्ट","first"],["सेकंड","second"],["थर्ड","third"],["नॉर्मल","normal"],["फॉर्म","form"],
       ["व्हाट","what"],["वॉट","what"],["इस","is"],["इज","is"],["आर","are"],["हाउ","how"],
       ["वाय","why"],["व्हेन","when"],["विच","which"],["एक्सप्लेन","explain"],["डिफाइन","define"],
-      ["प्रोफेसर","professor"],["बोर्ड","board"],["पॉज","pause"],["रिज्यूम","resume"],
+      ["प्रोफेसर","professor"],["हैलो","hello"],["हेलो","hello"],["नमस्ते","namaste"],["सुनो","suno"],["बोर्ड","board"],["पॉज","pause"],["रिज्यूम","resume"],
       ["क्या","kya"],["है","hai"],["हैं","hain"],["होता","hota"],["होती","hoti"],["होते","hote"],
       ["कैसे","kaise"],["क्यों","kyun"],["बताओ","batao"],["समझाओ","samjhao"],["मतलब","matlab"],
       ["और","aur"],["में","mein"],["का","ka"],["की","ki"],["के","ke"],["से","se"],["को","ko"],
@@ -1386,57 +1450,194 @@
       updateVoiceStatus("<b>Suna:</b> “" + escapeHTML(spoken) + "” — professor jawab bana raha hai…");
       ask(spoken);
     }
+    var alwaysListen = false;
+    var wakeArmed = false;
+    var wakeTimer = null;
+    var recognitionRunning = false;
+    var voiceSuspendedForLesson = false;
+    var restartTimer = null;
+
+    function setWakeFocus(on){
+      wakeArmed = !!on;
+      document.body.classList.toggle("voice-focus", wakeArmed);
+      if (window.professor3D && window.professor3D.setFocus) window.professor3D.setFocus(wakeArmed);
+      if (wakeTimer){ clearTimeout(wakeTimer); wakeTimer = null; }
+      if (wakeArmed){
+        wakeTimer = setTimeout(function(){
+          setWakeFocus(false);
+          if (alwaysListen) updateVoiceStatus("<b>Professor sun raha hai.</b> Focus ke liye “Hello Professor” bolo.");
+        }, 14000);
+      }
+    }
+    function updateAlwaysListenUI(){
+      var btn = $("alwaysListenBtn");
+      if (btn){
+        btn.classList.toggle("active", alwaysListen);
+        btn.setAttribute("aria-pressed", alwaysListen ? "true" : "false");
+        btn.textContent = alwaysListen ? "🎙️ Listening…" : "🎙️ Always Listen";
+      }
+      setListening(alwaysListen);
+    }
+    function scheduleRecognitionRestart(delay){
+      if (!alwaysListen || voiceSuspendedForLesson || document.hidden) return;
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer = setTimeout(function(){ startRecognition(); }, delay || 350);
+    }
+    function extractWakeQuestion(text){
+      var normalized = romanizeVoiceText(text).replace(/[।.!?,]/g, " ").replace(/\s+/g, " ").trim();
+      var match = normalized.match(/(?:^|\s)(hello professor|hi professor|namaste professor|professor suno|hello sir)(?:\s+(.*))?$/);
+      if (!match) return null;
+      return (match[2] || "").trim();
+    }
+    function processAlwaysTranscript(raw, isFinal){
+      var spoken = romanizeVoiceText(raw);
+      if (!spoken) return;
+      var wakeQuestion = extractWakeQuestion(spoken);
+      if (!wakeArmed){
+        if (wakeQuestion === null){
+          if (isFinal) updateVoiceStatus("<b>Professor sun raha hai.</b> Focus ke liye “Hello Professor” bolo.");
+          return;
+        }
+        setWakeFocus(true);
+        if (window.professor3D) window.professor3D.gesture();
+        if (!wakeQuestion){
+          updateVoiceStatus("<b>Haan, focus on hai.</b> Ab apna sawal bolo…");
+          $("askInput").value = "";
+          return;
+        }
+        spoken = wakeQuestion;
+      } else if (wakeQuestion !== null) {
+        if (!wakeQuestion){
+          updateVoiceStatus("<b>Haan, focus on hai.</b> Ab apna sawal bolo…");
+          return;
+        }
+        spoken = wakeQuestion;
+      }
+      $("askInput").value = spoken;
+      if (!isFinal){
+        updateVoiceStatus("<b>Sun raha hoon:</b> “" + escapeHTML(spoken) + "”");
+        return;
+      }
+      setWakeFocus(false);
+      handleVoiceCommand(spoken);
+    }
+    function startRecognition(){
+      if (!alwaysListen || voiceSuspendedForLesson || recognitionRunning || document.hidden) return;
+      if (!RecognitionCtor) return;
+      recognition = new RecognitionCtor();
+      recognition.lang = "hi-IN";
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 3;
+      recognition.onstart = function(){
+        recognitionRunning = true;
+        updateAlwaysListenUI();
+        if (!wakeArmed) updateVoiceStatus("<b>Professor hamesha sun raha hai.</b> “Hello Professor” bolo, phir sawal bolo.");
+      };
+      recognition.onresult = function(event){
+        for (var i = event.resultIndex; i < event.results.length; i++){
+          var transcript = event.results[i][0].transcript || "";
+          processAlwaysTranscript(transcript, !!event.results[i].isFinal);
+        }
+      };
+      recognition.onerror = function(event){
+        recognitionRunning = false;
+        if (event.error === "not-allowed" || event.error === "service-not-allowed"){
+          alwaysListen = false;
+          setWakeFocus(false);
+          updateAlwaysListenUI();
+          updateVoiceStatus("<b>Mic permission nahi mili.</b> Browser mein mic allow karke “Class Start Karo” dabao.");
+          return;
+        }
+        if (event.error === "audio-capture"){
+          alwaysListen = false;
+          updateAlwaysListenUI();
+          updateVoiceStatus("<b>Mic nahi mila.</b> Device ka mic check karo.");
+          return;
+        }
+        scheduleRecognitionRestart(event.error === "network" ? 1600 : 500);
+      };
+      recognition.onend = function(){
+        recognitionRunning = false;
+        scheduleRecognitionRestart(350);
+      };
+      try { recognition.start(); }
+      catch (e){ recognitionRunning = false; scheduleRecognitionRestart(800); }
+    }
+    function stopRecognition(){
+      if (restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+      if (recognition && recognitionRunning){
+        try { recognition.stop(); } catch (e) {}
+      }
+      recognitionRunning = false;
+    }
+    function setAlwaysListen(on){
+      alwaysListen = !!on;
+      if (!alwaysListen){
+        setWakeFocus(false);
+        stopRecognition();
+        updateVoiceStatus("Always Listen band hai. Chalu karne ke liye mic dabao.");
+      } else {
+        updateVoiceStatus("<b>Professor hamesha sun raha hai.</b> “Hello Professor” bolo, phir sawal bolo.");
+        startRecognition();
+      }
+      updateAlwaysListenUI();
+    }
+    window.__suspendVoiceForLesson = function(){
+      voiceSuspendedForLesson = true;
+      setWakeFocus(false);
+      stopRecognition();
+    };
+    window.__resumeVoiceAfterLesson = function(){
+      if (!voiceSuspendedForLesson) return;
+      voiceSuspendedForLesson = false;
+      scheduleRecognitionRestart(700);
+    };
+    document.addEventListener("visibilitychange", function(){
+      if (document.hidden) stopRecognition();
+      else scheduleRecognitionRestart(500);
+    });
+
     function setupVoiceCommand(){
       var btn = $("micBtn");
-      if (!btn) return;
+      var alwaysBtn = $("alwaysListenBtn");
+      var startBtn = $("startClassBtn");
+      var fullscreenBtn = $("fullscreenBtn");
+      var menuBtn = $("menuBtn");
+      if (fullscreenBtn){
+        fullscreenBtn.addEventListener("click", function(){
+          if (document.fullscreenElement) document.exitFullscreen().catch(function(){});
+          else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+        });
+      }
+      if (menuBtn){
+        menuBtn.addEventListener("click", function(){
+          var immersive = document.body.classList.toggle("immersive");
+          menuBtn.textContent = immersive ? "☰ Notes / Quiz" : "🎓 Class Mode";
+          window.scrollTo(0, 0);
+          setTimeout(function(){ window.dispatchEvent(new Event("resize")); }, 60);
+        });
+      }
       if (!RecognitionCtor){
-        btn.disabled = true;
-        btn.title = "Voice command ke liye Chrome ya Edge use karo";
+        if (btn){ btn.disabled = true; btn.title = "Voice command ke liye Chrome ya Edge use karo"; }
+        if (alwaysBtn) alwaysBtn.disabled = true;
         updateVoiceStatus("<b>Voice command is browser mein available nahi hai.</b> Chrome/Edge mein mic chalega; sawal type karke bhi pooch sakte ho.");
         return;
       }
-      btn.addEventListener("click", function(){
-        if (listening && recognition){ recognition.stop(); return; }
-        stopPlayer(); // professor ki awaaz mic mein na jaye
-        recognition = new RecognitionCtor();
-        recognition.lang = "hi-IN";
-        recognition.interimResults = true;
-        recognition.continuous = false;
-        recognition.maxAlternatives = 3;
-        var finalText = "";
-        recognition.onstart = function(){
-          setListening(true);
-          updateVoiceStatus("<b>Sun raha hoon…</b> Hindi/Hinglish mein sawal bolo, jaise “Normalization kya hota hai?”");
-        };
-        recognition.onresult = function(event){
-          var interim = "";
-          for (var i = event.resultIndex; i < event.results.length; i++){
-            var transcript = romanizeVoiceText(event.results[i][0].transcript || "");
-            if (event.results[i].isFinal) finalText += transcript + " ";
-            else interim += transcript + " ";
+      var toggle = function(){ setAlwaysListen(!alwaysListen); };
+      if (btn) btn.addEventListener("click", toggle);
+      if (alwaysBtn) alwaysBtn.addEventListener("click", toggle);
+      if (startBtn){
+        startBtn.addEventListener("click", function(){
+          var overlay = $("startOverlay");
+          if (overlay) overlay.style.display = "none";
+          setAlwaysListen(true);
+          if (document.documentElement.requestFullscreen){
+            document.documentElement.requestFullscreen().catch(function(){});
           }
-          $("askInput").value = (finalText || interim).trim();
-        };
-        recognition.onerror = function(event){
-          setListening(false);
-          var messages = {
-            "not-allowed": "Mic permission nahi mili. Browser mein mic allow karke phir try karo.",
-            "service-not-allowed": "Mic permission nahi mili. Browser mein mic allow karke phir try karo.",
-            "no-speech": "Awaaz sunai nahi di. Mic ke paas bolkar phir try karo.",
-            "audio-capture": "Mic nahi mila. Device ka mic check karo.",
-            "network": "Voice recognition network par atka. Internet check karke phir try karo."
-          };
-          updateVoiceStatus("<b>Voice command nahi chala:</b> " + escapeHTML(messages[event.error] || "Phir se mic dabakar bolo."));
-        };
-        recognition.onend = function(){
-          setListening(false);
-          var spoken = (finalText || $("askInput").value || "").trim();
-          if (spoken) handleVoiceCommand(spoken);
-          else updateVoiceStatus("Kuch suna nahi. Mic dabakar phir bolo.");
-        };
-        try { recognition.start(); }
-        catch (e){ setListening(false); updateVoiceStatus("<b>Mic start nahi hua.</b> Ek baar phir mic dabao."); }
-      });
+        });
+      }
+      updateAlwaysListenUI();
     }
 
     function renderRetrieval(res){
@@ -1818,7 +2019,7 @@
     /* ===== Phase 3: Realistic Indian Professor (rigged GLB + talk/idle/thoughtful clips) ===== */
     (function initProfessor(){
       var stage = $("profStage"), status = $("profStatus");
-      var state = { speaking:false, ready:false, current:null, gestureUntil:0, mouthOpen:0, audioLevel:0, speakStartedAt:0 };
+      var state = { speaking:false, focused:false, ready:false, current:null, gestureUntil:0, mouthOpen:0, audioLevel:0, speakStartedAt:0 };
       var actions = {}, mixer = null, prof = null, bones = {};
       var audioCtx = null, analyser = null, analyserData = null, currentAudio = null;
       var audioSources = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
@@ -1919,6 +2120,11 @@
           setStatus(on ? "Professor bol rahe hain — lip-sync on" : "Professor taiyaar hain — sawal poochho");
           playAction(on ? "talk" : "idle");
         },
+        setFocus: function(on){
+          state.focused = !!on;
+          if (!state.speaking) setStatus(on ? "Haan, sun raha hoon — sawal bolo" : "Professor taiyaar hain — “Hello Professor” bolo");
+          if (on) window.professor3D.gesture();
+        },
         gesture: function(){
           if (state.speaking) { playAction("talk"); return; }
           state.gestureUntil = Date.now() + 2600;
@@ -1979,7 +2185,7 @@
           camera.aspect = w / h;
           var fitHeight = 2.02 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
           var fitWidth = 1.28 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-          fullDistance = Math.max(fitHeight, fitWidth) + 0.28;
+          fullDistance = Math.max(fitHeight, fitWidth) + (document.body.classList.contains("immersive") ? 0.02 : 0.28);
           if (!camera.position.z) camera.position.set(0, 1.02, fullDistance);
           camera.updateProjectionMatrix();
         }
@@ -2058,9 +2264,9 @@
           if (state.current === "talk" && actions.talk && actions.talk.time > 10.8) actions.talk.time = 2.2;
           if (prof) applySpeakingOverlay(Date.now(), dt);
           if (!state.speaking && state.current === "thoughtful" && Date.now() > state.gestureUntil) playAction("idle");
-          var desiredDistance = state.speaking ? Math.min(fullDistance, 2.32) : fullDistance;
-          var desiredY = state.speaking ? 1.34 : 1.02;
-          var desiredTargetY = state.speaking ? 1.22 : 0.94;
+          var desiredDistance = state.speaking ? Math.min(fullDistance, 2.32) : (state.focused ? Math.min(fullDistance, 2.62) : fullDistance);
+          var desiredY = state.speaking ? 1.34 : (state.focused ? 1.24 : 1.02);
+          var desiredTargetY = state.speaking ? 1.22 : (state.focused ? 1.12 : 0.94);
           var cameraBlend = 1 - Math.exp(-dt * 3.2);
           camera.position.z += (desiredDistance - camera.position.z) * cameraBlend;
           camera.position.y += (desiredY - camera.position.y) * cameraBlend;
