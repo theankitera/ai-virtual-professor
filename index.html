@@ -124,9 +124,9 @@
       }
 
       /* ---------- Ask ---------- */
-      .ask-row{ display:flex; gap:10px; }
+      .ask-row{ display:flex; flex-wrap:wrap; gap:10px; }
       .ask-row input{
-        flex:1 1 auto; min-width:0; min-height:52px; padding:12px 16px;
+        flex:1 1 230px; min-width:0; min-height:52px; padding:12px 16px;
         border:2px solid var(--line-strong); border-radius:12px;
         background:var(--panel-2); color:var(--ink); font-size:17px;
       }
@@ -142,6 +142,11 @@
         background:transparent; color:var(--ink); border:2px solid var(--line-strong);
       }
       .btn.small{ min-height:38px; padding:6px 14px; font-size:14.5px; border-radius:10px; }
+      .btn.mic{ background:var(--panel-2); color:var(--ink); border:2px solid var(--line-strong); }
+      .btn.mic.listening{ background:#c62828; border-color:#c62828; color:#fff; animation:micPulse 1s ease-in-out infinite; }
+      @keyframes micPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.04); } }
+      .voice-status{ margin:10px 2px 0; color:var(--muted); font-size:14px; line-height:1.45; }
+      .voice-status b{ color:var(--ink-soft); }
       .samples{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
       .samples button{
         min-height:38px; padding:6px 13px; border-radius:999px; font-size:14px;
@@ -354,11 +359,13 @@
               <h2>Sawal poochho</h2>
             </div>
           </div>
-          <p class="sub">DBMS ke notes se hi jawab milega. Notes mein nahi hai to professor saaf mana kar dega — guess nahi karega.</p>
+          <p class="sub">DBMS ke notes se hi jawab milega. Sawal likho ya mic dabakar Hindi/Hinglish mein bolo — professor Indian awaaz mein samjhayega. Notes mein nahi hai to saaf mana kar dega, guess nahi karega.</p>
           <form class="ask-row" id="askForm">
             <input id="askInput" type="text" autocomplete="off" placeholder="e.g. Normalization kya hota hai?" aria-label="Apna sawal likho" />
+            <button class="btn mic" type="button" id="micBtn" aria-label="Voice command se sawal bolo">🎤 Bolo</button>
             <button class="btn" type="submit" id="askBtn">Poochho →</button>
           </form>
+          <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Voice command ke liye mic dabao. “Ruk jao”, “pause karo”, “dobara bolo” jaise command bhi chalenge.</p>
           <div class="samples" id="sampleChips" aria-label="Sample sawal"></div>
         </section>
 
@@ -443,8 +450,8 @@
     </section>
 
     <footer>
-      <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + voice/board sync, strict grounding</span>
-      <span>Phase 4: Mic + Quiz + Progress</span>
+      <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
+      <span>Phase 4: Quiz + Progress</span>
     </footer>
 
     <script>
@@ -859,10 +866,11 @@
 
     function escapeHTML(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
-    /* ---------- voice + board sync player (Phase 2) ----------
+    /* ---------- Indian voice + board sync player ----------
        Segment N ki awaaz chalte hi board par segment N likha jata hai.
-       Hindi (Devanagari) segment -> hi-IN voice, baaki -> en-IN voice.
-       Voice na mile to text-only sync (padhne ke hisaab se delay). */
+       Professor hamesha Indian awaaz mein bolega: pehle hi-IN, phir en-IN.
+       Roman Hinglish ko bhi foreign English voice se nahi padhenge, warna
+       shabdon ka uchcharan samajh nahi aata. */
     var player = { segments: [], idx: -1, playing: false, paused: false, timer: null, token: 0 };
     function boardClass(action){
       if (action === "bullet") return "point";
@@ -870,16 +878,80 @@
       if (action === "table" || action === "diagram") return "point";
       return action || "point";
     }
-    function pickVoice(lang){
+    function voiceScore(voice, text){
+      var lang = (voice.lang || "").toLowerCase().replace(/_/g, "-");
+      var name = (voice.name || "").toLowerCase();
+      var devanagari = /[\u0900-\u097F]/.test(text || "");
+      var score = 0;
+      if (lang === "hi-in") score += devanagari ? 140 : 125;
+      else if (lang.indexOf("hi") === 0) score += devanagari ? 120 : 105;
+      else if (lang === "en-in") score += devanagari ? 75 : 115;
+      else if (lang.indexOf("en") === 0) score += 5;
+      if (/india|indian|hindi|हिन्दी|हिंदी/.test(name)) score += 45;
+      if (/swara|madhur|neerja|prabhat|heera|ravi|kalpana|hemant/.test(name)) score += 40;
+      if (/natural|neural|online/.test(name)) score += 12;
+      if (/en-us|en-gb|en-au|american|british|australian/.test(lang + " " + name)) score -= 45;
+      if (voice.default) score += 2;
+      return score;
+    }
+    function pickIndianVoice(text){
       if (!("speechSynthesis" in window)) return null;
       var voices = window.speechSynthesis.getVoices() || [];
-      var want = lang === "hi-IN" ? ["hi-in", "hi"] : ["en-in", "en-gb", "en-us", "en"];
-      for (var w = 0; w < want.length; w++){
-        for (var i = 0; i < voices.length; i++){
-          if ((voices[i].lang || "").toLowerCase().replace("_", "-").indexOf(want[w]) === 0) return voices[i];
-        }
+      var best = null, bestScore = -Infinity;
+      voices.forEach(function(voice){
+        var score = voiceScore(voice, text);
+        if (score > bestScore){ bestScore = score; best = voice; }
+      });
+      return bestScore >= 70 ? best : null;
+    }
+    function updateVoiceStatus(message){
+      var el = $("voiceStatus");
+      if (!el) return;
+      if (message){ el.innerHTML = message; return; }
+      var voice = pickIndianVoice("नमस्ते, मैं आपका प्रोफेसर हूँ।");
+      if (voice){
+        el.innerHTML = "<b>Indian voice ready:</b> " + escapeHTML(voice.name) + " (" + escapeHTML(voice.lang || "hi-IN") + "). Mic dabakar Hindi/Hinglish mein sawal bolo.";
+      } else if ("speechSynthesis" in window){
+        el.innerHTML = "<b>Indian voice is browser mein nahi mili.</b> Professor dheere Hindi mein bolne ki koshish karega; behtar awaaz ke liye Chrome/Edge use karo.";
       }
-      return null;
+    }
+    function cleanSpeechText(text){
+      var devanagari = /[\u0900-\u097F]/.test(text || "");
+      var out = String(text || "")
+        .replace(/→/g, devanagari ? " मतलब " : " matlab ")
+        .replace(/[·•]/g, ", ")
+        .replace(/\//g, devanagari ? " या " : " ya ")
+        .replace(/[()\[\]{}]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      var terms = devanagari ? {
+        "DBMS":"डी बी एम एस", "SQL":"एस क्यू एल", "ACID":"ए सी आई डी",
+        "1NF":"वन एन एफ", "2NF":"टू एन एफ", "3NF":"थ्री एन एफ", "BCNF":"बी सी एन एफ",
+        "ER":"ई आर", "B+":"बी प्लस"
+      } : {
+        "DBMS":"D B M S", "SQL":"S Q L", "ACID":"A C I D",
+        "1NF":"one N F", "2NF":"two N F", "3NF":"three N F", "BCNF":"B C N F",
+        "ER":"E R", "B+":"B plus"
+      };
+      Object.keys(terms).forEach(function(term){
+        var escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp("\\b" + escaped + "\\b", "g"), terms[term]);
+      });
+      return out;
+    }
+    function splitSpeech(text){
+      var clean = cleanSpeechText(text);
+      var parts = clean.match(/[^।.!?]+[।.!?]?/g) || [clean];
+      var chunks = [];
+      parts.forEach(function(part){
+        var words = part.trim().split(/\s+/).filter(Boolean);
+        while (words.length > 24){
+          chunks.push(words.slice(0, 24).join(" "));
+          words = words.slice(24);
+        }
+        if (words.length) chunks.push(words.join(" "));
+      });
+      return chunks.filter(Boolean);
     }
     function revealSegment(i){
       var segs = document.querySelectorAll("#segList .seg");
@@ -921,16 +993,13 @@
       revealSegment(player.idx);
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var text = (s.spoken_text || "").trim();
-      var lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
       if (("speechSynthesis" in window) && text){
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = lang;
-        var v = pickVoice(lang);
-        if (v) u.voice = v;
-        u.rate = 0.98;
+        var chunks = splitSpeech(text);
+        var voice = pickIndianVoice(text);
         var advanced = false;
         var startedAt = Date.now();
-        var minMs = Math.max(1500, text.split(/\s+/).length * 230);
+        var wordCount = Math.max(1, text.split(/\s+/).length);
+        var minMs = Math.max(1800, wordCount * 300);
         var advance = function(){
           if (advanced) return; advanced = true;
           if (player.timer){ clearTimeout(player.timer); player.timer = null; }
@@ -943,11 +1012,22 @@
             speakNext(token);
           }
         };
-        u.onend = advance;
-        u.onerror = advance;
-        window.speechSynthesis.speak(u);
+        var speakChunk = function(chunkIdx){
+          if (advanced || token !== player.token || !player.playing) return;
+          if (chunkIdx >= chunks.length){ advance(); return; }
+          var u = new SpeechSynthesisUtterance(chunks[chunkIdx]);
+          u.lang = voice && voice.lang ? voice.lang : "hi-IN";
+          if (voice) u.voice = voice;
+          u.rate = 0.88;   // dheere, saaf Indian professor tone
+          u.pitch = 0.96;
+          u.volume = 1;
+          u.onend = function(){ speakChunk(chunkIdx + 1); };
+          u.onerror = function(){ speakChunk(chunkIdx + 1); };
+          window.speechSynthesis.speak(u);
+        };
+        speakChunk(0);
         // Kuch browsers onend miss kar dete hain — safety timer se aage badho
-        var estMs = Math.max(5000, text.split(/\s+/).length * 550) + 4000;
+        var estMs = Math.max(7000, wordCount * 700) + 5000;
         player.timer = setTimeout(function(){ if (!player.paused) advance(); }, estMs);
       } else {
         var ms = reduceMotion ? 60 : Math.max(1400, text.split(/\s+/).length * 380);
@@ -982,16 +1062,125 @@
       if (player.paused) resumePlayer();
       else if (player.segments.length) playSegments(player.segments);
     });
-    $("pauseBtn").addEventListener("click", function(){
-      if (!player.playing) return;
-      if (player.paused){ resumePlayer(); return; }
+    function pausePlayer(){
+      if (!player.playing || player.paused) return;
       player.paused = true;
       if (window.professor3D) window.professor3D.setSpeaking(false);
       if (("speechSynthesis" in window) && window.speechSynthesis.speaking) window.speechSynthesis.pause();
       if (player.timer){ clearTimeout(player.timer); player.timer = null; }
       updatePlayerButtons();
+    }
+    $("pauseBtn").addEventListener("click", function(){
+      if (!player.playing) return;
+      if (player.paused){ resumePlayer(); return; }
+      pausePlayer();
     });
     $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
+
+    /* ---------- voice command (mic) ----------
+       Mic dabao, Hindi/Hinglish mein bolo. Sawaal seedha professor ko
+       jayega; rukna/pause/dobara jaise command bhi samjhega. */
+    var RecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    var recognition = null;
+    var listening = false;
+    function setListening(on){
+      listening = !!on;
+      var btn = $("micBtn");
+      if (!btn) return;
+      btn.classList.toggle("listening", listening);
+      btn.textContent = listening ? "⏹ Sun raha…" : "🎤 Bolo";
+      btn.setAttribute("aria-pressed", listening ? "true" : "false");
+    }
+    function handleVoiceCommand(raw){
+      var spoken = String(raw || "").trim();
+      if (!spoken) return;
+      var normalized = spoken.toLowerCase().replace(/[।.!?,]/g, " ").replace(/\s+/g, " ").trim();
+      if (/^(professor|प्रोफेसर|सर|sir)\s+/.test(normalized)){
+        spoken = spoken.replace(/^(professor|प्रोफेसर|सर|sir)\s+/i, "").trim();
+        normalized = spoken.toLowerCase().replace(/[।.!?,]/g, " ").replace(/\s+/g, " ").trim();
+      }
+      if (/^(ruk jao|rukjao|band karo|stop|chup ho jao|रुक जाओ|बंद करो)$/.test(normalized)){
+        stopPlayer();
+        updateVoiceStatus("<b>Command mil gaya:</b> Professor ruk gaya. Naya sawal mic se bolo.");
+        return;
+      }
+      if (/^(pause|pause karo|thoda ruko|रोको|पॉज करो)$/.test(normalized)){
+        pausePlayer();
+        updateVoiceStatus("<b>Command mil gaya:</b> Lesson pause ho gaya. “Resume karo” bolne par aage chalega.");
+        return;
+      }
+      if (/^(resume|resume karo|phir chalao|aage badho|continue|फिर चलाओ|आगे बढ़ो)$/.test(normalized)){
+        if (player.paused) resumePlayer();
+        else if (player.segments.length) playSegments(player.segments);
+        updateVoiceStatus("<b>Command mil gaya:</b> Lesson phir chalu hai.");
+        return;
+      }
+      if (/^(dobara bolo|dobara samjhao|phir se samjhao|repeat|दोबारा बोलो|फिर से समझाओ)$/.test(normalized)){
+        if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments);
+        updateVoiceStatus("<b>Command mil gaya:</b> Wahi lesson dobara chal raha hai.");
+        return;
+      }
+      if (/^(board saaf karo|clear board|बोर्ड साफ करो)$/.test(normalized)){
+        stopPlayer();
+        $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>';
+        updateVoiceStatus("<b>Command mil gaya:</b> Board saaf ho gaya.");
+        return;
+      }
+      updateVoiceStatus("<b>Suna:</b> “" + escapeHTML(spoken) + "” — professor jawab bana raha hai…");
+      ask(spoken);
+    }
+    function setupVoiceCommand(){
+      var btn = $("micBtn");
+      if (!btn) return;
+      if (!RecognitionCtor){
+        btn.disabled = true;
+        btn.title = "Voice command ke liye Chrome ya Edge use karo";
+        updateVoiceStatus("<b>Voice command is browser mein available nahi hai.</b> Chrome/Edge mein mic chalega; sawal type karke bhi pooch sakte ho.");
+        return;
+      }
+      btn.addEventListener("click", function(){
+        if (listening && recognition){ recognition.stop(); return; }
+        stopPlayer(); // professor ki awaaz mic mein na jaye
+        recognition = new RecognitionCtor();
+        recognition.lang = "hi-IN";
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 3;
+        var finalText = "";
+        recognition.onstart = function(){
+          setListening(true);
+          updateVoiceStatus("<b>Sun raha hoon…</b> Hindi/Hinglish mein sawal bolo, jaise “Normalization kya hota hai?”");
+        };
+        recognition.onresult = function(event){
+          var interim = "";
+          for (var i = event.resultIndex; i < event.results.length; i++){
+            var transcript = event.results[i][0].transcript || "";
+            if (event.results[i].isFinal) finalText += transcript;
+            else interim += transcript;
+          }
+          $("askInput").value = (finalText || interim).trim();
+        };
+        recognition.onerror = function(event){
+          setListening(false);
+          var messages = {
+            "not-allowed": "Mic permission nahi mili. Browser mein mic allow karke phir try karo.",
+            "service-not-allowed": "Mic permission nahi mili. Browser mein mic allow karke phir try karo.",
+            "no-speech": "Awaaz sunai nahi di. Mic ke paas bolkar phir try karo.",
+            "audio-capture": "Mic nahi mila. Device ka mic check karo.",
+            "network": "Voice recognition network par atka. Internet check karke phir try karo."
+          };
+          updateVoiceStatus("<b>Voice command nahi chala:</b> " + escapeHTML(messages[event.error] || "Phir se mic dabakar bolo."));
+        };
+        recognition.onend = function(){
+          setListening(false);
+          var spoken = (finalText || $("askInput").value || "").trim();
+          if (spoken) handleVoiceCommand(spoken);
+          else updateVoiceStatus("Kuch suna nahi. Mic dabakar phir bolo.");
+        };
+        try { recognition.start(); }
+        catch (e){ setListening(false); updateVoiceStatus("<b>Mic start nahi hua.</b> Ek baar phir mic dabao."); }
+      });
+    }
 
     function renderRetrieval(res){
       $("retrievalCard").hidden = false;
@@ -1050,7 +1239,7 @@
       scrollAnswer();
       var payload = {
         question: q,
-        language: /[\u0900-\u097F]/.test(q) ? "hindi" : "hinglish",
+        language: "hindi", // spoken jawab hamesha saaf Devanagari Hindi mein, Indian awaaz ke liye
         chunks: res.top.map(function(r){
           return { text: r.chunk.text, subject: r.chunk.subject, unit: r.chunk.unit, page: r.chunk.page, heading: r.chunk.heading, file: r.chunk.file };
         })
@@ -1219,7 +1408,12 @@
     renderStats(null, null);
     renderTests();
     updatePlayerButtons();
-    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    setupVoiceCommand();
+    if ("speechSynthesis" in window){
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", function(){ updateVoiceStatus(); });
+      setTimeout(function(){ updateVoiceStatus(); }, 500);
+    }
     </script>
     <script>
     /* ===== Phase 3: 3D Professor (Three.js, procedural — GLB rig baad mein swap hoga) ===== */

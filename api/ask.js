@@ -53,7 +53,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const answerCache = new Map();
 function cacheKey(question, chunks, language) {
   const sig = chunks.map(c => `${c.file || ''}|${c.page || ''}|${c.heading || ''}`).join(';');
-  return `${language}|${question.toLowerCase().trim()}|${sig}`;
+  return `indian-voice-v2|${language}|${question.toLowerCase().trim()}|${sig}`;
 }
 
 function sanitizeText(input, max) {
@@ -62,9 +62,9 @@ function sanitizeText(input, max) {
 }
 
 function buildSystemPrompt(language) {
-  const langRule = language === 'hindi'
-    ? 'spoken_text shudh Hindi mein Devanagari script mein likho (technical terms English mein reh sakte hain).'
-    : 'spoken_text Hinglish mein likho — Roman Hindi mein samjhao, technical terms English mein rakho (jaise ek Indian professor class mein bolta hai).';
+  const langRule = language === 'english'
+    ? 'spoken_text simple Indian English mein likho — chhote, saaf vaakya, jaise ek Indian professor class mein bolta hai.'
+    : 'spoken_text hamesha aasan Hindi mein Devanagari script mein likho, chahe sawal Roman Hinglish mein ho. Roman Hindi bilkul mat likho, kyunki awaaz uska uchcharan bigaad deti hai. Technical naam English mein reh sakte hain, lekin mushkil abbreviation ko bolne layak likho — jaise DBMS ko "डी बी एम एस", SQL ko "एस क्यू एल", ACID ko "ए सी आई डी", 1NF ko "वन एन एफ".';
   return `Tum "AI Virtual Professor" ho — ek patient college professor jo student ko uske apne notes se padhata hai.
 
 ═══ STRICT GROUNDING (sabse zaroori niyam) ═══
@@ -82,7 +82,7 @@ function buildSystemPrompt(language) {
   "missing_in_notes": false,
   "confidence": "high"
 }
-- 3 se 5 segments banao. Har segment mein professor bolte hue samjhata hai (spoken_text, 2-4 vaakya) aur board par sirf key point likhta hai (board_content, chhota sa — poora vaakya nahi).
+- 3 se 5 segments banao. Har segment mein professor bolte hue samjhata hai (spoken_text, sirf 1-3 chhote vaakya, lagbhag 45 shabdon se zyada nahi) aur board par sirf key point likhta hai (board_content, chhota sa — poora vaakya nahi). Bhasha bilkul aasan rakho, ek baar mein ek hi baat samjhao, lambe ghumavdar vaakya mat banao.
 - board_action inmein se ek: heading, point, example, formula.
 - Pehla segment aam taur par heading hota hai (topic ka naam + ek line mein matlab).
 - ${langRule}

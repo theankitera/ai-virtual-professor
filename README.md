@@ -12,7 +12,7 @@ A 3D AI teacher that explains college subjects in Hindi and English, answers dou
 - **Real hybrid search** — BM25 keyword + TF-IDF vector + heading-bonus reranking, top chunks only. Devanagari questions work too (common technical terms are mapped).
 - **Strict grounding** — answers come only from the retrieved note chunks. Out-of-notes questions are refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"* — never guessed.
 - **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
-- **Voice + board sync (Phase 2)** — the professor speaks each segment (browser speech synthesis: Hindi segment → hi-IN voice, Hinglish/English → en-IN voice) and the board writes that segment's key point at the same time. Play / Pause / Stop controls included. No voice available → text-only sync, nothing breaks.
+- **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. The professor answers in clear Devanagari Hindi with an Indian voice (hi-IN first, then en-IN), speaks slowly in short chunks, and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
 - **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
 - **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
 - **Grounding test panel** — 20 syllabus + 5 out-of-syllabus questions, **verified 25/25 pass**.
@@ -44,20 +44,19 @@ The same key can power other projects — no second key needed. Never commit the
 | Search | In-browser BM25 + TF-IDF + reranking |
 | PDF parsing | pdf.js (CDN) |
 | LLM (live mode) | Groq free tier — qwen3.8-27b → gpt-oss-120b → gpt-oss-20b → allam-2-7b |
-| Voice | Browser speech synthesis now; Edge-TTS word timestamps planned with 3D lip-sync |
+| Voice | Browser speech recognition (hi-IN) + Indian speech synthesis (hi-IN/en-IN); Edge-TTS planned later |
 | 3D avatar (Phase 3) | V5 rig → .glb/.vrm, Three.js |
 
 ## Roadmap
 
 - **Phase 1 — Brain + accuracy** ✅ RAG, JSON answers, sources, grounding test 25/25.
 - **Phase 2 — Voice + board sync** ✅ Groq live answers (`/api/ask`), speech + board in sync, play/pause/stop. (Live AI activates when `GROQ_API_KEY` is set on Vercel.)
-- **Phase 3 — 3D professor**: V5 rig exported to .glb (Kaggle Blender), Three.js, blink/idle motion, lip-sync blendshapes.
-- **Phase 4 — Polish**: mic input (Groq Whisper), follow-up doubts, quiz mode, leaderboard, progress dashboard.
+- **Phase 3 — 3D professor** ✅ Procedural Three.js professor with blink, lip-sync mouth and board gesture; V5 .glb swap planned.
+- **Phase 4 — Polish**: follow-up doubts, quiz mode, leaderboard, progress dashboard.
 
 ## Honest limits
 
 - Answers come only from the loaded notes (sample DBMS notes or your uploads). Out-of-notes questions are refused, not answered.
 - Live AI needs the `GROQ_API_KEY` env var on Vercel; until then the site is in demo mode.
-- Voice quality depends on the browser's installed voices (hi-IN / en-IN preferred; graceful text-only fallback).
+- Voice command needs a browser with speech recognition (Chrome/Edge) and mic permission. Voice quality depends on installed Indian voices (hi-IN/en-IN preferred; graceful fallback).
 - PDF parsing needs the pdf.js CDN; without internet, TXT/MD uploads still work.
-- The 3D professor is not in this phase yet.
