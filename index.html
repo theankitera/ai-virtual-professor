@@ -1185,6 +1185,7 @@
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var audio = new Audio(url);
       player.audio = audio;
+      if (window.professor3D && window.professor3D.attachAudio) window.professor3D.attachAudio(audio);
       player.phase = "audio";
       audio.onended = function(){
         if (token !== player.token) return;
@@ -1239,6 +1240,7 @@
       player.paused = false;
       if (window.professor3D) window.professor3D.setSpeaking(true);
       if (player.audio && player.audio.paused){
+        if (window.professor3D && window.professor3D.attachAudio) window.professor3D.attachAudio(player.audio);
         var p = player.audio.play();
         if (p && p.catch) p.catch(function(){});
       } else if (player.pendingUrl){
@@ -1816,26 +1818,121 @@
     /* ===== Phase 3: Realistic Indian Professor (rigged GLB + talk/idle/thoughtful clips) ===== */
     (function initProfessor(){
       var stage = $("profStage"), status = $("profStatus");
-      var state = { speaking:false, ready:false, current:null, gestureUntil:0 };
-      var actions = {}, mixer = null;
+      var state = { speaking:false, ready:false, current:null, gestureUntil:0, mouthOpen:0, audioLevel:0, speakStartedAt:0 };
+      var actions = {}, mixer = null, prof = null, bones = {};
+      var audioCtx = null, analyser = null, analyserData = null, currentAudio = null;
+      var audioSources = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+      var fullDistance = 3.3, cameraTargetY = 0.94;
       function setStatus(text){ if (status) status.textContent = text; }
       function playAction(name){
         if (!state.ready || !actions[name] || state.current === name) return;
         var next = actions[name], prev = state.current ? actions[state.current] : null;
-        next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.35).play();
-        if (prev && prev !== next) prev.fadeOut(0.35);
+        next.reset().setEffectiveWeight(1).fadeIn(0.28).play();
+        next.setEffectiveTimeScale(name === "talk" ? 1.18 : 1);
+        if (name === "talk") next.time = 2.2; // gesture-rich part of the clip, not the still opening
+        if (prev && prev !== next) prev.fadeOut(0.28);
         state.current = name;
       }
+      function attachAudio(audio){
+        currentAudio = audio || null;
+        if (!audio) return;
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx){
+            audioCtx = new Ctx();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 512;
+            analyser.smoothingTimeConstant = 0.55;
+            analyserData = new Uint8Array(analyser.fftSize);
+            analyser.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          if (audioSources && !audioSources.has(audio)){
+            var source = audioCtx.createMediaElementSource(audio);
+            source.connect(analyser);
+            audioSources.set(audio, source);
+          }
+        } catch(e) {
+          analyser = null; // synthetic lip-sync fallback still runs
+        }
+      }
+      function readAudioLevel(now){
+        if (state.speaking && analyser && currentAudio && !currentAudio.paused && !currentAudio.ended){
+          analyser.getByteTimeDomainData(analyserData);
+          var sum = 0;
+          for (var i = 0; i < analyserData.length; i++){
+            var v = (analyserData[i] - 128) / 128;
+            sum += v * v;
+          }
+          var rms = Math.sqrt(sum / analyserData.length);
+          return Math.max(0, Math.min(0.92, (rms - 0.012) * 4.4));
+        }
+        if (!state.speaking) return 0;
+        var t = (now - state.speakStartedAt) / 1000;
+        var phraseGate = Math.sin(t * 1.35) > -0.82 ? 1 : 0.12;
+        var syllable = 0.42 + 0.34 * Math.sin(t * 12.5) + 0.18 * Math.sin(t * 19.7 + 1.3);
+        return Math.max(0.08, Math.min(0.92, syllable * phraseGate));
+      }
+      function applyWorldRotation(bone, axis, angle){
+        if (!bone || !bone.parent || !angle) return;
+        prof.updateMatrixWorld(true);
+        var parentQ = new THREE.Quaternion();
+        bone.parent.getWorldQuaternion(parentQ);
+        var delta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+        var localDelta = parentQ.clone().invert().multiply(delta).multiply(parentQ);
+        bone.quaternion.premultiply(localDelta);
+      }
+      function applySpeakingOverlay(now, dt){
+        var target = readAudioLevel(now);
+        state.audioLevel = target;
+        var rate = target > state.mouthOpen ? 18 : 11;
+        state.mouthOpen += (target - state.mouthOpen) * (1 - Math.exp(-dt * rate));
+        if (!state.speaking && state.mouthOpen < 0.01) state.mouthOpen = 0;
+        var open = state.mouthOpen;
+        if (bones.jaw){
+          var jawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.014 + open * 0.082);
+          bones.jaw.quaternion.multiply(jawQ);
+        }
+        if (bones.lowerLip){
+          var lipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.006 + open * 0.034);
+          bones.lowerLip.quaternion.multiply(lipQ);
+        }
+        if (!state.speaking) return;
+        var t = (now - state.speakStartedAt) / 1000;
+        var gestureR = 0.55 + 0.45 * Math.sin(t * 1.9);
+        var gestureL = 0.45 + 0.40 * Math.sin(t * 1.55 + 1.8);
+        applyWorldRotation(bones.head, new THREE.Vector3(1, 0, 0), 0.022 * Math.sin(t * 2.5) + open * 0.026);
+        applyWorldRotation(bones.head, new THREE.Vector3(0, 1, 0), 0.045 * Math.sin(t * 0.72));
+        applyWorldRotation(bones.rightUpperArm, new THREE.Vector3(1, 0, 0), -(0.22 + 0.20 * gestureR));
+        applyWorldRotation(bones.rightForearm, new THREE.Vector3(1, 0, 0), -(0.42 + 0.32 * gestureR));
+        applyWorldRotation(bones.leftUpperArm, new THREE.Vector3(1, 0, 0), -(0.10 + 0.11 * gestureL));
+        applyWorldRotation(bones.leftForearm, new THREE.Vector3(1, 0, 0), -(0.24 + 0.20 * gestureL));
+      }
       window.professor3D = {
+        attachAudio: attachAudio,
         setSpeaking: function(on){
+          var wasSpeaking = state.speaking;
           state.speaking = !!on;
-          setStatus(on ? "Professor bol rahe hain…" : "Professor taiyaar hain — sawal poochho");
+          if (on && !wasSpeaking) state.speakStartedAt = Date.now();
+          if (!on) currentAudio = null;
+          setStatus(on ? "Professor bol rahe hain — lip-sync on" : "Professor taiyaar hain — sawal poochho");
           playAction(on ? "talk" : "idle");
         },
         gesture: function(){
           if (state.speaking) { playAction("talk"); return; }
           state.gestureUntil = Date.now() + 2600;
           playAction("thoughtful");
+        },
+        debugState: function(){
+          return {
+            speaking: state.speaking,
+            current: state.current,
+            mouthOpen: state.mouthOpen,
+            audioLevel: state.audioLevel,
+            talkTime: actions.talk ? actions.talk.time : null,
+            cameraDistance: camera.position.z
+          };
         }
       };
       if (!window.THREE || !THREE.GLTFLoader || !window.MeshoptDecoder || !stage){
@@ -1882,8 +1979,8 @@
           camera.aspect = w / h;
           var fitHeight = 2.02 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
           var fitWidth = 1.28 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-          camera.position.set(0, 1.02, Math.max(fitHeight, fitWidth) + 0.28);
-          camera.lookAt(0, 0.94, 0);
+          fullDistance = Math.max(fitHeight, fitWidth) + 0.28;
+          if (!camera.position.z) camera.position.set(0, 1.02, fullDistance);
           camera.updateProjectionMatrix();
         }
         resize(); window.addEventListener("resize", resize);
@@ -1896,7 +1993,7 @@
           loader.loadAsync("assets/professor/talk.glb"),
           loader.loadAsync("assets/professor/thoughtful.glb")
         ]).then(function(parts){
-          var prof = parts[0].scene;
+          prof = parts[0].scene;
           prof.traverse(function(obj){
             if (obj.isMesh){
               obj.castShadow = true;
@@ -1907,8 +2004,17 @@
             }
           });
           scene.add(prof);
+          bones = {
+            head: prof.getObjectByName("Bip01_Head"),
+            jaw: prof.getObjectByName("Bip01_MJaw"),
+            lowerLip: prof.getObjectByName("Bip01_MBottomLip"),
+            rightUpperArm: prof.getObjectByName("Bip01_R_UpperArm"),
+            rightForearm: prof.getObjectByName("Bip01_R_Forearm"),
+            leftUpperArm: prof.getObjectByName("Bip01_L_UpperArm"),
+            leftForearm: prof.getObjectByName("Bip01_L_Forearm")
+          };
 
-          var head = prof.getObjectByName("Bip01_Head");
+          var head = bones.head;
           if (head){
             var glasses = new THREE.Group();
             var gm = new THREE.MeshStandardMaterial({ color:0x151515, roughness:0.32, metalness:0.28 });
@@ -1949,7 +2055,17 @@
           requestAnimationFrame(animate);
           var dt = Math.min(clock.getDelta(), 0.05);
           if (mixer) mixer.update(dt);
+          if (state.current === "talk" && actions.talk && actions.talk.time > 10.8) actions.talk.time = 2.2;
+          if (prof) applySpeakingOverlay(Date.now(), dt);
           if (!state.speaking && state.current === "thoughtful" && Date.now() > state.gestureUntil) playAction("idle");
+          var desiredDistance = state.speaking ? Math.min(fullDistance, 2.32) : fullDistance;
+          var desiredY = state.speaking ? 1.34 : 1.02;
+          var desiredTargetY = state.speaking ? 1.22 : 0.94;
+          var cameraBlend = 1 - Math.exp(-dt * 3.2);
+          camera.position.z += (desiredDistance - camera.position.z) * cameraBlend;
+          camera.position.y += (desiredY - camera.position.y) * cameraBlend;
+          cameraTargetY += (desiredTargetY - cameraTargetY) * cameraBlend;
+          camera.lookAt(0, cameraTargetY, 0);
           renderer.render(scene, camera);
         })();
       } catch(e){
