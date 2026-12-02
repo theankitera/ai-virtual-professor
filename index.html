@@ -324,6 +324,11 @@
         background:transparent; border:2px solid var(--line-strong); color:var(--ink);
       }
       /* ---------- Quiz (Phase 4) ---------- */
+      .flash-card{ border:2px solid var(--line,#d7deea); border-radius:16px; padding:22px; min-height:170px; cursor:pointer; background:linear-gradient(135deg,rgba(37,99,235,.07),rgba(245,158,11,.07)); }
+      .flash-card h3{ margin:6px 0 10px; font-size:1.35rem; }
+      .flash-card p{ line-height:1.6; }
+      .flash-hint{ opacity:.65; font-size:.9rem; }
+      .flash-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
       .quiz-meta{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 14px; }
       .quiz-progress{ height:10px; border-radius:999px; background:var(--chip); overflow:hidden; margin:0 0 16px; }
       .quiz-progress i{ display:block; height:100%; width:0; background:var(--amber-bright); transition:width .3s; }
@@ -607,6 +612,28 @@
         <h2>Progress Dashboard</h2>
         <p class="sub">Quiz history, weak topics aur study streak — sab isi browser mein save hota hai, koi AI quota kharch nahi hota. Professor se sawal poochhne par lesson count aur streak bhi badhta hai.</p>
         <div id="dashBody"><p class="dash-empty">Progress load ho raha hai…</p></div>
+      </div>
+    </section>
+
+    <!-- REVISION FLASHCARDS (Phase 4) -->
+    <section class="tests" id="flashSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Revision</span>
+        <h2>Flashcards — Notes se Revision</h2>
+        <p class="sub">Har card loaded notes ke ek topic ka hai. Pehle khud jawab socho, phir card par click karke notes ka jawab dekho. "Yaad hai" mark karne par progress isi browser mein save rehta hai. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta">
+          <span class="chip" id="flashPos">Card 1 / 1</span>
+          <span class="chip" id="flashKnown">Yaad hai: 0</span>
+        </div>
+        <div id="flashBody"></div>
+        <div class="flash-actions">
+          <button class="btn" id="flashPrevBtn" type="button">← Pichla</button>
+          <button class="btn" id="flashFlipBtn" type="button">Jawab dekho</button>
+          <button class="btn" id="flashKnowBtn" type="button">✓ Yaad hai</button>
+          <button class="btn" id="flashAgainBtn" type="button">↻ Phir se padhna hai</button>
+          <button class="btn" id="flashNextBtn" type="button">Agla →</button>
+          <button class="btn" id="flashShuffleBtn" type="button">Shuffle</button>
+        </div>
       </div>
     </section>
 
@@ -2303,6 +2330,66 @@
     }
     $("quizStartBtn").addEventListener("click", startQuiz);
     renderQuizProgress();
+
+
+    /* ---------- revision flashcards (notes se, offline) ---------- */
+    var flashOrder = [], flashIdx = 0, flashFlipped = false;
+    function flashState(){
+      try { return JSON.parse(localStorage.getItem("professorFlashcards") || "{}"); } catch (e){ return {}; }
+    }
+    function saveFlashState(st){
+      try { localStorage.setItem("professorFlashcards", JSON.stringify(st)); } catch (e){}
+    }
+    function flashDeck(shuffle){
+      flashOrder = CHUNKS.map(function(c, i){ return i; });
+      if (shuffle){
+        for (var i = flashOrder.length - 1; i > 0; i--){
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = flashOrder[i]; flashOrder[i] = flashOrder[j]; flashOrder[j] = t;
+        }
+      }
+      flashIdx = 0; flashFlipped = false;
+    }
+    function flashAnswerText(c){
+      var parts = String(c.text).split(/(?<=[.!?])\s+/).filter(Boolean);
+      return parts.slice(0, 3).join(" ");
+    }
+    function renderFlash(){
+      if (!flashOrder.length) flashDeck(false);
+      var c = CHUNKS[flashOrder[flashIdx]];
+      var st = flashState(); var known = st.known || {};
+      var knownCount = CHUNKS.filter(function(x){ return known[x.id]; }).length;
+      $("flashPos").textContent = "Card " + (flashIdx + 1) + " / " + flashOrder.length;
+      $("flashKnown").textContent = "Yaad hai: " + knownCount + " / " + CHUNKS.length;
+      $("flashFlipBtn").textContent = flashFlipped ? "Sawal dekho" : "Jawab dekho";
+      var body = flashFlipped
+        ? '<p>' + escapeHTML(flashAnswerText(c)) + '</p><p class="flash-hint">Source: ' +
+          escapeHTML(c.unit) + ' · page ' + c.page + ' · ' + escapeHTML(c.file) + '</p>'
+        : '<p class="flash-hint">Is topic par notes kya kehte hain? Pehle khud socho, phir card par click karo.</p>';
+      $("flashBody").innerHTML =
+        '<div class="flash-card" id="flashCard" role="button" tabindex="0" aria-label="Flashcard flip karo">' +
+        '<span class="chip">' + escapeHTML(c.unit) + (known[c.id] ? ' · ✓ yaad hai' : '') + '</span>' +
+        '<h3>' + escapeHTML(c.heading) + '</h3>' + body + '</div>';
+      $("flashCard").addEventListener("click", function(){ flashFlipped = !flashFlipped; renderFlash(); });
+    }
+    function flashMove(d){
+      flashIdx = (flashIdx + d + flashOrder.length) % flashOrder.length;
+      flashFlipped = false; renderFlash();
+    }
+    function flashMark(isKnown){
+      var c = CHUNKS[flashOrder[flashIdx]];
+      var st = flashState(); st.known = st.known || {};
+      if (isKnown) st.known[c.id] = 1; else delete st.known[c.id];
+      saveFlashState(st);
+      if (isKnown) flashMove(1); else { flashFlipped = true; renderFlash(); }
+    }
+    $("flashPrevBtn").addEventListener("click", function(){ flashMove(-1); });
+    $("flashNextBtn").addEventListener("click", function(){ flashMove(1); });
+    $("flashFlipBtn").addEventListener("click", function(){ flashFlipped = !flashFlipped; renderFlash(); });
+    $("flashKnowBtn").addEventListener("click", function(){ flashMark(true); });
+    $("flashAgainBtn").addEventListener("click", function(){ flashMark(false); });
+    $("flashShuffleBtn").addEventListener("click", function(){ flashDeck(true); renderFlash(); });
+    flashDeck(false); renderFlash();
 
     /* ---------- grounding tests ---------- */
     function renderTests(){
