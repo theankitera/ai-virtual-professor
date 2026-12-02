@@ -153,6 +153,23 @@
         background:var(--panel-2); color:var(--ink-soft); border:1px solid var(--line);
       }
       .samples button:hover{ border-color:var(--amber); color:var(--ink); }
+      .support-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      @media (max-width:700px){ .support-grid{ grid-template-columns:minmax(0,1fr); } }
+      .support-grid label{ display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; color:var(--ink-soft); }
+      .support-grid .wide{ grid-column:1/-1; }
+      .support-grid input,.support-grid select,.support-grid textarea{
+        width:100%; min-width:0; padding:11px 13px; border:2px solid var(--line-strong);
+        border-radius:12px; background:var(--panel-2); color:var(--ink); font-size:15.5px;
+      }
+      .support-grid textarea{ min-height:110px; resize:vertical; }
+      .support-grid input:focus,.support-grid select:focus,.support-grid textarea:focus{
+        outline:3px solid var(--amber-bright); outline-offset:1px; border-color:var(--amber);
+      }
+      .support-actions{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
+      .support-status{ color:var(--muted); font-size:14px; }
+      .support-status.ok{ color:#1b7a43; font-weight:700; }
+      .support-status.err{ color:#b3261e; font-weight:700; }
+      .honeypot{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
 
       /* ---------- Answer ---------- */
       .empty-note{ color:var(--muted); font-size:16px; padding:10px 0 4px; }
@@ -434,6 +451,43 @@
         </section>
       </div>
     </main>
+
+    <!-- SUPPORT INBOX -->
+    <section class="tests" id="supportSection">
+      <div class="card">
+        <span class="tag">Support Inbox</span>
+        <h2>Doubt ya feedback bhejo</h2>
+        <p class="sub">Professor jawab na de paye, notes mein topic missing ho, ya site mein kuch improve karna ho — yahan bhejo. Request owner ke inbox mein save hogi aur review ke baad notes/site improve hoga.</p>
+        <form id="supportForm">
+          <div class="support-grid">
+            <label>Request type
+              <select id="supportType">
+                <option value="doubt">Doubt</option>
+                <option value="notes_request">Notes request</option>
+                <option value="feedback">Feedback</option>
+              </select>
+            </label>
+            <label>Topic
+              <input id="supportTopic" type="text" maxlength="160" placeholder="e.g. Normalization" />
+            </label>
+            <label>Naam (optional)
+              <input id="supportName" type="text" maxlength="80" autocomplete="name" placeholder="Apna naam" />
+            </label>
+            <label>Contact (optional)
+              <input id="supportContact" type="text" maxlength="120" autocomplete="email" placeholder="Email ya phone" />
+            </label>
+            <label class="wide">Message
+              <textarea id="supportMessage" maxlength="2000" required placeholder="Apna doubt ya feedback likho..."></textarea>
+            </label>
+          </div>
+          <label class="honeypot">Website <input id="supportWebsite" type="text" tabindex="-1" autocomplete="off" /></label>
+          <div class="support-actions">
+            <button class="btn" id="supportBtn" type="submit">Inbox mein bhejo</button>
+            <span class="support-status" id="supportStatus" role="status" aria-live="polite"></span>
+          </div>
+        </form>
+      </div>
+    </section>
 
     <!-- GROUNDING TESTS -->
     <section class="tests">
@@ -858,8 +912,17 @@
         body.innerHTML =
           '<div class="badges">' + badgeHTML(res) + '<span class="badge neutral mono">top score ' + res.best.toFixed(2) + ' · threshold ' + MISSING_BELOW + '</span></div>' +
           '<div class="refusal"><h3>Yeh topic aapke uploaded notes/syllabus mein nahi mila</h3>' +
-          '<p>Professor sirf uploaded notes se jawab deta hai — bahar ki jaankari guess karke nahi deta. Agar ye topic padhna hai, to uske notes upload karo, professor unse jawab dene lagega.</p></div>';
+          '<p>Professor sirf uploaded notes se jawab deta hai — bahar ki jaankari guess karke nahi deta. Agar ye topic padhna hai, to uske notes upload karo, professor unse jawab dene lagega.</p>' +
+          '<p><button type="button" class="btn small" id="sendDoubtBtn">Ye doubt support inbox mein bhejo</button></p></div>';
         $("board").innerHTML = '<p class="b-empty">Is sawal par board par kuch nahi likha jayega — topic notes mein hi nahi hai. Yahi strict grounding hai.</p>';
+        var doubtBtn = $("sendDoubtBtn");
+        if (doubtBtn) doubtBtn.addEventListener("click", function(){
+          $("supportType").value = "notes_request";
+          $("supportTopic").value = res.question || "";
+          $("supportMessage").value = "Professor ko is sawal ka jawab notes mein nahi mila: " + (res.question || "");
+          $("supportSection").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+          $("supportMessage").focus();
+        });
         return;
       }
       var html = '<div class="badges">' + badgeHTML(res) +
@@ -1444,6 +1507,38 @@
     $("askForm").addEventListener("submit", function(e){ e.preventDefault(); ask($("askInput").value); });
     $("replayBtn").addEventListener("click", function(){ if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments); });
     $("clearBoardBtn").addEventListener("click", function(){ stopPlayer(); $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>'; });
+    $("supportForm").addEventListener("submit", async function(e){
+      e.preventDefault();
+      var btn = $("supportBtn"), status = $("supportStatus");
+      btn.disabled = true;
+      status.className = "support-status";
+      status.textContent = "Bhej raha hoon...";
+      try {
+        var response = await fetch("/api/support", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: $("supportType").value,
+            topic: $("supportTopic").value,
+            name: $("supportName").value,
+            contact: $("supportContact").value,
+            message: $("supportMessage").value,
+            website: $("supportWebsite").value,
+            page: window.location.href
+          })
+        });
+        var data = await response.json().catch(function(){ return {}; });
+        if (!response.ok || !data.ok) throw new Error(data.error || "support failed");
+        status.className = "support-status ok";
+        status.textContent = "✓ Request inbox mein save ho gayi. Review ke baad Professor improve hoga.";
+        $("supportMessage").value = "";
+      } catch (err) {
+        status.className = "support-status err";
+        status.textContent = "Request nahi gayi. Thodi der baad phir try karo.";
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     /* ---------- grounding tests ---------- */
     function renderTests(){

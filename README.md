@@ -12,6 +12,7 @@ A 3D AI teacher that explains college subjects in Hindi and English, answers dou
 - **Real hybrid search** — BM25 keyword + TF-IDF vector + heading-bonus reranking, top chunks only. Devanagari questions work too (common technical terms are mapped).
 - **Strict grounding** — answers come only from the retrieved note chunks. Out-of-notes questions are refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"* — never guessed.
 - **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
+- **Support inbox** — students can submit doubts, notes requests and feedback from the site. Requests are stored in a Cloudflare Worker inbox for owner review; they are not sent directly to the owner’s personal agent as instructions. Missing-notes answers include a one-click button to send that doubt to the inbox.
 - **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. Voice input is shown in the box in English/Hinglish (for example “what is dbms” or “dbms kya hai”), and the professor answers in a Hinglish pattern with a natural Indian neural voice (Edge PrabhatNeural via `/api/tts`), and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
 - **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
 - **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
