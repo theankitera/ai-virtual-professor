@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
       :root{
         --bg:#e9edf5; --bg-deep:#0a1730; --panel:#ffffff; --panel-2:#f2f5fb;
@@ -303,6 +304,11 @@
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
       }
     </style>
+      <style>
+      .prof-stage{position:relative;height:300px;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#16283f,#0f1b2d)}
+      .prof-stage canvas{display:block;width:100%;height:100%}
+      .prof-status{position:absolute;left:12px;bottom:10px;color:#f5e9d3;font-size:13px;background:rgba(15,27,45,.65);padding:4px 10px;border-radius:999px}
+    </style>
   </head>
   <body>
     <header class="topbar">
@@ -380,6 +386,12 @@
       </div>
 
       <div class="col">
+        <!-- 3D PROFESSOR -->
+        <section class="card" aria-label="3D Professor">
+          <div class="card-head"><div><span class="tag">Phase 3 · 3D Professor</span><h2>Professor Sir</h2></div></div>
+          <div class="prof-stage" id="profStage"><div class="prof-status" id="profStatus">Professor taiyaar hain — sawal poochho</div></div>
+        </section>
+
         <!-- BOARD -->
         <section class="card board-card" aria-label="Board preview">
           <div class="card-head">
@@ -431,8 +443,8 @@
     </section>
 
     <footer>
-      <span>AI Virtual Professor · Phase 2 — Live AI (Groq) + voice/board sync, strict grounding</span>
-      <span>Phase 3: 3D Professor · Phase 4: Mic + Quiz + Progress</span>
+      <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + voice/board sync, strict grounding</span>
+      <span>Phase 4: Mic + Quiz + Progress</span>
     </footer>
 
     <script>
@@ -893,6 +905,7 @@
       $("stopBtn").disabled = !player.playing && player.idx < 0;
     }
     function stopPlayer(){
+      if (window.professor3D) window.professor3D.setSpeaking(false);
       player.token++;
       player.playing = false; player.paused = false; player.idx = -1;
       if (player.timer){ clearTimeout(player.timer); player.timer = null; }
@@ -906,6 +919,7 @@
       if (player.idx >= player.segments.length){ stopPlayer(); return; }
       var s = player.segments[player.idx];
       revealSegment(player.idx);
+      if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var text = (s.spoken_text || "").trim();
       var lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
       if (("speechSynthesis" in window) && text){
@@ -950,6 +964,7 @@
     }
     function resumePlayer(){
       player.paused = false;
+      if (window.professor3D) window.professor3D.setSpeaking(true);
       if (("speechSynthesis" in window) && window.speechSynthesis.paused) window.speechSynthesis.resume();
       else if (player.playing) speakNext(player.token);
       updatePlayerButtons();
@@ -962,6 +977,7 @@
       if (!player.playing) return;
       if (player.paused){ resumePlayer(); return; }
       player.paused = true;
+      if (window.professor3D) window.professor3D.setSpeaking(false);
       if (("speechSynthesis" in window) && window.speechSynthesis.speaking) window.speechSynthesis.pause();
       if (player.timer){ clearTimeout(player.timer); player.timer = null; }
       updatePlayerButtons();
@@ -1195,6 +1211,83 @@
     renderTests();
     updatePlayerButtons();
     if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    </script>
+    <script>
+    /* ===== Phase 3: 3D Professor (Three.js, procedural — GLB rig baad mein swap hoga) ===== */
+    (function initProfessor(){
+      var stage = $("profStage"), status = $("profStatus");
+      var state = { speaking:false, gestureT:0 };
+      window.professor3D = {
+        setSpeaking: function(on){ state.speaking = !!on; if (status) status.textContent = on ? "Professor bol rahe hain…" : "Professor taiyaar hain — sawal poochho"; },
+        gesture: function(){ state.gestureT = 1; }
+      };
+      if (!window.THREE || !stage){ if (status) status.textContent = "3D load nahi hua — awaaz + board phir bhi chalega"; return; }
+      try {
+        var scene = new THREE.Scene();
+        var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100); camera.position.set(0, 1.55, 4.6);
+        var renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        stage.insertBefore(renderer.domElement, status);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+        var key = new THREE.DirectionalLight(0xffe2b0, 0.9); key.position.set(2,4,4); scene.add(key);
+        var rim = new THREE.DirectionalLight(0x7fb2ff, 0.45); rim.position.set(-3,2,-2); scene.add(rim);
+        function mat(c){ return new THREE.MeshStandardMaterial({ color:c, roughness:0.65, metalness:0.05 }); }
+        var prof = new THREE.Group(); scene.add(prof);
+        // Torso: navy jacket + cream shirt + amber tie
+        var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.72, 1.15, 24), mat(0x1d3557)); torso.position.y = 0.15; prof.add(torso);
+        var shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.42, 1.0, 24), mat(0xf7ead2)); shirt.position.set(0, 0.22, 0.28); shirt.scale.z = 0.55; prof.add(shirt);
+        var tie = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.04), mat(0xf5a524)); tie.position.set(0, 0.30, 0.52); prof.add(tie);
+        // Head group (nod/breathing yahin)
+        var head = new THREE.Group(); head.position.y = 1.18; prof.add(head);
+        var skull = new THREE.Mesh(new THREE.SphereGeometry(0.46, 32, 24), mat(0xe8b48c)); skull.scale.set(0.92, 1.05, 0.95); head.add(skull);
+        var hair = new THREE.Mesh(new THREE.SphereGeometry(0.475, 32, 24, 0, Math.PI*2, 0, Math.PI*0.52), mat(0x3a2c22)); hair.position.y = 0.06; hair.scale.set(0.94,1.02,0.97); head.add(hair);
+        var nose = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 12), mat(0xdd9f72)); nose.rotation.x = Math.PI/2; nose.position.set(0,-0.03,0.45); head.add(nose);
+        // Aankhein + brows (blink = scaleY)
+        var eyes = [];
+        [-0.16, 0.16].forEach(function(x){
+          var white = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), mat(0xffffff)); white.position.set(x, 0.08, 0.40); head.add(white);
+          var pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), mat(0x1a1a1a)); pupil.position.set(x, 0.08, 0.465); head.add(pupil);
+          eyes.push(white, pupil);
+          var brow = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), mat(0x3a2c22)); brow.position.set(x, 0.22, 0.42); brow.rotation.z = x < 0 ? 0.12 : -0.12; head.add(brow);
+          var ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 8, 32), mat(0x222222)); ring.position.set(x, 0.08, 0.44); head.add(ring);
+        });
+        var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.02), mat(0x222222)); bridge.position.set(0, 0.10, 0.45); head.add(bridge);
+        // Munh (lip-sync flap = scaleY)
+        var mouth = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), mat(0x8c3b34)); mouth.position.set(0, -0.24, 0.40); mouth.scale.set(1.15, 0.18, 0.4); head.add(mouth);
+        // Baahen: left rest, right board ki taraf gesture
+        function arm(side){
+          var g = new THREE.Group(); g.position.set(0.58*side, 0.55, 0);
+          var upper = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.85, 16), mat(0x1d3557)); upper.position.y = -0.4; g.add(upper);
+          var hand = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat(0xe8b48c)); hand.position.y = -0.88; g.add(hand);
+          g.rotation.z = 0.35*side; prof.add(g); return g;
+        }
+        var armL = arm(-1), armR = arm(1);
+        function resize(){
+          var w = stage.clientWidth || 600, h = stage.clientHeight || 300;
+          renderer.setSize(w, h); camera.aspect = w/h; camera.updateProjectionMatrix();
+        }
+        resize(); window.addEventListener("resize", resize);
+        var clock = new THREE.Clock(), nextBlink = 2.5, blinkT = 0;
+        (function animate(){
+          requestAnimationFrame(animate);
+          var t = clock.getElapsedTime(), dt = Math.min(clock.getDelta ? 0.016 : 0.016, 0.05);
+          prof.position.y = Math.sin(t*1.4)*0.02;                       // breathing
+          head.rotation.x = Math.sin(t*0.9)*0.045 + (state.speaking ? Math.sin(t*3.2)*0.05 : 0); // nod
+          head.rotation.y = Math.sin(t*0.5)*0.10;
+          if (t > nextBlink){ blinkT = 0.22; nextBlink = t + 2.4 + Math.random()*1.8; }
+          var eyeScale = 1;
+          if (blinkT > 0){ blinkT -= 0.016; eyeScale = Math.max(0.08, Math.abs(blinkT-0.11)/0.11); }
+          eyes.forEach(function(e){ e.scale.y = eyeScale; });
+          var target = state.speaking ? 0.45 + Math.abs(Math.sin(t*11))*0.85 + Math.abs(Math.sin(t*5.3))*0.3 : 0.18;
+          mouth.scale.y += (target - mouth.scale.y)*0.45;               // lip-sync flap
+          if (state.gestureT > 0) state.gestureT = Math.max(0, state.gestureT - 0.012);
+          var g = Math.sin(Math.min(1, state.gestureT)*Math.PI);
+          armR.rotation.z = 0.35 + g*1.15; armR.rotation.x = -g*0.5;   // board ki taraf ishara
+          armL.rotation.z = -0.35 - Math.sin(t*1.4)*0.03;
+          renderer.render(scene, camera);
+        })();
+      } catch(e){ if (status) status.textContent = "3D load nahi hua — awaaz + board phir bhi chalega"; }
+    })();
     </script>
   </body>
 </html>
