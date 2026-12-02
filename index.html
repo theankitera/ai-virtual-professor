@@ -365,6 +365,14 @@
       .plan-step b{ display:block; margin-bottom:2px; }
       .plan-step span{ color:var(--muted); font-size:14px; line-height:1.5; }
       .plan-step.done b, .plan-step.done span{ text-decoration:line-through; opacity:.65; }
+      /* ---------- Topic browser (Phase 4) ---------- */
+      .topic-search{ width:100%; min-height:46px; border:2px solid var(--line); border-radius:11px; padding:10px 14px; font-size:16px; background:var(--panel-2); color:var(--ink); margin:6px 0 14px; }
+      .topic-unit{ font-weight:800; margin:16px 0 8px; }
+      .topic-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+      .topic-btn{ text-align:left; padding:13px 15px; border-radius:12px; background:var(--panel-2); border:2px solid var(--line); color:var(--ink); cursor:pointer; }
+      .topic-btn:hover{ border-color:var(--amber-bright); }
+      .topic-btn b{ display:block; margin-bottom:3px; }
+      .topic-btn span{ font-size:13px; color:var(--muted); }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
@@ -654,6 +662,17 @@
       </div>
     </section>
 
+    <!-- TOPIC BROWSER (Phase 4) -->
+    <section class="tests" id="topicSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Topics</span>
+        <h2>Notes ke Topics — Click karke Professor se Poochho</h2>
+        <p class="sub">Saare loaded notes ke topics unit-wise yahan hain. Kisi topic par click karo, professor wahi topic notes se samjhayega. Search mein topic ka naam likhkar turant dhoondho. ✓ matlab wo flashcard yaad mark hai.</p>
+        <input class="topic-search" id="topicSearch" type="search" placeholder="Topic search karo — e.g. normalization, keys, ACID" aria-label="Topic search" />
+        <div id="topicBody"></div>
+      </div>
+    </section>
+
     <!-- SUPPORT INBOX -->
     <section class="tests" id="supportSection">
       <div class="card">
@@ -707,7 +726,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser live</span>
     </footer>
 
     <script>
@@ -2475,6 +2494,34 @@
     }
     renderRevisionPlan();
 
+    /* ---------- topic browser: unit-wise topics, click = professor se sawal (offline list) ---------- */
+    function renderTopicBrowser(){
+      var body = $("topicBody"); if (!body) return;
+      var q = (($("topicSearch") && $("topicSearch").value) || "").trim().toLowerCase();
+      var known = (flashState().known) || {};
+      var html = "", lastUnit = "", shown = 0;
+      CHUNKS.forEach(function(c, i){
+        var hay = (c.heading + " " + c.unit + " " + c.file).toLowerCase();
+        if (q && hay.indexOf(q) === -1) return;
+        if (c.unit !== lastUnit){ if (lastUnit) html += '</div>'; html += '<div class="topic-unit">' + escapeHTML(c.unit) + '</div><div class="topic-grid">'; lastUnit = c.unit; }
+        shown++;
+        html += '<button type="button" class="topic-btn" data-topic-idx="' + i + '"><b>' + escapeHTML(c.heading) + (known[c.id] ? ' ✓' : '') + '</b>' +
+          '<span>' + escapeHTML(c.file) + ' · page ' + c.page + ' — professor se samjho →</span></button>';
+      });
+      if (lastUnit) html += '</div>';
+      body.innerHTML = shown ? html : '<p class="dash-empty">Is naam ka koi topic notes mein nahi mila. Doosra shabd try karo.</p>';
+      body.querySelectorAll("[data-topic-idx]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var c = CHUNKS[parseInt(btn.getAttribute("data-topic-idx"), 10)];
+          if (!c) return;
+          ask(c.heading + " kya hai, example ke saath samjhao");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+    if ($("topicSearch")) $("topicSearch").addEventListener("input", renderTopicBrowser);
+    renderTopicBrowser();
+
     /* ---------- grounding tests ---------- */
     function renderTests(){
       var html = "";
@@ -2554,7 +2601,7 @@
       function done(chunks){
         if (!chunks.length){ msg.className = "upload-msg err"; msg.textContent = "Is file se text nahi nikaal paya — koi aur file try karo."; return; }
         CHUNKS = CHUNKS.concat(chunks);
-        buildIndex(); renderNotes(); renderStats(null, null);
+        buildIndex(); renderNotes(); renderStats(null, null); if (typeof renderTopicBrowser === 'function') renderTopicBrowser();
         msg.className = "upload-msg ok";
         msg.textContent = "✓ " + chunks.length + " naye chunks add hue — ab in notes se bhi sawal pooch sakte ho.";
       }
