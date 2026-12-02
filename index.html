@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>AI Virtual Professor — Phase 1</title>
+    <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -323,6 +323,26 @@
         min-height:38px; padding:6px 14px; border-radius:9px; font-size:14px; font-weight:700;
         background:transparent; border:2px solid var(--line-strong); color:var(--ink);
       }
+      /* ---------- Quiz (Phase 4) ---------- */
+      .quiz-meta{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 14px; }
+      .quiz-progress{ height:10px; border-radius:999px; background:var(--chip); overflow:hidden; margin:0 0 16px; }
+      .quiz-progress i{ display:block; height:100%; width:0; background:var(--amber-bright); transition:width .3s; }
+      .quiz-q{ font-size:19px; font-weight:800; margin:0 0 4px; }
+      .quiz-topic{ font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; margin:0 0 14px; }
+      .quiz-options{ display:grid; gap:10px; }
+      .quiz-option{
+        text-align:left; padding:13px 16px; border-radius:11px; font-weight:600;
+        background:var(--panel-2); border:2px solid var(--line); color:var(--ink);
+      }
+      .quiz-option:hover:not(:disabled){ border-color:var(--amber-bright); }
+      .quiz-option.correct{ background:var(--good-bg); border-color:var(--good); color:var(--good); }
+      .quiz-option.wrong{ background:var(--bad-bg); border-color:var(--bad); color:var(--bad); }
+      .quiz-option:disabled{ cursor:default; opacity:.92; }
+      .quiz-feedback{ margin-top:14px; padding:13px 16px; border-radius:11px; background:var(--amber-soft); color:var(--ink); }
+      .quiz-feedback b{ display:block; margin-bottom:3px; }
+      .quiz-feedback .src{ display:block; margin-top:7px; font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .quiz-actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; align-items:center; }
+      .quiz-score{ font-size:30px; font-weight:800; margin:6px 0; }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
@@ -454,6 +474,22 @@
       </div>
     </main>
 
+    <!-- QUIZ (Phase 4) -->
+    <section class="tests" id="quizSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Practice</span>
+        <h2>Quiz — Notes se 5 Sawal</h2>
+        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai.</p>
+        <div class="quiz-meta">
+          <span class="chip" id="quizBest">Best score: abhi koi attempt nahi</span>
+          <span class="chip" id="quizAttempts">Attempts: 0</span>
+        </div>
+        <div id="quizBody">
+          <button class="btn" id="quizStartBtn" type="button">▶ Quiz shuru karo</button>
+        </div>
+      </div>
+    </section>
+
     <!-- SUPPORT INBOX -->
     <section class="tests" id="supportSection">
       <div class="card">
@@ -507,7 +543,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress</span>
+      <span>Phase 4: Quiz live · Progress dashboard agla step</span>
     </footer>
 
     <script>
@@ -1541,6 +1577,116 @@
         btn.disabled = false;
       }
     });
+
+    /* ---------- Quiz (Phase 4) — notes-grounded, offline, no AI quota ---------- */
+    var QUIZ_BANK = [
+      { topic:"DBMS Basics", q:"DBMS ka main kaam kya hai?",
+        options:["Data ko structured tareeke se store, organize aur manage karna","Sirf photos edit karna","Computer ko internet se connect karna","Programs compile karna"], answer:0,
+        why:"DBMS wo software hai jo data ko structured way mein store aur manage karta hai taaki kai users ek saath safely access kar saken.",
+        source:"Unit 1 · Introduction, page 1 — What is a DBMS" },
+      { topic:"Keys", q:"Candidate key kise kehte hain?",
+        options:["Koi bhi bada attribute set","Minimal super key — ek bhi attribute hatao to uniqueness khatm","Jo key hamesha NULL ho sakti hai","Foreign key ka dusra naam"], answer:1,
+        why:"Candidate key minimal super key hoti hai; usme se koi attribute hatane par tuple uniquely identify nahi hota.",
+        source:"Unit 3 · Relational Model, page 8 — Keys" },
+      { topic:"ER Model", q:"ER diagram mein derived attribute kaise dikhaya jata hai?",
+        options:["Double ellipse","Rectangle","Dashed ellipse","Diamond"], answer:2,
+        why:"Derived attribute (jaise Date of Birth se Age) dashed ellipse se dikhaya jata hai; multivalued ke liye double ellipse hota hai.",
+        source:"Unit 2 · ER Model, page 5 — Types of Attributes" },
+      { topic:"Normalization", q:"Relation 1NF mein kab hoti hai?",
+        options:["Jab har attribute value atomic ho — koi multivalued ya repeating group na ho","Jab table mein 100 se zyada rows hon","Jab koi primary key na ho","Jab saare columns text type ke hon"], answer:0,
+        why:"1NF ki shart hai ki har cell mein sirf ek atomic value ho, list ya repeating group nahi.",
+        source:"Unit 4 · Normalization, page 12 — First Normal Form (1NF)" },
+      { topic:"Normalization", q:"2NF mein kis dependency ko hataya jata hai?",
+        options:["Transitive dependency","Partial dependency","Functional dependency","Multivalued dependency"], answer:1,
+        why:"2NF mein har non-prime attribute poori primary key par depend kare, uske kisi hisse (partial dependency) par nahi.",
+        source:"Unit 4 · Normalization, page 13 — Second Normal Form (2NF)" },
+      { topic:"Normalization", q:"BCNF ki shart kya hai?",
+        options:["Har FD X → Y mein X super key hona chahiye","Table mein sirf 2 columns hon","Primary key composite honi chahiye","Koi FD hona hi nahi chahiye"], answer:0,
+        why:"BCNF 3NF se strict hai: har non-trivial functional dependency mein determinant (X) super key hona chahiye.",
+        source:"Unit 4 · Normalization, page 14 — Boyce-Codd Normal Form (BCNF)" },
+      { topic:"SQL", q:"CREATE, ALTER, DROP kis SQL category mein aate hain?",
+        options:["DML","DCL","DDL","TCL"], answer:2,
+        why:"DDL (Data Definition Language) structure define karta hai — CREATE, ALTER, DROP, TRUNCATE isi mein aate hain.",
+        source:"Unit 5 · SQL, page 15 — SQL Commands" },
+      { topic:"SQL Joins", q:"LEFT JOIN kya return karta hai?",
+        options:["Sirf dono tables ke matching rows","Left table ke saare rows + right table ke matched rows","Sirf right table ke rows","Dono tables ka cross product"], answer:1,
+        why:"LEFT JOIN left table ke sab rows rakhta hai aur right se sirf matched rows jodta hai; INNER JOIN sirf matches deta hai.",
+        source:"Unit 5 · SQL, page 17 — Types of Joins" },
+      { topic:"Transactions", q:"ACID mein Atomicity ka matlab kya hai?",
+        options:["Transaction ya to poora ho ya bilkul na ho","Data hamesha encrypted rahe","Query tez chale","Ek time par ek hi user aaye"], answer:0,
+        why:"Atomicity ka matlab hai transaction complete ho ya poori tarah rollback — aadha kaam kabhi save nahi hota.",
+        source:"Unit 6 · Transactions, page 19 — ACID Properties" },
+      { topic:"Indexing", q:"B+ tree mein data pointers kahan hote hain?",
+        options:["Sirf root node mein","Sirf leaf nodes mein, jo aapas mein linked hote hain","Har internal node mein","Tree ke bahar alag file mein"], answer:1,
+        why:"B+ tree mein saare data pointers leaf nodes mein hote hain aur leaves linked hote hain, isiliye range queries tez hoti hain.",
+        source:"Unit 7 · Indexing, page 24 — B+ Tree Index" }
+    ];
+    var quizState = null;
+    function quizShuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function quizProgress(){
+      try { return JSON.parse(localStorage.getItem("professorQuizProgress") || "{}"); } catch (e){ return {}; }
+    }
+    function renderQuizProgress(){
+      var p = quizProgress();
+      $("quizBest").textContent = p.best != null ? "Best score: " + p.best + " / 5" : "Best score: abhi koi attempt nahi";
+      $("quizAttempts").textContent = "Attempts: " + (p.attempts || 0) + (p.last != null ? " · Last score: " + p.last + " / 5" : "");
+    }
+    function startQuiz(){
+      quizState = { questions: quizShuffle(QUIZ_BANK).slice(0, 5), index: 0, score: 0, weak: [], answered: false };
+      renderQuizQuestion();
+    }
+    function renderQuizQuestion(){
+      var s = quizState, item = s.questions[s.index];
+      var order = quizShuffle(item.options.map(function(_, i){ return i; }));
+      s.currentOrder = order; s.answered = false;
+      var html = '<div class="quiz-progress"><i style="width:' + (s.index / s.questions.length * 100) + '%"></i></div>' +
+        '<p class="quiz-q">Sawal ' + (s.index + 1) + ' / ' + s.questions.length + ': ' + escapeHTML(item.q) + '</p>' +
+        '<p class="quiz-topic">Topic: ' + escapeHTML(item.topic) + ' · Score abhi: ' + s.score + '</p><div class="quiz-options">';
+      order.forEach(function(optIdx, pos){
+        html += '<button type="button" class="quiz-option" data-opt="' + optIdx + '">' + "ABCD"[pos] + '. ' + escapeHTML(item.options[optIdx]) + '</button>';
+      });
+      html += '</div><div id="quizFeedback"></div>';
+      $("quizBody").innerHTML = html;
+      $("quizBody").querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ answerQuiz(parseInt(btn.getAttribute("data-opt"), 10)); });
+      });
+    }
+    function answerQuiz(chosen){
+      var s = quizState; if (!s || s.answered) return; s.answered = true;
+      var item = s.questions[s.index], correct = chosen === item.answer;
+      if (correct) s.score++; else if (s.weak.indexOf(item.topic) === -1) s.weak.push(item.topic);
+      $("quizBody").querySelectorAll(".quiz-option").forEach(function(btn){
+        var idx = parseInt(btn.getAttribute("data-opt"), 10);
+        btn.disabled = true;
+        if (idx === item.answer) btn.className += " correct";
+        else if (idx === chosen) btn.className += " wrong";
+      });
+      var last = s.index === s.questions.length - 1;
+      $("quizFeedback").innerHTML = '<div class="quiz-feedback"><b>' + (correct ? "✓ Sahi jawab!" : "✗ Galat — sahi jawab upar green mein hai.") + '</b>' +
+        escapeHTML(item.why) + '<span class="src">Source: DBMS_Notes.pdf · ' + escapeHTML(item.source) + '</span></div>' +
+        '<div class="quiz-actions"><button type="button" class="btn" id="quizNextBtn">' + (last ? "Result dekho →" : "Agla sawal →") + '</button></div>';
+      $("quizNextBtn").addEventListener("click", function(){
+        if (last) finishQuiz(); else { s.index++; renderQuizQuestion(); }
+      });
+    }
+    function finishQuiz(){
+      var s = quizState, p = quizProgress();
+      p.attempts = (p.attempts || 0) + 1; p.last = s.score;
+      if (p.best == null || s.score > p.best) p.best = s.score;
+      try { localStorage.setItem("professorQuizProgress", JSON.stringify(p)); } catch (e){}
+      renderQuizProgress();
+      var msg = s.score === 5 ? "Perfect! Saare concepts clear hain." :
+        s.score >= 3 ? "Achha hai — neeche wale topics ek baar notes mein dobara dekh lo." :
+        "Koi baat nahi — neeche wale topics professor se poochh kar phir try karo.";
+      $("quizBody").innerHTML = '<div class="quiz-progress"><i style="width:100%"></i></div>' +
+        '<p class="quiz-score">Score: ' + s.score + ' / ' + s.questions.length + '</p><p>' + msg + '</p>' +
+        (s.weak.length ? '<p><b>Weak topics:</b> ' + escapeHTML(s.weak.join(", ")) + '</p>' : '') +
+        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">↻ Phir se quiz karo</button></div>';
+      $("quizAgainBtn").addEventListener("click", startQuiz);
+      quizState = null;
+    }
+    $("quizStartBtn").addEventListener("click", startQuiz);
+    renderQuizProgress();
 
     /* ---------- grounding tests ---------- */
     function renderTests(){
