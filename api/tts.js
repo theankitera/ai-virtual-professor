@@ -8,6 +8,7 @@
  */
 
 const crypto = require('crypto');
+const WebSocket = require('ws');
 
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 // Microsoft samay-samay par purani Chromium version reject kar deta hai,
@@ -106,7 +107,6 @@ function synthesizeOnce(text, voiceName, chromiumVersion) {
       reject(e);
       return;
     }
-    ws.binaryType = 'arraybuffer';
     const chunks = [];
     let settled = false;
     const finish = (err, audio) => {
@@ -122,7 +122,7 @@ function synthesizeOnce(text, voiceName, chromiumVersion) {
       SYNTH_TIMEOUT_MS
     );
 
-    ws.onopen = () => {
+    ws.on('open', () => {
       ws.send(
         `X-Timestamp:${timestamp()}\r\n` +
           'Content-Type:application/json; charset=utf-8\r\n' +
@@ -142,27 +142,61 @@ function synthesizeOnce(text, voiceName, chromiumVersion) {
           `X-Timestamp:${timestamp()}\r\n` +
           `Path:ssml\r\n\r\n${ssml}`
       );
-    };
-    ws.onmessage = (event) => {
-      if (typeof event.data === 'string') {
-        if (event.data.includes('Path:turn.end')) {
+    });
+    ws.on('message', (data, isBinary) => {
+      if (!isBinary) {
+        if (data.toString('utf8').includes('Path:turn.end')) {
           const audio = Buffer.concat(chunks);
           if (audio.length) finish(null, audio);
           else finish(new Error('Edge TTS returned no audio'));
         }
         return;
       }
-      const buf = Buffer.from(event.data);
+      const buf = Buffer.from(data);
       if (buf.length < 2) return;
       const headerLen = buf.readUInt16BE(0);
       const header = buf.slice(2, 2 + headerLen).toString('utf8');
       if (header.includes('Path:audio')) chunks.push(buf.slice(2 + headerLen));
-    };
-    ws.onerror = () => finish(new Error('Edge TTS websocket error'));
-    ws.onclose = () => {
+    });
+    ws.on('error', () => finish(new Error('Edge TTS websocket error')));
+    ws.on('close', () => {
       if (!settled && !chunks.length) finish(new Error('Edge TTS closed without audio'));
-    };
+    });
   });
+}
+
+async function synthesizeGoogle(text) {
+  const words = text.split(/\s+/);
+  const chunks = [];
+  let current = '';
+  for (const word of words) {
+    if ((current + ' ' + word).trim().length > 180 && current) {
+      chunks.push(current);
+      current = word;
+    } else {
+      current = (current + ' ' + word).trim();
+    }
+  }
+  if (current) chunks.push(current);
+  const audios = [];
+  for (const chunk of chunks) {
+    const url =
+      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-IN&q=' +
+      encodeURIComponent(chunk);
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+          '(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+        Referer: 'https://translate.google.com/',
+      },
+    });
+    if (!response.ok) throw new Error(`Google TTS ${response.status}`);
+    audios.push(Buffer.from(await response.arrayBuffer()));
+  }
+  const audio = Buffer.concat(audios);
+  if (!audio.length) throw new Error('Google TTS returned no audio');
+  return audio;
 }
 
 async function synthesize(text, voiceName) {
@@ -174,7 +208,11 @@ async function synthesize(text, voiceName) {
       lastError = e;
     }
   }
-  throw lastError || new Error('Edge TTS failed');
+  try {
+    return await synthesizeGoogle(text);
+  } catch (e) {
+    throw lastError || e;
+  }
 }
 
 module.exports = async function handler(req, res) {
