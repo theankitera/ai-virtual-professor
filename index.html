@@ -662,13 +662,33 @@
     /* Devanagari sawal ke common technical shabd English term se map karo,
        warna tokenizer Hindi script ko hata deta hai aur search khaali reh jata hai. */
     var DEV_MAP = [
+      /* Voice recognition English sawal ko Devanagari mein likh deta hai:
+         "व्हाट इस डीबीएमएस" = "What is DBMS". Pehle lambe phrase/abbreviation
+         map karo, warna search ko koi English token milta hi nahi. */
+      ["डेटाबेस मैनेजमेंट सिस्टम","database management system"],
+      ["डी बी एम एस","dbms"],["डीबीएमएस","dbms"],["डी बी एम् एस","dbms"],
+      ["एस क्यू एल","sql"],["एसक्यूएल","sql"],
+      ["ए सी आई डी","acid"],["एसीआईडी","acid"],
+      ["बी प्लस ट्री","b+ tree"],["बी प्लस","b+"],
+      ["वन एन एफ","1nf"],["टू एन एफ","2nf"],["थ्री एन एफ","3nf"],["बी सी एन एफ","bcnf"],
       ["नॉर्मलाइज़ेशन","normalization"],["नॉर्मलाइजेशन","normalization"],["नार्मलाइज़ेशन","normalization"],
       ["डेटाबेस","database"],["ट्रांजैक्शन","transaction"],["ट्रांजेक्शन","transaction"],
-      ["इंडेक्स","index"],["कुंजी","key"],["प्राइमरी","primary"],["फॉरेन","foreign"],
-      ["टेबल","table"],["क्वेरी","query"],["जॉइन","join"],["एसीआईडी","acid"],
-      ["डेडलॉक","deadlock"],["एंटिटी","entity"],["एट्रिब्यूट","attribute"],
-      ["रिलेशन","relation"],["स्कीमा","schema"],["कंस्ट्रेंट","constraint"],
-      ["फंक्शनल","functional"],["डिपेंडेंसी","dependency"],["रिडंडेंसी","redundancy"],
+      ["इंडेक्सिंग","indexing"],["इंडेक्स","index"],["कुंजी","key"],["प्राइमरी","primary"],["फॉरेन","foreign"],
+      ["टेबल","table"],["क्वेरी","query"],["जॉइन","join"],["डेडलॉक","deadlock"],
+      ["एंटिटी","entity"],["एट्रिब्यूट","attribute"],["रिलेशन","relation"],["स्कीमा","schema"],
+      ["कंस्ट्रेंट","constraint"],["फंक्शनल","functional"],["डिपेंडेंसी","dependency"],
+      ["रिडंडेंसी","redundancy"],["आर्किटेक्चर","architecture"],["इंडिपेंडेंस","independence"],
+      ["कार्डिनैलिटी","cardinality"],["पार्टिसिपेशन","participation"],["टपल","tuple"],
+      ["डोमेन","domain"],["कैंडिडेट","candidate"],["सुपर","super"],["क्लोजर","closure"],
+      ["एग्रीगेट","aggregate"],["रिकवरी","recovery"],["लॉकिंग","locking"],["लॉक","lock"],
+      ["आइसोलेशन","isolation"],["एटॉमिकिटी","atomicity"],["कंसिस्टेंसी","consistency"],
+      ["ड्यूरेबिलिटी","durability"],["सीरियलाइजेबिलिटी","serializability"],["शेड्यूल","schedule"],
+      ["हैश","hash"],["ट्री","tree"],["नोड","node"],["लीफ","leaf"],["सिक्योरिटी","security"],
+      ["ऑथराइजेशन","authorization"],["व्यू","view"],["ट्रिगर","trigger"],["प्रोसीजर","procedure"],
+      ["कर्सर","cursor"],["डिफरेंस","difference"],["प्रॉपर्टीज","properties"],["प्रॉपर्टी","property"],
+      ["एटॉमिक","atomic"],["फर्स्ट","first"],["सेकंड","second"],["थर्ड","third"],["नॉर्मल","normal"],["फॉर्म","form"],
+      ["व्हाट","what"],["वॉट","what"],["इस","is"],["इज","is"],["आर","are"],["हाउ","how"],
+      ["वाय","why"],["व्हेन","when"],["विच","which"],
       ["क्या","kya"],["है","hai"],["हैं","hain"],["होता","hota"],["होती","hoti"],
       ["कैसे","kaise"],["क्यों","kyun"],["बताओ","batao"],["समझाओ","samjhao"],["मतलब","matlab"]
     ];
