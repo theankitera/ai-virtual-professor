@@ -412,6 +412,14 @@
       .doubt-history{margin:12px 0 0;padding:0;list-style:none;color:#9fb4dd;font-size:13px}
       .doubt-history li{padding:3px 0;border-top:1px solid rgba(255,255,255,.12)}
       @media (max-width:760px){ .doubt-panel{bottom:150px} }
+      /* ---------- Live captions: bolta segment shabd-shabd highlight ---------- */
+      .caption-bar{display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;width:min(860px,94vw);background:rgba(4,10,24,.88);border:1px solid rgba(245,168,0,.5);border-radius:14px;color:#fff;padding:10px 18px;font-size:clamp(16px,2vw,21px);line-height:1.45;text-align:center;pointer-events:none;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+      .caption-bar.on{display:block}
+      body.immersive .caption-bar{bottom:148px}
+      .caption-bar .cap-word{opacity:.5;transition:opacity .15s}
+      .caption-bar .cap-word.said{opacity:1}
+      .caption-bar .cap-word.now{opacity:1;background:#f5a800;color:#191104;border-radius:5px;padding:0 3px;font-weight:700}
+      @media (max-width:760px){ body.immersive .caption-bar{bottom:176px;font-size:16px;padding:8px 12px} }
       @media (max-width:760px){
         body.immersive #boardCard .board{border-width:8px;padding:82px 22px 46dvh 22px;font-size:18px}
         body.immersive #profStage canvas{transform:translateY(24dvh) scale(1.06);transform-origin:center bottom}
@@ -430,6 +438,7 @@
       <div class="classroom-actions">
         <button type="button" id="alwaysListenBtn" aria-pressed="false">🎙️ Always Listen</button>
         <button type="button" id="classroomDoubtBtn">✋ Doubt</button>
+        <button type="button" id="captionBtn" aria-pressed="true" title="Live captions on/off">CC</button>
         <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
         <button type="button" id="menuBtn">☰ Notes / Quiz / Progress</button>
       </div>
@@ -452,6 +461,7 @@
       </form>
       <ul class="doubt-history" id="doubtHistory"></ul>
     </div>
+    <div class="caption-bar" id="captionBar" role="status" aria-live="polite" aria-label="Live captions"></div>
     <header class="topbar">
       <div class="topbar-in">
         <div class="brand">
@@ -1178,6 +1188,73 @@
       });
       return chunks.filter(Boolean);
     }
+    /* ---------- Live captions ----------
+       Professor jo bol raha hai wahi segment neeche caption mein dikhta hai,
+       shabd awaaz ke saath highlight hote hain (audio ho to asli duration se,
+       browser/timed voice ho to andaze ke samay se). Awaaz saaf na aaye to
+       bhi lesson padh kar samajh aata hai. CC button se band/chalu, pasand
+       localStorage mein yaad rehti hai. */
+    var captionsOn = true;
+    try { captionsOn = localStorage.getItem("professorCaptions") !== "off"; } catch (e) {}
+    var captionState = { timer: null, startedAt: 0, elapsed: 0, durationMs: 0, audioDriven: false, words: 0 };
+    function updateCaptionBtn(){
+      var btn = $("captionBtn");
+      if (!btn) return;
+      btn.classList.toggle("active", captionsOn);
+      btn.setAttribute("aria-pressed", captionsOn ? "true" : "false");
+    }
+    function setCaptionProgress(frac){
+      var bar = $("captionBar");
+      if (!bar || !captionState.words) return;
+      var upto = Math.floor(Math.max(0, Math.min(1, frac)) * captionState.words);
+      var spans = bar.querySelectorAll(".cap-word");
+      spans.forEach(function(el, j){
+        el.classList.toggle("said", j < upto);
+        el.classList.toggle("now", j === upto && frac < 1);
+      });
+    }
+    function stopCaptionTicker(){
+      if (captionState.timer){ clearInterval(captionState.timer); captionState.timer = null; }
+    }
+    function startCaptionTicker(){
+      stopCaptionTicker();
+      captionState.startedAt = Date.now();
+      captionState.timer = setInterval(function(){
+        if (!captionState.durationMs) return;
+        var frac = (captionState.elapsed + (Date.now() - captionState.startedAt)) / captionState.durationMs;
+        setCaptionProgress(frac);
+        if (frac >= 1) stopCaptionTicker();
+      }, 120);
+    }
+    function showCaption(text){
+      var bar = $("captionBar");
+      stopCaptionTicker();
+      captionState.elapsed = 0; captionState.audioDriven = false;
+      var words = String(text || "").trim().split(/\s+/).filter(Boolean);
+      captionState.words = words.length;
+      captionState.durationMs = Math.max(1800, words.length * 380);
+      if (!bar || !captionsOn || !words.length){ if (bar){ bar.classList.remove("on"); bar.innerHTML = ""; } return; }
+      bar.innerHTML = words.map(function(w){ return '<span class="cap-word">' + escapeHTML(w) + "</span>"; }).join(" ");
+      bar.classList.add("on");
+      setCaptionProgress(0);
+    }
+    function pauseCaption(){
+      if (captionState.timer){
+        captionState.elapsed += Date.now() - captionState.startedAt;
+        stopCaptionTicker();
+      }
+    }
+    function resumeCaption(){
+      if (!captionsOn || captionState.audioDriven || !captionState.words) return;
+      var bar = $("captionBar");
+      if (bar && bar.classList.contains("on")) startCaptionTicker();
+    }
+    function hideCaption(){
+      stopCaptionTicker();
+      captionState.words = 0; captionState.elapsed = 0;
+      var bar = $("captionBar");
+      if (bar){ bar.classList.remove("on"); bar.innerHTML = ""; }
+    }
     function revealSegment(i){
       var segs = document.querySelectorAll("#segList .seg");
       segs.forEach(function(el, j){
@@ -1204,6 +1281,7 @@
       if ($("classroomDoubtBtn")) $("classroomDoubtBtn").disabled = !has;
     }
     function stopPlayer(){
+      hideCaption();
       if (window.professor3D) window.professor3D.setSpeaking(false);
       if (window.__resumeVoiceAfterLesson) window.__resumeVoiceAfterLesson();
       player.token++;
@@ -1247,6 +1325,8 @@
     }
     function speakBrowserFallback(s, token, alreadyRevealed){
       if (!alreadyRevealed) revealSegment(player.idx);
+      showCaption(s.spoken_text);
+      startCaptionTicker();
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var text = (s.spoken_text || "").trim();
       if (("speechSynthesis" in window) && text){
@@ -1296,6 +1376,15 @@
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var audio = new Audio(url);
       player.audio = audio;
+      showCaption(s.spoken_text);
+      captionState.audioDriven = true;
+      audio.onloadedmetadata = function(){
+        if (audio.duration && isFinite(audio.duration)) captionState.durationMs = audio.duration * 1000;
+      };
+      audio.ontimeupdate = function(){
+        if (audio.duration && isFinite(audio.duration) && audio.duration > 0)
+          setCaptionProgress(audio.currentTime / audio.duration);
+      };
       if (window.professor3D && window.professor3D.attachAudio) window.professor3D.attachAudio(audio);
       player.phase = "audio";
       audio.onended = function(){
@@ -1352,6 +1441,7 @@
     }
     function resumePlayer(){
       player.paused = false;
+      resumeCaption();
       if (window.professor3D) window.professor3D.setSpeaking(true);
       if (player.audio && player.audio.paused){
         if (window.professor3D && window.professor3D.attachAudio) window.professor3D.attachAudio(player.audio);
@@ -1376,6 +1466,7 @@
     function pausePlayer(){
       if (!player.playing || player.paused) return;
       player.paused = true;
+      pauseCaption();
       if (window.professor3D) window.professor3D.setSpeaking(false);
       if (player.audio && !player.audio.paused) player.audio.pause();
       if (("speechSynthesis" in window) && window.speechSynthesis.speaking) window.speechSynthesis.pause();
@@ -1388,6 +1479,14 @@
       pausePlayer();
     });
     $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
+    updateCaptionBtn();
+    $("captionBtn").addEventListener("click", function(){
+      captionsOn = !captionsOn;
+      try { localStorage.setItem("professorCaptions", captionsOn ? "on" : "off"); } catch (e) {}
+      updateCaptionBtn();
+      if (!captionsOn) hideCaption();
+      else if (player.playing && player.segments[player.idx]){ showCaption(player.segments[player.idx].spoken_text); if (!player.paused) startCaptionTicker(); }
+    });
 
     /* ---------- Doubt mode ----------
        Lesson beech mein rok kar doubt poochho; doubt ka jawab notes se
