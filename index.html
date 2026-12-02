@@ -544,7 +544,11 @@
               <span class="tag">Professor ka Jawab</span>
               <h2>Answer Segments</h2>
             </div>
-            <button class="btn ghost small" id="replayBtn" type="button" hidden>↻ Replay lesson</button>
+            <span style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn ghost small" id="copyLessonBtn" type="button" hidden>⧉ Copy jawab</button>
+              <button class="btn ghost small" id="downloadLessonBtn" type="button" hidden>⬇ Lesson notes (TXT)</button>
+              <button class="btn ghost small" id="replayBtn" type="button" hidden>↻ Replay lesson</button>
+            </span>
           </div>
           <div id="answerBody">
             <p class="empty-note">Upar sawal likho ya koi sample sawal chuno — jawab yahan segment-by-segment aayega, bilkul class ki tarah: pehle samjhaya jayega, phir board par key points likhe jayenge.</p>
@@ -1139,6 +1143,9 @@
       lastAnswer = res; lastTop = res.top;
       var body = $("answerBody");
       $("replayBtn").hidden = false;
+      var hasLesson = !res.answer.missing_in_notes;
+      $("copyLessonBtn").hidden = !hasLesson;
+      $("downloadLessonBtn").hidden = !hasLesson;
       renderStats(res.ms, res.best);
       renderRetrieval(res);
       if (res.answer.missing_in_notes){
@@ -2076,6 +2083,47 @@
     });
     $("askForm").addEventListener("submit", function(e){ e.preventDefault(); ask($("askInput").value); });
     $("replayBtn").addEventListener("click", function(){ if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments); });
+
+    /* ---------- Lesson notes TXT download + copy ---------- */
+    function lessonNotesText(){
+      if (!lastAnswer || lastAnswer.answer.missing_in_notes) return "";
+      var lines = ["AI Virtual Professor — Lesson Notes", "my-ai-professor.vercel.app · " + new Date().toLocaleDateString("en-IN"), ""];
+      if (lastAnswer.question) lines.push("Sawal: " + lastAnswer.question, "");
+      lastAnswer.answer.segments.forEach(function(seg, i){
+        lines.push((i + 1) + ". " + (seg.spoken_text || ""));
+        if (seg.board_content) lines.push("   Board: " + seg.board_content);
+        lines.push("");
+      });
+      if (lastAnswer.answer.sources && lastAnswer.answer.sources.length){
+        lines.push("Sources:");
+        lastAnswer.answer.sources.forEach(function(src){ lines.push("- " + src.file + " · Page " + src.page + " · " + src.topic); });
+      }
+      return lines.join("\n");
+    }
+    $("downloadLessonBtn").addEventListener("click", function(){
+      var text = lessonNotesText();
+      if (!text){ updateVoiceStatus("<b>Lesson notes nahi hain.</b> Pehle sawal poochho."); return; }
+      var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "professor-lesson-notes.txt";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+      updateVoiceStatus("<b>Lesson notes download ho gaye.</b> TXT file save ho gayi hai.");
+    });
+    $("copyLessonBtn").addEventListener("click", function(){
+      var text = lessonNotesText();
+      if (!text){ updateVoiceStatus("<b>Copy karne ko jawab nahi hai.</b> Pehle sawal poochho."); return; }
+      function done(){ updateVoiceStatus("<b>Jawab copy ho gaya.</b> Kahin bhi paste kar sakte ho."); }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, function(){ updateVoiceStatus("<b>Copy nahi ho paya.</b> Lesson notes TXT download kar lo."); });
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch(e){ updateVoiceStatus("<b>Copy nahi ho paya.</b> Lesson notes TXT download kar lo."); }
+        ta.remove();
+      }
+    });
 
     /* ---------- Board PNG download ---------- */
     function downloadBoardPNG(){
