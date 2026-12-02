@@ -929,10 +929,19 @@
         if (v) u.voice = v;
         u.rate = 0.98;
         var advanced = false;
+        var startedAt = Date.now();
+        var minMs = Math.max(1500, text.split(/\s+/).length * 230);
         var advance = function(){
           if (advanced) return; advanced = true;
           if (player.timer){ clearTimeout(player.timer); player.timer = null; }
-          speakNext(token);
+          // Awaaz fail/turant khatm ho jaye (kuch browsers) to bhi segment
+          // timed sync se poora chalega — professor bolta dikhega, board sync rahega
+          var wait = minMs - (Date.now() - startedAt);
+          if (wait > 0 && token === player.token && player.playing && !player.paused){
+            player.timer = setTimeout(function(){ speakNext(token); }, wait);
+          } else {
+            speakNext(token);
+          }
         };
         u.onend = advance;
         u.onerror = advance;
