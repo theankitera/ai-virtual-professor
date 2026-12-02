@@ -399,6 +399,19 @@
       body.immersive:not(.class-started) #boardCard .b-empty{opacity:.45}
       body.voice-focus #boardCard .board{box-shadow:inset 0 0 0 3px #f5a800,inset 0 0 90px rgba(0,0,0,.45),0 0 0 4px rgba(245,168,0,.35)}
       body.voice-focus .prof-status{background:#b97a00;color:#fff}
+      /* ---------- Doubt mode: lesson rok kar sawal, phir resume ---------- */
+      .doubt-panel{display:none;position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:11;width:min(640px,94vw);background:rgba(7,18,40,.94);border:1px solid rgba(245,168,0,.6);border-radius:18px;padding:16px 18px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.55);backdrop-filter:blur(10px)}
+      .doubt-panel.open{display:block}
+      .doubt-panel h3{margin:0 0 4px;font-size:18px}
+      .doubt-panel .doubt-status{margin:0 0 12px;color:#c3cfee;font-size:14px}
+      .doubt-row{display:flex;gap:8px;flex-wrap:wrap}
+      .doubt-row input{flex:1 1 240px;min-height:44px;border-radius:10px;border:1px solid #4a639f;background:#0f1b2d;color:#fff;padding:10px 12px;font-size:16px}
+      .doubt-row button{min-height:44px;border:0;border-radius:999px;background:#f5a800;color:#191104;font-weight:800;padding:10px 18px;cursor:pointer}
+      .doubt-row button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+      .doubt-row button[hidden]{display:none}
+      .doubt-history{margin:12px 0 0;padding:0;list-style:none;color:#9fb4dd;font-size:13px}
+      .doubt-history li{padding:3px 0;border-top:1px solid rgba(255,255,255,.12)}
+      @media (max-width:760px){ .doubt-panel{bottom:150px} }
       @media (max-width:760px){
         body.immersive #boardCard .board{border-width:8px;padding:82px 22px 46dvh 22px;font-size:18px}
         body.immersive #profStage canvas{transform:translateY(24dvh) scale(1.06);transform-origin:center bottom}
@@ -416,6 +429,7 @@
       <div class="classroom-brand">🎓 AI Virtual <span>Professor</span></div>
       <div class="classroom-actions">
         <button type="button" id="alwaysListenBtn" aria-pressed="false">🎙️ Always Listen</button>
+        <button type="button" id="classroomDoubtBtn">✋ Doubt</button>
         <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
         <button type="button" id="menuBtn">☰ Notes / Quiz / Progress</button>
       </div>
@@ -426,6 +440,17 @@
         <p>Class start karo — phir professor hamesha sunega. “Hello Professor” bolte hi focus on hoga, phir apna sawal bolo.</p>
         <button type="button" id="startClassBtn">🎙️ Class Start Karo</button>
       </div>
+    </div>
+    <div class="doubt-panel" id="doubtPanel" role="dialog" aria-label="Doubt mode">
+      <h3>✋ Doubt Mode</h3>
+      <p class="doubt-status" id="doubtStatus" role="status" aria-live="polite">Lesson ruk gaya hai — apna doubt poochho.</p>
+      <form class="doubt-row" id="doubtForm">
+        <input id="doubtInput" type="text" autocomplete="off" placeholder="e.g. 2NF aur 3NF mein fark kya hai?" aria-label="Apna doubt likho" />
+        <button type="submit" id="doubtAskBtn">Doubt poochho →</button>
+        <button type="button" class="ghost" id="doubtResumeBtn" hidden>↩ Lesson wapas chalao</button>
+        <button type="button" class="ghost" id="doubtCloseBtn">Band karo</button>
+      </form>
+      <ul class="doubt-history" id="doubtHistory"></ul>
     </div>
     <header class="topbar">
       <div class="topbar-in">
@@ -524,6 +549,7 @@
             <button class="btn ghost small" id="playBtn" type="button">▶ Play</button>
             <button class="btn ghost small" id="pauseBtn" type="button">⏸ Pause</button>
             <button class="btn ghost small" id="stopBtn" type="button">⏹ Stop</button>
+            <button class="btn ghost small" id="doubtBtn" type="button">✋ Doubt poochho</button>
             <button class="btn ghost small" id="clearBoardBtn" type="button">Board saaf karo</button>
           </div>
         </section>
@@ -1174,6 +1200,8 @@
       $("pauseBtn").disabled = !player.playing;
       $("pauseBtn").textContent = player.paused ? "▶ Resume" : "⏸ Pause";
       $("stopBtn").disabled = !player.playing && player.idx < 0;
+      if ($("doubtBtn")) $("doubtBtn").disabled = !has;
+      if ($("classroomDoubtBtn")) $("classroomDoubtBtn").disabled = !has;
     }
     function stopPlayer(){
       if (window.professor3D) window.professor3D.setSpeaking(false);
@@ -1214,8 +1242,8 @@
       player.ttsCache[i] = promise;
       return promise;
     }
-    function prefetchSegments(token){
-      player.segments.forEach(function(_, i){ fetchSegmentAudio(i, token); });
+    function prefetchSegments(token, fromIdx){
+      player.segments.forEach(function(_, i){ if (i >= (fromIdx || 0)) fetchSegmentAudio(i, token); });
     }
     function speakBrowserFallback(s, token, alreadyRevealed){
       if (!alreadyRevealed) revealSegment(player.idx);
@@ -1309,15 +1337,16 @@
       if (url) startAudioSegment(url, token);
       else speakBrowserFallback(s, token, false);
     }
-    function playSegments(segments){
+    function playSegments(segments, startIdx){
       if (window.__suspendVoiceForLesson) window.__suspendVoiceForLesson();
       stopPlayer();
       if (window.__suspendVoiceForLesson) window.__suspendVoiceForLesson();
       player.segments = segments || [];
       if (!player.segments.length){ updatePlayerButtons(); return; }
-      player.playing = true; player.paused = false; player.idx = -1;
+      player.playing = true; player.paused = false;
+      player.idx = Math.max(-1, (startIdx || 0) - 1);
       var token = ++player.token;
-      prefetchSegments(token);
+      prefetchSegments(token, startIdx || 0);
       speakNext(token);
       updatePlayerButtons();
     }
@@ -1359,6 +1388,86 @@
       pausePlayer();
     });
     $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
+
+    /* ---------- Doubt mode ----------
+       Lesson beech mein rok kar doubt poochho; doubt ka jawab notes se
+       aayega, phir lesson wahi segment se wapas chalega jahan ruka tha. */
+    var doubtLesson = null;
+    function loadDoubtHistory(){
+      try { return JSON.parse(localStorage.getItem("professorDoubts") || "[]"); } catch (e) { return []; }
+    }
+    function renderDoubtHistory(){
+      var list = loadDoubtHistory().slice(0, 5);
+      $("doubtHistory").innerHTML = list.map(function(d){
+        return "<li>✋ " + escapeHTML(d.q) + "</li>";
+      }).join("");
+    }
+    function openDoubt(){
+      if (player.playing && !player.paused) pausePlayer();
+      if (!doubtLesson && player.segments.length && player.idx >= 0){
+        doubtLesson = {
+          segments: player.segments.slice(), idx: player.idx,
+          boardHTML: $("board").innerHTML, answerHTML: $("answerBody").innerHTML,
+          lastAnswer: lastAnswer, question: $("askInput").value, asked: false
+        };
+      }
+      var status = $("doubtStatus");
+      if (doubtLesson && doubtLesson.asked){
+        status.textContent = "Doubt ka jawab ho gaya ho to “Lesson wapas chalao” dabao — lesson segment " + (doubtLesson.idx + 1) + " se phir chalega.";
+      } else if (doubtLesson){
+        status.textContent = "Lesson segment " + (doubtLesson.idx + 1) + " / " + doubtLesson.segments.length + " par ruk gaya hai. Doubt poochho — jawab ke baad lesson wahi se wapas chalega.";
+      } else {
+        status.textContent = "Abhi koi lesson nahi chal raha — doubt poochho, jawab sirf notes se milega.";
+      }
+      $("doubtResumeBtn").hidden = !(doubtLesson && doubtLesson.asked);
+      renderDoubtHistory();
+      $("doubtPanel").classList.add("open");
+      $("doubtInput").focus();
+    }
+    function closeDoubt(){
+      $("doubtPanel").classList.remove("open");
+      if (doubtLesson && !doubtLesson.asked){
+        doubtLesson = null;
+        if (player.paused) resumePlayer();
+      }
+    }
+    function resumeDoubtLesson(){
+      if (!doubtLesson) return;
+      var L = doubtLesson; doubtLesson = null;
+      stopPlayer();
+      $("answerBody").innerHTML = L.answerHTML;
+      $("board").innerHTML = L.boardHTML;
+      var items = $("board").querySelectorAll(".b-item");
+      if (items.length && L.idx >= 0) items[items.length - 1].remove();
+      lastAnswer = L.lastAnswer;
+      $("askInput").value = L.question || "";
+      $("answerBody").querySelectorAll(".src-btn").forEach(function(btn){
+        btn.addEventListener("click", function(){ renderNotes(btn.getAttribute("data-chunk")); });
+      });
+      $("doubtPanel").classList.remove("open");
+      playSegments(L.segments, L.idx);
+      updateVoiceStatus("<b>Doubt clear.</b> Lesson segment " + (L.idx + 1) + " se wapas chal raha hai.");
+    }
+    $("doubtBtn").addEventListener("click", openDoubt);
+    $("classroomDoubtBtn").addEventListener("click", openDoubt);
+    $("doubtCloseBtn").addEventListener("click", closeDoubt);
+    $("doubtResumeBtn").addEventListener("click", resumeDoubtLesson);
+    $("doubtForm").addEventListener("submit", function(e){
+      e.preventDefault();
+      var q = $("doubtInput").value.trim();
+      if (!q) return;
+      var hist = loadDoubtHistory();
+      hist.unshift({ q: q, at: Date.now() });
+      try { localStorage.setItem("professorDoubts", JSON.stringify(hist.slice(0, 10))); } catch (err) {}
+      renderDoubtHistory();
+      $("doubtInput").value = "";
+      if (doubtLesson){
+        doubtLesson.asked = true;
+        $("doubtResumeBtn").hidden = false;
+        $("doubtStatus").textContent = "Doubt ka jawab chal raha hai. Khatm ho jaye to “Lesson wapas chalao” dabao — lesson segment " + (doubtLesson.idx + 1) + " se resume hoga.";
+      }
+      ask(q);
+    });
 
     /* ---------- voice command (mic) ----------
        Mic dabao, Hindi/Hinglish mein bolo. Sawaal seedha professor ko
@@ -1460,6 +1569,17 @@
       if (/^(dobara bolo|dobara samjhao|phir se samjhao|repeat|दोबारा बोलो|फिर से समझाओ)$/.test(normalized)){
         if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments);
         updateVoiceStatus("<b>Command mil gaya:</b> Wahi lesson dobara chal raha hai.");
+        return;
+      }
+      if (/^(doubt hai|ek doubt hai|sir doubt hai|doubt poochhna hai)$/.test(normalized)){
+        openDoubt();
+        updateVoiceStatus("<b>Doubt mode on.</b> Lesson ruk gaya hai — doubt likho ya bolo.");
+        return;
+      }
+      if (/^(lesson wapas chalao|lesson resume karo|wapas lesson chalao)$/.test(normalized)){
+        if (doubtLesson && doubtLesson.asked) resumeDoubtLesson();
+        else if (player.paused) resumePlayer();
+        updateVoiceStatus("<b>Command mil gaya:</b> Lesson wapas chal raha hai.");
         return;
       }
       if (/^(board saaf karo|clear board|बोर्ड साफ करो)$/.test(normalized)){
