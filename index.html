@@ -439,6 +439,7 @@
         <button type="button" id="alwaysListenBtn" aria-pressed="false">🎙️ Always Listen</button>
         <button type="button" id="classroomDoubtBtn">✋ Doubt</button>
         <button type="button" id="captionBtn" aria-pressed="true" title="Live captions on/off">CC</button>
+        <button type="button" id="classroomBoardBtn" title="Board ke points PNG image mein download karo">⬇ Board</button>
         <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
         <button type="button" id="menuBtn">☰ Notes / Quiz / Progress</button>
       </div>
@@ -560,6 +561,7 @@
             <button class="btn ghost small" id="pauseBtn" type="button">⏸ Pause</button>
             <button class="btn ghost small" id="stopBtn" type="button">⏹ Stop</button>
             <button class="btn ghost small" id="doubtBtn" type="button">✋ Doubt poochho</button>
+            <button class="btn ghost small" id="downloadBoardBtn" type="button">⬇ Board PNG download</button>
             <button class="btn ghost small" id="clearBoardBtn" type="button">Board saaf karo</button>
           </div>
         </section>
@@ -1681,6 +1683,10 @@
         updateVoiceStatus("<b>Command mil gaya:</b> Lesson wapas chal raha hai.");
         return;
       }
+      if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
+        downloadBoardPNG();
+        return;
+      }
       if (/^(board saaf karo|clear board|बोर्ड साफ करो)$/.test(normalized)){
         stopPlayer();
         $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>';
@@ -1995,6 +2001,86 @@
     });
     $("askForm").addEventListener("submit", function(e){ e.preventDefault(); ask($("askInput").value); });
     $("replayBtn").addEventListener("click", function(){ if (lastAnswer && !lastAnswer.answer.missing_in_notes) playSegments(lastAnswer.answer.segments); });
+
+    /* ---------- Board PNG download ---------- */
+    function downloadBoardPNG(){
+      var items = Array.prototype.slice.call($("board").querySelectorAll(".b-item"));
+      if (!items.length){
+        updateVoiceStatus("<b>Board khaali hai.</b> Pehle sawal poochho, phir board download karo.");
+        return;
+      }
+      var W = 1080, pad = 64, maxW = W - pad * 2;
+      var measure = document.createElement("canvas").getContext("2d");
+      function styleFor(el){
+        if (el.classList.contains("heading")) return { font: "800 40px system-ui, sans-serif", color: "#ffffff", lh: 52, gap: 30, bullet: false };
+        if (el.classList.contains("formula")) return { font: "700 34px ui-monospace, Menlo, Consolas, monospace", color: "#ffd166", lh: 46, gap: 26, bullet: false };
+        if (el.classList.contains("example")) return { font: "400 32px system-ui, sans-serif", color: "#dbe5fa", lh: 44, gap: 26, bullet: false };
+        return { font: "400 34px system-ui, sans-serif", color: "#dbe5fa", lh: 46, gap: 24, bullet: true };
+      }
+      function wrap(text, font, width){
+        measure.font = font;
+        var words = text.split(/\s+/), lines = [], line = "";
+        words.forEach(function(w){
+          var t = line ? line + " " + w : w;
+          if (measure.measureText(t).width > width && line){ lines.push(line); line = w; }
+          else line = t;
+        });
+        if (line) lines.push(line);
+        return lines;
+      }
+      var blocks = items.map(function(el){
+        var st = styleFor(el);
+        var text = el.textContent.trim();
+        return { st: st, lines: wrap(text, st.font, maxW - (st.bullet ? 36 : 0)) };
+      });
+      var q = ($("askInput") && $("askInput").value.trim()) || "";
+      var qLines = q ? wrap("Sawal: " + q, "600 30px system-ui, sans-serif", maxW) : [];
+      var H = pad + 56 + (qLines.length ? qLines.length * 40 + 26 : 10);
+      blocks.forEach(function(b){ H += b.lines.length * b.st.lh + b.st.gap; });
+      H += 70 + pad;
+      var canvas = document.createElement("canvas");
+      canvas.width = W; canvas.height = H;
+      var ctx = canvas.getContext("2d");
+      var grad = ctx.createRadialGradient(W * 0.3, 0, 100, W * 0.3, 0, W);
+      grad.addColorStop(0, "#12315f"); grad.addColorStop(1, "#071228");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "#5b3a1e"; ctx.lineWidth = 24; ctx.strokeRect(12, 12, W - 24, H - 24);
+      var y = pad + 10;
+      ctx.fillStyle = "#f5a800"; ctx.font = "800 34px system-ui, sans-serif";
+      ctx.fillText("🎓 AI Virtual Professor — Board Notes", pad, y);
+      y += 30;
+      if (qLines.length){
+        ctx.fillStyle = "#9db4dd"; ctx.font = "600 30px system-ui, sans-serif";
+        qLines.forEach(function(l){ y += 40; ctx.fillText(l, pad, y); });
+        y += 26;
+      }
+      y += 16;
+      blocks.forEach(function(b){
+        ctx.font = b.st.font; ctx.fillStyle = b.st.color;
+        b.lines.forEach(function(l, i){
+          y += b.st.lh;
+          if (b.st.bullet && i === 0){ ctx.fillStyle = "#f5a800"; ctx.fillText("•", pad + 2, y); ctx.fillStyle = b.st.color; }
+          ctx.fillText(l, pad + (b.st.bullet ? 36 : 0), y);
+        });
+        if (b.st.font.indexOf("800 40px") === 0){
+          ctx.fillStyle = "#f5a800"; ctx.fillRect(pad, y + 14, maxW, 4);
+        }
+        y += b.st.gap;
+      });
+      ctx.fillStyle = "#5f74a3"; ctx.font = "400 26px system-ui, sans-serif";
+      ctx.fillText("my-ai-professor.vercel.app · " + new Date().toLocaleDateString("en-IN"), pad, H - pad + 6);
+      canvas.toBlob(function(blob){
+        if (!blob){ updateVoiceStatus("<b>Download nahi ho paya.</b> Dobara try karo."); return; }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "professor-board-notes.png";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+        updateVoiceStatus("<b>Board download ho gaya.</b> PNG image save ho gayi hai.");
+      }, "image/png");
+    }
+    $("downloadBoardBtn").addEventListener("click", downloadBoardPNG);
+    if ($("classroomBoardBtn")) $("classroomBoardBtn").addEventListener("click", downloadBoardPNG);
     $("clearBoardBtn").addEventListener("click", function(){ stopPlayer(); $("board").innerHTML = '<p class="b-empty">Board saaf hai — naya sawal poochho.</p>'; });
     $("supportForm").addEventListener("submit", async function(e){
       e.preventDefault();
