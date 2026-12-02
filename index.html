@@ -374,6 +374,11 @@
       .topic-btn:hover{ border-color:var(--amber-bright); }
       .topic-btn b{ display:block; margin-bottom:3px; }
       .topic-btn span{ font-size:13px; color:var(--muted); }
+      .topic-card{ position:relative; display:flex; }
+      .topic-card .topic-btn{ flex:1; padding-right:48px; }
+      .topic-star{ position:absolute; top:8px; right:8px; width:36px; height:36px; border-radius:10px; border:2px solid var(--line); background:var(--panel-2); color:var(--muted); font-size:19px; line-height:1; cursor:pointer; }
+      .topic-star.on{ color:var(--amber-bright); border-color:var(--amber-bright); }
+      .topic-filter-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 4px; }
       .history-actions{ margin-top:14px; }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
@@ -675,7 +680,8 @@
       <div class="card">
         <span class="tag">Phase 4 · Topics</span>
         <h2>Notes ke Topics — Click karke Professor se Poochho</h2>
-        <p class="sub">Saare loaded notes ke topics unit-wise yahan hain. Kisi topic par click karo, professor wahi topic notes se samjhayega. Search mein topic ka naam likhkar turant dhoondho. ✓ matlab wo flashcard yaad mark hai.</p>
+        <p class="sub">Saare loaded notes ke topics unit-wise yahan hain. Kisi topic par click karo, professor wahi topic notes se samjhayega. Search mein topic ka naam likhkar turant dhoondho. ✓ matlab wo flashcard yaad mark hai. ☆ dabakar topic bookmark karo — exam se pehle sirf bookmark wale topics ek click mein dikhenge.</p>
+        <div class="topic-filter-row"><button type="button" class="btn" id="topicFavBtn" aria-pressed="false">★ Sirf bookmarks</button><span class="chip" id="topicFavCount">0 bookmark</span></div>
         <input class="topic-search" id="topicSearch" type="search" placeholder="Topic search karo — e.g. normalization, keys, ACID" aria-label="Topic search" />
         <div id="topicBody"></div>
       </div>
@@ -745,7 +751,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Lesson history live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history live</span>
     </footer>
 
     <script>
@@ -2617,21 +2623,32 @@
     renderRevisionPlan();
 
     /* ---------- topic browser: unit-wise topics, click = professor se sawal (offline list) ---------- */
+    var topicFavOnly = false;
+    function bookmarkState(){
+      try { var b = JSON.parse(localStorage.getItem("professorBookmarks") || "{}"); return (b && typeof b === "object") ? b : {}; } catch (e){ return {}; }
+    }
     function renderTopicBrowser(){
       var body = $("topicBody"); if (!body) return;
       var q = (($("topicSearch") && $("topicSearch").value) || "").trim().toLowerCase();
       var known = (flashState().known) || {};
+      var marks = bookmarkState();
+      var markCount = CHUNKS.filter(function(c){ return marks[c.id]; }).length;
+      var favBtn = $("topicFavBtn"), favCount = $("topicFavCount");
+      if (favBtn){ favBtn.setAttribute("aria-pressed", topicFavOnly ? "true" : "false"); favBtn.textContent = topicFavOnly ? "★ Bookmarks dikh rahe hain — sab dikhao" : "★ Sirf bookmarks"; }
+      if (favCount) favCount.textContent = markCount + (markCount === 1 ? " bookmark" : " bookmarks");
       var html = "", lastUnit = "", shown = 0;
       CHUNKS.forEach(function(c, i){
+        if (topicFavOnly && !marks[c.id]) return;
         var hay = (c.heading + " " + c.unit + " " + c.file).toLowerCase();
         if (q && hay.indexOf(q) === -1) return;
         if (c.unit !== lastUnit){ if (lastUnit) html += '</div>'; html += '<div class="topic-unit">' + escapeHTML(c.unit) + '</div><div class="topic-grid">'; lastUnit = c.unit; }
         shown++;
-        html += '<button type="button" class="topic-btn" data-topic-idx="' + i + '"><b>' + escapeHTML(c.heading) + (known[c.id] ? ' ✓' : '') + '</b>' +
-          '<span>' + escapeHTML(c.file) + ' · page ' + c.page + ' — professor se samjho →</span></button>';
+        html += '<div class="topic-card"><button type="button" class="topic-btn" data-topic-idx="' + i + '"><b>' + escapeHTML(c.heading) + (known[c.id] ? ' ✓' : '') + '</b>' +
+          '<span>' + escapeHTML(c.file) + ' · page ' + c.page + ' — professor se samjho →</span></button>' +
+          '<button type="button" class="topic-star' + (marks[c.id] ? ' on' : '') + '" data-star-idx="' + i + '" aria-label="' + (marks[c.id] ? 'Bookmark hatao: ' : 'Bookmark karo: ') + escapeHTML(c.heading) + '" aria-pressed="' + (marks[c.id] ? 'true' : 'false') + '">' + (marks[c.id] ? '★' : '☆') + '</button></div>';
       });
       if (lastUnit) html += '</div>';
-      body.innerHTML = shown ? html : '<p class="dash-empty">Is naam ka koi topic notes mein nahi mila. Doosra shabd try karo.</p>';
+      body.innerHTML = shown ? html : '<p class="dash-empty">' + (topicFavOnly && !markCount ? 'Abhi koi bookmark nahi hai — kisi topic ke ☆ par click karke bookmark karo.' : 'Is naam ka koi topic notes mein nahi mila. Doosra shabd try karo.') + '</p>';
       body.querySelectorAll("[data-topic-idx]").forEach(function(btn){
         btn.addEventListener("click", function(){
           var c = CHUNKS[parseInt(btn.getAttribute("data-topic-idx"), 10)];
@@ -2640,7 +2657,18 @@
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
       });
+      body.querySelectorAll("[data-star-idx]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var c = CHUNKS[parseInt(btn.getAttribute("data-star-idx"), 10)];
+          if (!c) return;
+          var marks2 = bookmarkState();
+          if (marks2[c.id]) delete marks2[c.id]; else marks2[c.id] = true;
+          try { localStorage.setItem("professorBookmarks", JSON.stringify(marks2)); } catch (e){}
+          renderTopicBrowser();
+        });
+      });
     }
+    if ($("topicFavBtn")) $("topicFavBtn").addEventListener("click", function(){ topicFavOnly = !topicFavOnly; renderTopicBrowser(); });
     if ($("topicSearch")) $("topicSearch").addEventListener("input", renderTopicBrowser);
     renderTopicBrowser();
 
