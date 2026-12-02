@@ -358,6 +358,13 @@
       .dash-bar i{ display:block; margin:0 auto 5px; width:100%; min-height:6px; border-radius:7px 7px 3px 3px; background:var(--amber-bright); }
       .dash-weak{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
       .dash-empty{ color:var(--muted); margin:10px 0 2px; }
+      /* ---------- Aaj ka revision plan (Phase 4) ---------- */
+      .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
+      .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
+      .plan-step input{ width:22px; height:22px; margin-top:2px; flex:0 0 auto; accent-color:var(--amber-bright); }
+      .plan-step b{ display:block; margin-bottom:2px; }
+      .plan-step span{ color:var(--muted); font-size:14px; line-height:1.5; }
+      .plan-step.done b, .plan-step.done span{ text-decoration:line-through; opacity:.65; }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
@@ -637,6 +644,16 @@
       </div>
     </section>
 
+    <!-- AAJ KA REVISION PLAN (Phase 4) -->
+    <section class="tests" id="planSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Revision Plan</span>
+        <h2>Aaj ka Revision Plan</h2>
+        <p class="sub">Tumhare weak topics, bache hue flashcards aur study streak se aaj ke 3 steps bante hain. Step poora karke tick kar do — plan isi browser mein save rehta hai, AI quota kharch nahi hota.</p>
+        <div id="planBody"><p class="dash-empty">Plan ban raha hai…</p></div>
+      </div>
+    </section>
+
     <!-- SUPPORT INBOX -->
     <section class="tests" id="supportSection">
       <div class="card">
@@ -690,7 +707,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress dashboard live · Doubt mode agla step</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan live</span>
     </footer>
 
     <script>
@@ -2390,6 +2407,73 @@
     $("flashAgainBtn").addEventListener("click", function(){ flashMark(false); });
     $("flashShuffleBtn").addEventListener("click", function(){ flashDeck(true); renderFlash(); });
     flashDeck(false); renderFlash();
+
+    /* ---------- aaj ka revision plan (weak topics + flashcards + streak, offline) ---------- */
+    function planState(){
+      try { return JSON.parse(localStorage.getItem("professorRevisionPlan") || "{}"); } catch (e){ return {}; }
+    }
+    function renderRevisionPlan(){
+      var body = $("planBody"); if (!body) return;
+      var p = quizProgress();
+      var weak = Object.keys(p.weakCounts || {}).map(function(t){ return { topic: t, count: p.weakCounts[t] }; })
+        .sort(function(a, b){ return b.count - a.count; });
+      var known = (flashState().known) || {};
+      var unknown = CHUNKS.filter(function(c){ return !known[c.id]; });
+      var studiedToday = (p.studyDays || []).indexOf(dayKey()) !== -1;
+      var st = planState();
+      var done = (st.date === dayKey() && Array.isArray(st.done)) ? st.done : [];
+      var steps = [
+        { id: "weak", title: weak.length ? "Weak topic revise karo: " + weak.slice(0, 2).map(function(w){ return w.topic; }).join(", ") : "Pehla quiz karke weak topics pata karo",
+          detail: weak.length ? "Professor se sabse weak topic example ke saath samjho, phir notes mein source dekho." : "Quiz ke galat jawabon se tumhare weak topics yahan apne aap aa jayenge." },
+        { id: "flash", title: unknown.length ? "Flashcards: agle " + Math.min(5, unknown.length) + " topics (" + unknown.length + " bache hain)" : "Saare flashcards yaad hain — badhai ho!",
+          detail: unknown.length ? "Agla card: " + unknown[0].heading + " (" + unknown[0].unit + "). Jawab sochkar flip karo, yaad ho to mark karo." : "Shuffle karke ek tez round aur kar lo taaki yaad pakka rahe." },
+        { id: "quiz", title: studiedToday ? "Aaj ki padhai ho gayi — ek quiz se check kar lo" : "Aaj ka study din banao: ek quiz ya ek sawal",
+          detail: "Streak abhi " + studyStreak(p) + " din hai. Quiz ya professor se sawal poochhne par aaj ka din jud jayega." }
+      ];
+      var doneCount = steps.filter(function(x){ return done.indexOf(x.id) !== -1; }).length;
+      var html = '<div class="quiz-meta"><span class="chip">Aaj ke steps: ' + doneCount + ' / ' + steps.length + ' poore</span>' +
+        '<span class="chip">Flashcards yaad: ' + (CHUNKS.length - unknown.length) + ' / ' + CHUNKS.length + '</span></div><div class="plan-steps">';
+      steps.forEach(function(x){
+        var isDone = done.indexOf(x.id) !== -1;
+        html += '<label class="plan-step' + (isDone ? ' done' : '') + '"><input type="checkbox" data-plan-step="' + x.id + '"' + (isDone ? ' checked' : '') + '>' +
+          '<span><b>' + escapeHTML(x.title) + '</b><span>' + escapeHTML(x.detail) + '</span></span></label>';
+      });
+      html += '</div><div class="quiz-actions">' +
+        (weak.length ? '<button type="button" class="btn" id="planReviseBtn">Professor se ' + escapeHTML(weak[0].topic) + ' revise karo →</button>' : '') +
+        '<button type="button" class="btn" id="planFlashBtn">Flashcards kholo →</button>' +
+        '<button type="button" class="btn" id="planQuizBtn">Quiz shuru karo →</button>' +
+        '<button type="button" class="btn" id="planRefreshBtn">↻ Plan refresh</button></div>';
+      body.innerHTML = html;
+      body.querySelectorAll("[data-plan-step]").forEach(function(cb){
+        cb.addEventListener("change", function(){
+          var cur = planState();
+          var list = (cur.date === dayKey() && Array.isArray(cur.done)) ? cur.done.slice() : [];
+          var id = cb.getAttribute("data-plan-step");
+          if (cb.checked && list.indexOf(id) === -1) list.push(id);
+          if (!cb.checked) list = list.filter(function(x){ return x !== id; });
+          try { localStorage.setItem("professorRevisionPlan", JSON.stringify({ date: dayKey(), done: list })); } catch (e){}
+          renderRevisionPlan();
+        });
+      });
+      var rb = $("planReviseBtn");
+      if (rb && weak.length) rb.addEventListener("click", function(){
+        ask(weak[0].topic + " kya hai, example ke saath samjhao");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      $("planFlashBtn").addEventListener("click", function(){
+        if (unknown.length){
+          var idx = flashOrder.indexOf(CHUNKS.indexOf(unknown[0]));
+          if (idx !== -1){ flashIdx = idx; flashFlipped = false; renderFlash(); }
+        }
+        $("flashSection").scrollIntoView({ behavior: "smooth" });
+      });
+      $("planQuizBtn").addEventListener("click", function(){
+        $("quizSection").scrollIntoView({ behavior: "smooth" });
+        startQuiz();
+      });
+      $("planRefreshBtn").addEventListener("click", renderRevisionPlan);
+    }
+    renderRevisionPlan();
 
     /* ---------- grounding tests ---------- */
     function renderTests(){
