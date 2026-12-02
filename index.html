@@ -373,6 +373,7 @@
       .topic-btn:hover{ border-color:var(--amber-bright); }
       .topic-btn b{ display:block; margin-bottom:3px; }
       .topic-btn span{ font-size:13px; color:var(--muted); }
+      .history-actions{ margin-top:14px; }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
@@ -673,6 +674,17 @@
       </div>
     </section>
 
+    <!-- LESSON HISTORY (Phase 4) -->
+    <section class="tests" id="historySection">
+      <div class="card">
+        <span class="tag">Phase 4 · History</span>
+        <h2>Recent Lessons — Pichhle Sawal</h2>
+        <p class="sub">Professor se poochhe gaye aakhri 12 sawal yahan save rehte hain (isi browser mein). Kisi par click karo, professor wahi lesson notes se dobara samjhayega. Koi AI quota list dekhne mein kharch nahi hota.</p>
+        <div id="historyBody"><p class="dash-empty">History load ho rahi hai…</p></div>
+        <div class="history-actions"><button type="button" class="btn" id="historyClearBtn">History saaf karo</button></div>
+      </div>
+    </section>
+
     <!-- SUPPORT INBOX -->
     <section class="tests" id="supportSection">
       <div class="card">
@@ -726,7 +738,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Lesson history live</span>
     </footer>
 
     <script>
@@ -2005,7 +2017,7 @@
       var token = ++askToken;
       var res = answerQuery(q);
       if (res.answer.missing_in_notes){ renderAnswer(res); scrollAnswer(); return; }
-      recordLesson();
+      recordLesson(q, res);
       // Live AI try karo — key na ho ya error aaye to demo jawab chalega
       $("replayBtn").hidden = true;
       renderStats(res.ms, res.best);
@@ -2252,12 +2264,24 @@
       while (days[dayKey(cursor)]){ streak++; cursor.setDate(cursor.getDate() - 1); }
       return streak;
     }
-    function recordLesson(){
+    function recordLesson(q, res){
       try {
         var p = markStudyDay(quizProgress());
         p.lessons = (p.lessons || 0) + 1;
         localStorage.setItem("professorQuizProgress", JSON.stringify(p));
         renderProgressDashboard(p);
+      } catch (e){}
+      try {
+        if (q){
+          var top = (res && res.top && res.top[0] && res.top[0].chunk) || {};
+          var hist = [];
+          try { hist = JSON.parse(localStorage.getItem("professorLessonHistory") || "[]"); } catch (e2){ hist = []; }
+          if (!Array.isArray(hist)) hist = [];
+          hist = hist.filter(function(h){ return h && String(h.q || "").toLowerCase() !== q.toLowerCase(); });
+          hist.unshift({ q: q, topic: top.heading || "", unit: top.unit || "", page: top.page || "", d: dayKey() });
+          localStorage.setItem("professorLessonHistory", JSON.stringify(hist.slice(0, 12)));
+          renderLessonHistory();
+        }
       } catch (e){}
     }
     function renderProgressDashboard(p){
@@ -2521,6 +2545,43 @@
     }
     if ($("topicSearch")) $("topicSearch").addEventListener("input", renderTopicBrowser);
     renderTopicBrowser();
+
+    /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
+    function lessonHistory(){
+      try {
+        var hist = JSON.parse(localStorage.getItem("professorLessonHistory") || "[]");
+        return Array.isArray(hist) ? hist.filter(function(h){ return h && h.q; }).slice(0, 12) : [];
+      } catch (e){ return []; }
+    }
+    function renderLessonHistory(){
+      var body = $("historyBody"); if (!body) return;
+      var hist = lessonHistory();
+      if (!hist.length){
+        body.innerHTML = '<p class="dash-empty">Abhi koi lesson history nahi hai — professor se pehla sawal poochho, wo yahan save ho jayega.</p>';
+        return;
+      }
+      var html = '<div class="topic-grid">';
+      hist.forEach(function(h, i){
+        var meta = [h.topic, h.unit, h.page ? "page " + h.page : "", h.d].filter(Boolean).join(" · ");
+        html += '<button type="button" class="topic-btn" data-history-idx="' + i + '"><b>' + escapeHTML(h.q) + '</b>' +
+          '<span>' + escapeHTML(meta) + ' — dobara samjho →</span></button>';
+      });
+      html += '</div>';
+      body.innerHTML = html;
+      body.querySelectorAll("[data-history-idx]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var h = lessonHistory()[parseInt(btn.getAttribute("data-history-idx"), 10)];
+          if (!h) return;
+          ask(h.q);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+    if ($("historyClearBtn")) $("historyClearBtn").addEventListener("click", function(){
+      try { localStorage.removeItem("professorLessonHistory"); } catch (e){}
+      renderLessonHistory();
+    });
+    renderLessonHistory();
 
     /* ---------- grounding tests ---------- */
     function renderTests(){
