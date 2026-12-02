@@ -53,7 +53,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const answerCache = new Map();
 function cacheKey(question, chunks, language) {
   const sig = chunks.map(c => `${c.file || ''}|${c.page || ''}|${c.heading || ''}`).join(';');
-  return `indian-voice-v2|${language}|${question.toLowerCase().trim()}|${sig}`;
+  return `hinglish-indian-v3|${language}|${question.toLowerCase().trim()}|${sig}`;
 }
 
 function sanitizeText(input, max) {
@@ -64,7 +64,7 @@ function sanitizeText(input, max) {
 function buildSystemPrompt(language) {
   const langRule = language === 'english'
     ? 'spoken_text simple Indian English mein likho — chhote, saaf vaakya, jaise ek Indian professor class mein bolta hai.'
-    : 'spoken_text hamesha aasan Hindi mein Devanagari script mein likho, chahe sawal Roman Hinglish mein ho. Roman Hindi bilkul mat likho, kyunki awaaz uska uchcharan bigaad deti hai. Technical naam English mein reh sakte hain, lekin mushkil abbreviation ko bolne layak likho — jaise DBMS ko "डी बी एम एस", SQL ko "एस क्यू एल", ACID ko "ए सी आई डी", 1NF ko "वन एन एफ".';
+    : 'spoken_text Hinglish pattern mein likho — Roman script mein aasan Hindi + English technical terms, jaise Indian professor class mein bolta hai. Devanagari script bilkul mat use karo. Example style: "Dekho, DBMS ek software hai jo data ko safely store aur manage karta hai." Mushkil shabd kam rakho, ek vaakya mein ek hi baat bolo.';
   return `Tum "AI Virtual Professor" ho — ek patient college professor jo student ko uske apne notes se padhata hai.
 
 ═══ STRICT GROUNDING (sabse zaroori niyam) ═══

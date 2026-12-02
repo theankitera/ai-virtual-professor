@@ -359,7 +359,7 @@
               <h2>Sawal poochho</h2>
             </div>
           </div>
-          <p class="sub">DBMS ke notes se hi jawab milega. Sawal likho ya mic dabakar Hindi/Hinglish mein bolo — professor Indian awaaz mein samjhayega. Notes mein nahi hai to saaf mana kar dega, guess nahi karega.</p>
+          <p class="sub">DBMS ke notes se hi jawab milega. Sawal likho ya mic dabakar Hindi/Hinglish mein bolo — professor Hinglish pattern mein Indian awaaz se samjhayega. Notes mein nahi hai to saaf mana kar dega, guess nahi karega.</p>
           <form class="ask-row" id="askForm">
             <input id="askInput" type="text" autocomplete="off" placeholder="e.g. Normalization kya hota hai?" aria-label="Apna sawal likho" />
             <button class="btn mic" type="button" id="micBtn" aria-label="Voice command se sawal bolo">🎤 Bolo</button>
@@ -888,9 +888,9 @@
 
     /* ---------- Indian voice + board sync player ----------
        Segment N ki awaaz chalte hi board par segment N likha jata hai.
-       Professor hamesha Indian awaaz mein bolega: pehle hi-IN, phir en-IN.
-       Roman Hinglish ko bhi foreign English voice se nahi padhenge, warna
-       shabdon ka uchcharan samajh nahi aata. */
+       Professor ka pattern Hinglish/English rahega aur awaaz Indian hogi:
+       Roman Hinglish ke liye pehle en-IN, Devanagari aaye to hi-IN.
+       Foreign English voice avoid karenge, warna tone samajh nahi aata. */
     var player = { segments: [], idx: -1, playing: false, paused: false, timer: null, token: 0 };
     function boardClass(action){
       if (action === "bullet") return "point";
@@ -903,12 +903,13 @@
       var name = (voice.name || "").toLowerCase();
       var devanagari = /[\u0900-\u097F]/.test(text || "");
       var score = 0;
-      if (lang === "hi-in") score += devanagari ? 140 : 125;
-      else if (lang.indexOf("hi") === 0) score += devanagari ? 120 : 105;
-      else if (lang === "en-in") score += devanagari ? 75 : 115;
+      if (lang === "en-in") score += devanagari ? 75 : 150;
+      else if (lang === "hi-in") score += devanagari ? 140 : 95;
+      else if (lang.indexOf("hi") === 0) score += devanagari ? 120 : 85;
       else if (lang.indexOf("en") === 0) score += 5;
-      if (/india|indian|hindi|हिन्दी|हिंदी/.test(name)) score += 45;
-      if (/swara|madhur|neerja|prabhat|heera|ravi|kalpana|hemant/.test(name)) score += 40;
+      if (/india|indian/.test(name)) score += 45;
+      if (!devanagari && /neerja|prabhat|heera|ravi/.test(name)) score += 45;
+      if (devanagari && /swara|madhur|kalpana|hemant|hindi|हिन्दी|हिंदी/.test(name)) score += 45;
       if (/natural|neural|online/.test(name)) score += 12;
       if (/en-us|en-gb|en-au|american|british|australian/.test(lang + " " + name)) score -= 45;
       if (voice.default) score += 2;
@@ -928,11 +929,11 @@
       var el = $("voiceStatus");
       if (!el) return;
       if (message){ el.innerHTML = message; return; }
-      var voice = pickIndianVoice("नमस्ते, मैं आपका प्रोफेसर हूँ।");
+      var voice = pickIndianVoice("Dekho, main aapka professor hoon.");
       if (voice){
-        el.innerHTML = "<b>Indian voice ready:</b> " + escapeHTML(voice.name) + " (" + escapeHTML(voice.lang || "hi-IN") + "). Mic dabakar Hindi/Hinglish mein sawal bolo.";
+        el.innerHTML = "<b>Indian Hinglish voice ready:</b> " + escapeHTML(voice.name) + " (" + escapeHTML(voice.lang || "en-IN") + "). Mic dabakar Hindi/Hinglish mein sawal bolo.";
       } else if ("speechSynthesis" in window){
-        el.innerHTML = "<b>Indian voice is browser mein nahi mili.</b> Professor dheere Hindi mein bolne ki koshish karega; behtar awaaz ke liye Chrome/Edge use karo.";
+        el.innerHTML = "<b>Indian voice is browser mein nahi mili.</b> Professor dheere Hinglish mein bolne ki koshish karega; behtar awaaz ke liye Chrome/Edge use karo.";
       }
     }
     function cleanSpeechText(text){
@@ -1036,7 +1037,7 @@
           if (advanced || token !== player.token || !player.playing) return;
           if (chunkIdx >= chunks.length){ advance(); return; }
           var u = new SpeechSynthesisUtterance(chunks[chunkIdx]);
-          u.lang = voice && voice.lang ? voice.lang : "hi-IN";
+          u.lang = voice && voice.lang ? voice.lang : "en-IN";
           if (voice) u.voice = voice;
           u.rate = 0.88;   // dheere, saaf Indian professor tone
           u.pitch = 0.96;
@@ -1259,7 +1260,7 @@
       scrollAnswer();
       var payload = {
         question: q,
-        language: "hindi", // spoken jawab hamesha saaf Devanagari Hindi mein, Indian awaaz ke liye
+        language: "hinglish", // spoken jawab Hinglish pattern mein, Indian English awaaz ke liye
         chunks: res.top.map(function(r){
           return { text: r.chunk.text, subject: r.chunk.subject, unit: r.chunk.unit, page: r.chunk.page, heading: r.chunk.heading, file: r.chunk.file };
         })
