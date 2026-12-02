@@ -12,7 +12,7 @@ A 3D AI teacher that explains college subjects in Hindi and English, answers dou
 - **Real hybrid search** — BM25 keyword + TF-IDF vector + heading-bonus reranking, top chunks only. Devanagari questions work too (common technical terms are mapped).
 - **Strict grounding** — answers come only from the retrieved note chunks. Out-of-notes questions are refused with *"Yeh topic aapke uploaded notes/syllabus mein nahi mila"* — never guessed.
 - **Structured JSON answers** — segments (`spoken_text` + `board_action` + `board_content`) + sources + `missing_in_notes` + confidence.
-- **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. The professor answers in a Hinglish pattern with an Indian English voice (en-IN first), speaks slowly in short chunks, and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
+- **Indian voice command + board sync** — tap 🎤 Bolo and ask in Hindi/Hinglish, or say commands like “ruk jao”, “pause karo” and “dobara bolo”. Voice input is shown in the box in English/Hinglish (for example “what is dbms” or “dbms kya hai”), and the professor answers in a Hinglish pattern with a natural Indian neural voice (Edge PrabhatNeural via `/api/tts`), and the board writes each segment's key point at the same time. Play / Pause / Stop controls included.
 - **Clickable sources** — every factual answer cites file • Page N, so students can verify in the notes.
 - **Confidence / partial-match badge**, **retrieval inspector** (BM25 / vector / reranked scores per chunk).
 - **Grounding test panel** — 20 syllabus + 5 out-of-syllabus questions, **verified 25/25 pass**.
@@ -44,7 +44,7 @@ The same key can power other projects — no second key needed. Never commit the
 | Search | In-browser BM25 + TF-IDF + reranking |
 | PDF parsing | pdf.js (CDN) |
 | LLM (live mode) | Groq free tier — qwen3.8-27b → gpt-oss-120b → gpt-oss-20b → allam-2-7b |
-| Voice | Browser speech recognition (hi-IN) + Indian speech synthesis (hi-IN/en-IN); Edge-TTS planned later |
+| Voice | Browser speech recognition (hi-IN, Roman Hinglish transcript) + Edge neural TTS PrabhatNeural; browser voice fallback |
 | 3D avatar (Phase 3) | V5 rig → .glb/.vrm, Three.js |
 
 ## Roadmap
@@ -58,5 +58,5 @@ The same key can power other projects — no second key needed. Never commit the
 
 - Answers come only from the loaded notes (sample DBMS notes or your uploads). Out-of-notes questions are refused, not answered.
 - Live AI needs the `GROQ_API_KEY` env var on Vercel; until then the site is in demo mode.
-- Voice command needs a browser with speech recognition (Chrome/Edge) and mic permission. Voice quality depends on installed Indian voices (hi-IN/en-IN preferred; graceful fallback).
+- Voice command needs a browser with speech recognition (Chrome/Edge) and mic permission. Natural voice uses the Edge Read Aloud endpoint through `/api/tts`; if it is unavailable, the browser's Indian voice is used as fallback.
 - PDF parsing needs the pdf.js CDN; without internet, TXT/MD uploads still work.

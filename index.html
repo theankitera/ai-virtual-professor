@@ -891,7 +891,7 @@
        Professor ka pattern Hinglish/English rahega aur awaaz Indian hogi:
        Roman Hinglish ke liye pehle en-IN, Devanagari aaye to hi-IN.
        Foreign English voice avoid karenge, warna tone samajh nahi aata. */
-    var player = { segments: [], idx: -1, playing: false, paused: false, timer: null, token: 0 };
+    var player = { segments: [], idx: -1, playing: false, paused: false, timer: null, token: 0, audio: null, pendingUrl: null, phase: "idle", ttsCache: {} };
     function boardClass(action){
       if (action === "bullet") return "point";
       if (action === "latex") return "formula";
@@ -929,12 +929,7 @@
       var el = $("voiceStatus");
       if (!el) return;
       if (message){ el.innerHTML = message; return; }
-      var voice = pickIndianVoice("Dekho, main aapka professor hoon.");
-      if (voice){
-        el.innerHTML = "<b>Indian Hinglish voice ready:</b> " + escapeHTML(voice.name) + " (" + escapeHTML(voice.lang || "en-IN") + "). Mic dabakar Hindi/Hinglish mein sawal bolo.";
-      } else if ("speechSynthesis" in window){
-        el.innerHTML = "<b>Indian voice is browser mein nahi mili.</b> Professor dheere Hinglish mein bolne ki koshish karega; behtar awaaz ke liye Chrome/Edge use karo.";
-      }
+      el.innerHTML = "<b>Natural Indian voice ready:</b> Prabhat (Edge neural). Mic dabakar Hindi/Hinglish mein sawal bolo — box mein English/Hinglish hi likha aayega.";
     }
     function cleanSpeechText(text){
       var devanagari = /[\u0900-\u097F]/.test(text || "");
@@ -1001,20 +996,49 @@
       if (window.professor3D) window.professor3D.setSpeaking(false);
       player.token++;
       player.playing = false; player.paused = false; player.idx = -1;
+      player.phase = "idle"; player.pendingUrl = null;
       if (player.timer){ clearTimeout(player.timer); player.timer = null; }
+      if (player.audio){
+        try { player.audio.pause(); player.audio.removeAttribute("src"); player.audio.load(); } catch (e) {}
+        player.audio = null;
+      }
+      Object.keys(player.ttsCache).forEach(function(k){
+        player.ttsCache[k].then(function(url){ if (url) URL.revokeObjectURL(url); }).catch(function(){});
+      });
+      player.ttsCache = {};
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       document.querySelectorAll("#segList .seg.speaking").forEach(function(el){ el.classList.remove("speaking"); });
       updatePlayerButtons();
     }
-    function speakNext(token){
-      if (token !== player.token || !player.playing) return;
-      player.idx++;
-      if (player.idx >= player.segments.length){ stopPlayer(); return; }
-      var s = player.segments[player.idx];
-      revealSegment(player.idx);
+    function fetchSegmentAudio(i, token){
+      if (player.ttsCache[i]) return player.ttsCache[i];
+      var seg = player.segments[i];
+      var text = cleanSpeechText((seg && seg.spoken_text) || "");
+      if (!text) return Promise.resolve(null);
+      var promise = fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text, voice: "PrabhatNeural" })
+      }).then(function(r){
+        if (!r.ok) throw new Error("tts " + r.status);
+        return r.blob();
+      }).then(function(blob){
+        var url = URL.createObjectURL(blob);
+        if (token !== player.token){ URL.revokeObjectURL(url); return null; }
+        return url;
+      }).catch(function(){ return null; });
+      player.ttsCache[i] = promise;
+      return promise;
+    }
+    function prefetchSegments(token){
+      player.segments.forEach(function(_, i){ fetchSegmentAudio(i, token); });
+    }
+    function speakBrowserFallback(s, token, alreadyRevealed){
+      if (!alreadyRevealed) revealSegment(player.idx);
       if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
       var text = (s.spoken_text || "").trim();
       if (("speechSynthesis" in window) && text){
+        player.phase = "browser";
         var chunks = splitSpeech(text);
         var voice = pickIndianVoice(text);
         var advanced = false;
@@ -1024,12 +1048,10 @@
         var advance = function(){
           if (advanced) return; advanced = true;
           if (player.timer){ clearTimeout(player.timer); player.timer = null; }
-          // Awaaz fail/turant khatm ho jaye (kuch browsers) to bhi segment
-          // timed sync se poora chalega — professor bolta dikhega, board sync rahega
           var wait = minMs - (Date.now() - startedAt);
           if (wait > 0 && token === player.token && player.playing && !player.paused){
             player.timer = setTimeout(function(){ speakNext(token); }, wait);
-          } else {
+          } else if (token === player.token && player.playing && !player.paused) {
             speakNext(token);
           }
         };
@@ -1039,7 +1061,7 @@
           var u = new SpeechSynthesisUtterance(chunks[chunkIdx]);
           u.lang = voice && voice.lang ? voice.lang : "en-IN";
           if (voice) u.voice = voice;
-          u.rate = 0.88;   // dheere, saaf Indian professor tone
+          u.rate = 0.88;
           u.pitch = 0.96;
           u.volume = 1;
           u.onend = function(){ speakChunk(chunkIdx + 1); };
@@ -1047,14 +1069,60 @@
           window.speechSynthesis.speak(u);
         };
         speakChunk(0);
-        // Kuch browsers onend miss kar dete hain — safety timer se aage badho
         var estMs = Math.max(7000, wordCount * 700) + 5000;
         player.timer = setTimeout(function(){ if (!player.paused) advance(); }, estMs);
       } else {
+        player.phase = "timed";
         var ms = reduceMotion ? 60 : Math.max(1400, text.split(/\s+/).length * 380);
         player.timer = setTimeout(function(){ speakNext(token); }, ms);
       }
       updatePlayerButtons();
+    }
+    function startAudioSegment(url, token){
+      var s = player.segments[player.idx];
+      revealSegment(player.idx);
+      if (window.professor3D){ window.professor3D.setSpeaking(true); window.professor3D.gesture(); }
+      var audio = new Audio(url);
+      player.audio = audio;
+      player.phase = "audio";
+      audio.onended = function(){
+        if (token !== player.token) return;
+        player.audio = null;
+        speakNext(token);
+      };
+      audio.onerror = function(){
+        if (token !== player.token || !player.playing) return;
+        player.audio = null;
+        speakBrowserFallback(s, token, true);
+      };
+      var playPromise = audio.play();
+      if (playPromise && playPromise.catch){
+        playPromise.catch(function(){
+          if (token !== player.token || !player.playing || player.paused) return;
+          player.audio = null;
+          speakBrowserFallback(s, token, true);
+        });
+      }
+      updatePlayerButtons();
+    }
+    async function speakNext(token){
+      if (token !== player.token || !player.playing) return;
+      player.idx++;
+      if (player.idx >= player.segments.length){ stopPlayer(); return; }
+      var s = player.segments[player.idx];
+      player.phase = "fetching";
+      player.pendingUrl = null;
+      updatePlayerButtons();
+      var url = await fetchSegmentAudio(player.idx, token);
+      if (token !== player.token || !player.playing) return;
+      if (player.paused){
+        player.pendingUrl = url;
+        player.phase = "pending";
+        updatePlayerButtons();
+        return;
+      }
+      if (url) startAudioSegment(url, token);
+      else speakBrowserFallback(s, token, false);
     }
     function playSegments(segments){
       stopPlayer();
@@ -1062,21 +1130,26 @@
       if (!player.segments.length){ updatePlayerButtons(); return; }
       player.playing = true; player.paused = false; player.idx = -1;
       var token = ++player.token;
-      if (("speechSynthesis" in window) && !window.speechSynthesis.getVoices().length){
-        var started = false;
-        var kick = function(){ if (!started){ started = true; speakNext(token); } };
-        window.speechSynthesis.onvoiceschanged = kick;
-        setTimeout(kick, 600);
-      } else {
-        speakNext(token);
-      }
+      prefetchSegments(token);
+      speakNext(token);
       updatePlayerButtons();
     }
     function resumePlayer(){
       player.paused = false;
       if (window.professor3D) window.professor3D.setSpeaking(true);
-      if (("speechSynthesis" in window) && window.speechSynthesis.paused) window.speechSynthesis.resume();
-      else if (player.playing) speakNext(player.token);
+      if (player.audio && player.audio.paused){
+        var p = player.audio.play();
+        if (p && p.catch) p.catch(function(){});
+      } else if (player.pendingUrl){
+        var url = player.pendingUrl;
+        player.pendingUrl = null;
+        startAudioSegment(url, player.token);
+      } else if (("speechSynthesis" in window) && window.speechSynthesis.paused){
+        window.speechSynthesis.resume();
+      } else if (player.phase === "timed" && player.playing){
+        player.idx--;
+        speakNext(player.token);
+      }
       updatePlayerButtons();
     }
     $("playBtn").addEventListener("click", function(){
@@ -1087,6 +1160,7 @@
       if (!player.playing || player.paused) return;
       player.paused = true;
       if (window.professor3D) window.professor3D.setSpeaking(false);
+      if (player.audio && !player.audio.paused) player.audio.pause();
       if (("speechSynthesis" in window) && window.speechSynthesis.speaking) window.speechSynthesis.pause();
       if (player.timer){ clearTimeout(player.timer); player.timer = null; }
       updatePlayerButtons();
@@ -1112,8 +1186,67 @@
       btn.textContent = listening ? "⏹ Sun raha…" : "🎤 Bolo";
       btn.setAttribute("aria-pressed", listening ? "true" : "false");
     }
+    /* Voice recognition Hindi script mein likhta hai, lekin box mein
+       English/Hinglish dikhana hai: "व्हाट इस डीबीएमएस" -> "what is dbms",
+       "डीबीएमएस क्या है" -> "dbms kya hai". */
+    var VOICE_ROMAN_MAP = [
+      ["डेटाबेस मैनेजमेंट सिस्टम","database management system"],
+      ["डी बी एम एस","dbms"],["डीबीएमएस","dbms"],["एस क्यू एल","sql"],["एसक्यूएल","sql"],
+      ["ए सी आई डी","acid"],["एसीआईडी","acid"],["बी प्लस ट्री","b+ tree"],["बी प्लस","b+"],
+      ["वन एन एफ","1nf"],["टू एन एफ","2nf"],["थ्री एन एफ","3nf"],["बी सी एन एफ","bcnf"],
+      ["नॉर्मलाइज़ेशन","normalization"],["नॉर्मलाइजेशन","normalization"],["नार्मलाइज़ेशन","normalization"],
+      ["ट्रांजैक्शन","transaction"],["ट्रांजेक्शन","transaction"],["डेटाबेस","database"],
+      ["इंडेक्सिंग","indexing"],["इंडेक्स","index"],["प्राइमरी","primary"],["फॉरेन","foreign"],
+      ["डिफरेंस","difference"],["प्रॉपर्टीज","properties"],["प्रॉपर्टी","property"],
+      ["एंटिटी","entity"],["एट्रिब्यूट","attribute"],["रिलेशन","relation"],["स्कीमा","schema"],
+      ["फंक्शनल","functional"],["डिपेंडेंसी","dependency"],["रिडंडेंसी","redundancy"],
+      ["आर्किटेक्चर","architecture"],["कार्डिनैलिटी","cardinality"],["पार्टिसिपेशन","participation"],
+      ["एटॉमिकिटी","atomicity"],["कंसिस्टेंसी","consistency"],["आइसोलेशन","isolation"],
+      ["ड्यूरेबिलिटी","durability"],["डेडलॉक","deadlock"],["लॉकिंग","locking"],["रिकवरी","recovery"],
+      ["टेबल","table"],["क्वेरी","query"],["जॉइन","join"],["कुंजी","key"],["एटॉमिक","atomic"],
+      ["फर्स्ट","first"],["सेकंड","second"],["थर्ड","third"],["नॉर्मल","normal"],["फॉर्म","form"],
+      ["व्हाट","what"],["वॉट","what"],["इस","is"],["इज","is"],["आर","are"],["हाउ","how"],
+      ["वाय","why"],["व्हेन","when"],["विच","which"],["एक्सप्लेन","explain"],["डिफाइन","define"],
+      ["प्रोफेसर","professor"],["बोर्ड","board"],["पॉज","pause"],["रिज्यूम","resume"],
+      ["क्या","kya"],["है","hai"],["हैं","hain"],["होता","hota"],["होती","hoti"],["होते","hote"],
+      ["कैसे","kaise"],["क्यों","kyun"],["बताओ","batao"],["समझाओ","samjhao"],["मतलब","matlab"],
+      ["और","aur"],["में","mein"],["का","ka"],["की","ki"],["के","ke"],["से","se"],["को","ko"],
+      ["ने","ne"],["पर","par"],["भी","bhi"],["एक","ek"],["नहीं","nahi"],["रुक","ruk"],["जाओ","jao"],
+      ["बंद","band"],["करो","karo"],["दोबारा","dobara"],["बोलो","bolo"],["फिर","phir"],["साफ","saaf"],
+      ["थोड़ा","thoda"],["रुको","ruko"],["आगे","aage"],["बढ़ो","badho"],["चलाओ","chalao"],["सर","sir"]
+    ];
+    function transliterateDevanagari(word){
+      var vowels = {"अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au","ऑ":"o"};
+      var consonants = {"क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny","ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n","प":"p","फ":"f","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h"};
+      var matras = {"ा":"aa","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au","ॉ":"o","ॅ":"e"};
+      var nukta = {"क":"q","ग":"g","ज":"z","ड":"r","ढ":"rh","फ":"f"};
+      var out = "";
+      for (var i = 0; i < word.length; i++){
+        var ch = word[i], next = word[i + 1] || "";
+        if (consonants[ch]){
+          var base = consonants[ch];
+          if (next === "़" && nukta[ch]){ base = nukta[ch]; i++; next = word[i + 1] || ""; }
+          if (next === "्"){ out += base; i++; }
+          else if (matras[next]){ out += base + matras[next]; i++; }
+          else out += base + "a";
+        } else if (vowels[ch]) out += vowels[ch];
+        else if (matras[ch]) out += matras[ch];
+        else if (ch === "ं" || ch === "ँ") out += "n";
+        else if (ch === "ः") out += "h";
+      }
+      if (out.length > 3 && /[^aeiou]a$/.test(out)) out = out.slice(0, -1);
+      return out;
+    }
+    function romanizeVoiceText(text){
+      var out = String(text || "");
+      for (var i = 0; i < VOICE_ROMAN_MAP.length; i++){
+        out = out.split(VOICE_ROMAN_MAP[i][0]).join(" " + VOICE_ROMAN_MAP[i][1] + " ");
+      }
+      out = out.replace(/[\u0900-\u097F]+/g, function(word){ return transliterateDevanagari(word); });
+      return out.replace(/\s+/g, " ").trim().toLowerCase();
+    }
     function handleVoiceCommand(raw){
-      var spoken = String(raw || "").trim();
+      var spoken = romanizeVoiceText(raw);
       if (!spoken) return;
       var normalized = spoken.toLowerCase().replace(/[।.!?,]/g, " ").replace(/\s+/g, " ").trim();
       if (/^(professor|प्रोफेसर|सर|sir)\s+/.test(normalized)){
@@ -1175,9 +1308,9 @@
         recognition.onresult = function(event){
           var interim = "";
           for (var i = event.resultIndex; i < event.results.length; i++){
-            var transcript = event.results[i][0].transcript || "";
-            if (event.results[i].isFinal) finalText += transcript;
-            else interim += transcript;
+            var transcript = romanizeVoiceText(event.results[i][0].transcript || "");
+            if (event.results[i].isFinal) finalText += transcript + " ";
+            else interim += transcript + " ";
           }
           $("askInput").value = (finalText || interim).trim();
         };
