@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist aur Surprise Revision." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision aur Viva Practice." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -798,6 +798,28 @@
       </div>
     </section>
 
+    <!-- VIVA PRACTICE (Phase 4) -->
+    <section class="tests" id="vivaSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Viva Practice</span>
+        <h2>🎤 Viva Practice — 60 Second Mein Bolo</h2>
+        <p class="sub">Notes se ek topic aayega — 60 second mein zor se definition, example aur important points bolo, jaise asal viva mein. Phir notes ke key points dekh kar khud rate karo: confident, aadha yaad, ya bhool gaya. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="vivaCount">Viva attempts: 0</span><span class="chip" id="vivaTimer">⏱ 60 second</span></div>
+        <div id="vivaBody"><p class="dash-empty">🎤 button dabao — ek viva topic aayega, timer shuru ho jayega.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="vivaStartBtn" type="button">🎤 Viva topic lao</button>
+          <button class="btn" id="vivaRevealBtn" type="button" disabled>👁 Key points dekho</button>
+          <button class="btn" id="vivaAskBtn" type="button" disabled>🎓 Professor se samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="vivaConfBtn" type="button" disabled>✓ Confident</button>
+          <button class="btn" id="vivaHalfBtn" type="button" disabled>◐ Aadha yaad</button>
+          <button class="btn" id="vivaForgotBtn" type="button" disabled>↻ Bhool gaya</button>
+        </div>
+        <p class="study-cal-note" id="vivaStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -917,7 +939,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice live</span>
     </footer>
 
     <script>
@@ -2109,6 +2131,14 @@
         updateVoiceStatus("<b>Surprise topic aa gaya.</b> Pehle khud yaad karo, phir professor se samjhao.");
         return;
       }
+      if (/^(viva practice|viva shuru karo|viva topic lao|oral practice)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb10 = $("menuBtn"); if (mb10) mb10.textContent = "🎓 Class Mode";
+        startViva();
+        var vs = $("vivaSection"); if (vs) vs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Viva topic aa gaya.</b> 60 second mein zor se bolo.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2855,7 +2885,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -3718,6 +3748,82 @@
       var seen = surpriseSeen();
       if (seen.indexOf(c.id) === -1){ seen.push(c.id); try { localStorage.setItem("professorSurprise", JSON.stringify(seen)); } catch (e){} }
       renderSurpriseCount();
+
+    /* ---------- viva practice: 60s oral recall, self-rate (offline) ---------- */
+    var vivaIdx = -1, vivaTimerId = null, vivaLeft = 60, vivaRevealed = false, vivaRated = false;
+    function vivaState(){
+      try { var v = JSON.parse(localStorage.getItem("professorViva") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderVivaCount(){
+      var chip = $("vivaCount"); if (!chip) return;
+      var v = vivaState();
+      chip.textContent = "Viva attempts: " + (v.total || 0) + " · ✓ confident " + (v.confident || 0) + " · ◐ aadha " + (v.half || 0) + " · ↻ bhool gaya " + (v.forgot || 0);
+    }
+    function stopVivaTimer(){ if (vivaTimerId){ clearInterval(vivaTimerId); vivaTimerId = null; } }
+    function vivaSetButtons(){
+      var has = vivaIdx >= 0 && !!CHUNKS[vivaIdx];
+      if ($("vivaRevealBtn")) $("vivaRevealBtn").disabled = !has || vivaRevealed;
+      if ($("vivaAskBtn")) $("vivaAskBtn").disabled = !has;
+      ["vivaConfBtn","vivaHalfBtn","vivaForgotBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !vivaRevealed || vivaRated; });
+    }
+    function startViva(){
+      var body = $("vivaBody"); if (!body) return;
+      stopVivaTimer();
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue — viva topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== vivaIdx; });
+      if (!pool.length) pool = [0];
+      vivaIdx = pool[Math.floor(Math.random() * pool.length)];
+      vivaLeft = 60; vivaRevealed = false; vivaRated = false;
+      var c = CHUNKS[vivaIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">Zor se bolo: iski definition kya hai, ek example do, aur sabse important points batao.</p>' +
+        '<p class="term-src">' + escapeHTML(String(c.unit || "")) + (c.page ? " · page " + c.page : "") + '</p>';
+      var t = $("vivaTimer"); if (t) t.textContent = "⏱ 60 second";
+      var st = $("vivaStatus"); if (st) st.textContent = "Timer chal raha hai — pehle khud bolo, phir key points dekho.";
+      vivaSetButtons();
+      vivaTimerId = setInterval(function(){
+        vivaLeft--;
+        var tt = $("vivaTimer"); if (tt) tt.textContent = "⏱ " + Math.max(0, vivaLeft) + " second";
+        if (vivaLeft <= 0){ stopVivaTimer(); var s2 = $("vivaStatus"); if (s2) s2.textContent = "Samay khatm! Ab key points dekh kar khud rate karo."; }
+      }, 1000);
+    }
+    function revealViva(){
+      var c = CHUNKS[vivaIdx]; if (!c) return;
+      stopVivaTimer(); vivaRevealed = true;
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var points = sentences.slice(0, 3).join(" ").trim();
+      var body = $("vivaBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(points) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " · page " + c.page : "") + ' · ' + escapeHTML(String(c.file || "")) + '</p>';
+      var st = $("vivaStatus"); if (st) st.textContent = "Key points notes se hain — ab sach mein rate karo, phir agla topic lao.";
+      vivaSetButtons();
+    }
+    function rateViva(kind){
+      var c = CHUNKS[vivaIdx]; if (!c || !vivaRevealed || vivaRated) return;
+      vivaRated = true;
+      var v = vivaState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, d: dayKey() };
+      try { localStorage.setItem("professorViva", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderVivaCount(); vivaSetButtons();
+      var st = $("vivaStatus");
+      if (st) st.textContent = kind === "confident" ? "✓ Confident mark ho gaya. Agla viva topic lao." : (kind === "half" ? "◐ Aadha yaad mark ho gaya — key points ek baar aur padh lo." : "↻ Bhool gaya mark ho gaya — professor se samajh kar dobara try karo.");
+    }
+    if ($("vivaStartBtn")) $("vivaStartBtn").addEventListener("click", startViva);
+    if ($("vivaRevealBtn")) $("vivaRevealBtn").addEventListener("click", revealViva);
+    if ($("vivaConfBtn")) $("vivaConfBtn").addEventListener("click", function(){ rateViva("confident"); });
+    if ($("vivaHalfBtn")) $("vivaHalfBtn").addEventListener("click", function(){ rateViva("half"); });
+    if ($("vivaForgotBtn")) $("vivaForgotBtn").addEventListener("click", function(){ rateViva("forgot"); });
+    if ($("vivaAskBtn")) $("vivaAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[vivaIdx]; if (!c) return;
+      stopVivaTimer();
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderVivaCount();
       var askBtn = $("surpriseAskBtn"); if (askBtn) askBtn.disabled = false;
       var st = $("surpriseStatus"); if (st) st.textContent = "Pehle khud yaad karo — phir professor se samjhao ya agla random topic lao.";
     }
