@@ -371,6 +371,11 @@
       .unit-fill{ display:block; height:100%; background:var(--amber-bright); border-radius:7px; }
       .dash-weak{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
       .dash-empty{ color:var(--muted); margin:10px 0 2px; }
+      .study-cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin:10px 0 4px; max-width:520px; }
+      .study-day{ aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:9px; border:1px solid var(--line); background:var(--panel-2); color:var(--muted); font-size:13px; font-weight:800; }
+      .study-day.done{ background:var(--amber-bright); border-color:var(--amber-bright); color:#1a1200; }
+      .study-day.today{ outline:2px solid var(--amber-bright); outline-offset:1px; }
+      .study-cal-note{ font-size:13px; color:var(--muted); font-weight:700; margin:6px 0 2px; }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -667,7 +672,7 @@
       <div class="card">
         <span class="tag">Phase 4 · Progress</span>
         <h2>Progress Dashboard</h2>
-        <p class="sub">Quiz history, weak topics aur study streak — sab isi browser mein save hota hai, koi AI quota kharch nahi hota. Professor se sawal poochhne par lesson count aur streak bhi badhta hai.</p>
+        <p class="sub">Quiz history, weak topics, study streak aur pichhle 28 din ka study calendar — sab isi browser mein save hota hai, koi AI quota kharch nahi hota. Professor se sawal poochhne par lesson count aur streak bhi badhta hai.</p>
         <div id="dashBody"><p class="dash-empty">Progress load ho raha hai…</p></div>
       </div>
     </section>
@@ -1930,6 +1935,14 @@
         }
         return;
       }
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
+        renderProgressDashboard();
+        var ps = $("progressSection"); if (ps) ps.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Progress khul gaya.</b> Study calendar mein pichhle 28 din ki padhai dikh rahi hai.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2558,6 +2571,19 @@
         }
       } catch (e){}
     }
+    function studyCalendarHtml(p){
+      var days = {};
+      (p.studyDays || []).forEach(function(d){ days[d] = 1; });
+      var today = new Date(), cells = "", doneCount = 0;
+      for (var i = 27; i >= 0; i--){
+        var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        var key = dayKey(d), done = !!days[key];
+        if (done) doneCount++;
+        cells += '<span class="study-day' + (done ? " done" : "") + (i === 0 ? " today" : "") + '" title="' + key + (done ? " — padhai hui" : " — padhai nahi") + '">' + d.getDate() + '</span>';
+      }
+      return '<p><b>Study calendar</b> (pichhle 28 din)</p><div class="study-cal">' + cells + '</div>' +
+        '<p class="study-cal-note">Pichhle 28 din mein ' + doneCount + ' din padhai hui — peela din matlab us din lesson/quiz hua, ghera wala aaj hai.</p>';
+    }
     function renderProgressDashboard(p){
       var body = $("dashBody");
       if (!body) return;
@@ -2585,7 +2611,7 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + masteryHtml;
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + studyCalendarHtml(p) + masteryHtml;
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2614,7 +2640,7 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + masteryHtml;
+      body.innerHTML = html + studyCalendarHtml(p) + masteryHtml;
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
