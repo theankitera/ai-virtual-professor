@@ -386,6 +386,10 @@
       .focus-track{ height:14px; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); overflow:hidden; max-width:560px; }
       .focus-fill{ display:block; height:100%; width:0%; background:var(--amber-bright); border-radius:8px; transition:width .3s linear; }
       .focus-preset.active{ border-color:var(--amber-bright); background:var(--amber-soft); }
+      /* ---------- Aaj ka shabd (Phase 4) ---------- */
+      .term-word{ font-size:30px; font-weight:900; margin:10px 0 6px; }
+      .term-def{ font-size:16px; line-height:1.6; margin:0 0 8px; max-width:760px; }
+      .term-src{ color:var(--muted); font-size:13px; margin:0 0 6px; }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -713,6 +717,21 @@
       </div>
     </section>
 
+    <!-- AAJ KA SHABD (Phase 4) -->
+    <section class="tests" id="termSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Aaj ka Shabd</span>
+        <h2>📖 Aaj ka Shabd — Roz Ek Term</h2>
+        <p class="sub">Har din loaded notes se ek term apne aap chuna jata hai — sabke liye wahi, roz badalta hai. Definition notes se hi hai, source ke saath. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="termDate">Aaj ka shabd</span></div>
+        <div id="termBody"><p class="dash-empty">Shabd load ho raha hai…</p></div>
+        <div class="quiz-actions">
+          <button class="btn" id="termAskBtn" type="button">🎓 Professor se samjhao</button>
+          <button class="btn" id="termNextBtn" type="button">Agla shabd →</button>
+        </div>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -832,7 +851,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd live</span>
     </footer>
 
     <script>
@@ -1990,6 +2009,14 @@
       if (/^(focus timer band karo|focus band karo|timer band karo)$/.test(normalized)){
         pauseFocusTimer();
         updateVoiceStatus("<b>Focus timer ruk gaya.</b> Wapas shuru karne ke liye \u201cfocus timer shuru karo\u201d bolo.");
+        return;
+      }
+      if (/^(aaj ka shabd|term of the day|aaj ka term|shabd dikhao)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb6 = $("menuBtn"); if (mb6) mb6.textContent = "🎓 Class Mode";
+        renderTermOfDay();
+        var ts = $("termSection"); if (ts) ts.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Aaj ka shabd khul gaya.</b> Notes se roz ek naya term.");
         return;
       }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
@@ -3436,6 +3463,32 @@
       });
     }
     if ($("notesSearch")) $("notesSearch").addEventListener("input", renderNotesSearch);
+
+    /* ---------- aaj ka shabd: roz notes se ek term (offline) ---------- */
+    var termOffset = 0;
+    function termOfDayIndex(){
+      var key = dayKey(), h = 0;
+      for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      return CHUNKS.length ? (h + termOffset) % CHUNKS.length : 0;
+    }
+    function renderTermOfDay(){
+      var body = $("termBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue — shabd kal milega.</p>'; return; }
+      var c = CHUNKS[termOfDayIndex()];
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var def = sentences.slice(0, 2).join(" ").trim();
+      body.innerHTML = '<p class="term-word">' + escapeHTML(c.heading) + '</p>' +
+        '<p class="term-def">' + escapeHTML(def) + '</p>' +
+        '<p class="term-src">' + escapeHTML(c.unit || "") + (c.page ? " · page " + c.page : "") + ' · ' + escapeHTML(c.file || "") + '</p>';
+      var chip = $("termDate"); if (chip) chip.textContent = "Aaj: " + dayKey() + (termOffset ? " · agla shabd dekh rahe ho" : "");
+    }
+    if ($("termAskBtn")) $("termAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[termOfDayIndex()]; if (!c) return;
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    if ($("termNextBtn")) $("termNextBtn").addEventListener("click", function(){ termOffset++; renderTermOfDay(); });
+    renderTermOfDay();
 
     /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
     function lessonHistory(){
