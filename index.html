@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd aur Quick Revision Sheet." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet aur Revision Checklist." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -398,6 +398,16 @@
       .sheet-item b{ display:block; margin-bottom:3px; }
       .sheet-item p{ margin:0; font-size:14px; line-height:1.55; }
       .sheet-item span{ display:block; margin-top:5px; font-size:12px; color:var(--muted); }
+      /* ---------- Revision checklist (Phase 4) ---------- */
+      .check-track{ height:14px; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); overflow:hidden; max-width:560px; margin:10px 0 4px; }
+      .check-fill{ display:block; height:100%; width:0%; background:var(--amber-bright); border-radius:8px; transition:width .3s linear; }
+      .check-unit{ font-weight:800; margin:16px 0 8px; }
+      .check-list{ display:grid; gap:8px; }
+      .check-item{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:11px 14px; cursor:pointer; }
+      .check-item input{ width:22px; height:22px; margin-top:2px; flex:0 0 auto; accent-color:var(--amber-bright); }
+      .check-item b{ display:block; margin-bottom:2px; }
+      .check-item span{ color:var(--muted); font-size:13px; }
+      .check-item.done b{ text-decoration:line-through; opacity:.65; }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -756,6 +766,22 @@
       </div>
     </section>
 
+    <!-- REVISION CHECKLIST (Phase 4) -->
+    <section class="tests" id="checklistSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Revision Checklist</span>
+        <h2>✅ Revision Checklist — Topic Padh Liya, Tick Karo</h2>
+        <p class="sub">Loaded notes ke saare topics unit-wise checklist mein hain. Jo topic padh/revise kar liya, use tick kar do — progress isi browser mein save rehta hai aur exam se pehle saaf dikhega kya baaki hai. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="checklistCount">Checklist load ho rahi hai…</span></div>
+        <div class="check-track" aria-hidden="true"><span class="check-fill" id="checklistFill"></span></div>
+        <div class="quiz-actions">
+          <button class="btn" id="checklistResetBtn" type="button">↻ Checklist reset karo</button>
+        </div>
+        <p class="study-cal-note" id="checklistStatus" role="status"></p>
+        <div id="checklistBody"><p class="dash-empty">Checklist ban rahi hai…</p></div>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -875,7 +901,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist live</span>
     </footer>
 
     <script>
@@ -2051,6 +2077,14 @@
         updateVoiceStatus("<b>Quick Revision Sheet khul gayi.</b> Saare topics unit-wise ek jagah.");
         return;
       }
+      if (/^(revision checklist dikhao|revision checklist|checklist dikhao|checklist)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb8 = $("menuBtn"); if (mb8) mb8.textContent = "🎓 Class Mode";
+        renderChecklist();
+        var cs = $("checklistSection"); if (cs) cs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Revision Checklist khul gayi.</b> Jo topic padh liya, use tick kar do.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2797,7 +2831,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -3584,6 +3618,56 @@
     });
     renderRevisionSheet();
 
+    /* ---------- revision checklist: topic tick karo, progress save (offline) ---------- */
+    function checklistState(){
+      try { var s = JSON.parse(localStorage.getItem("professorChecklist") || "{}"); return (s && typeof s === "object") ? s : {}; } catch (e){ return {}; }
+    }
+    function renderChecklist(){
+      var body = $("checklistBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue — checklist abhi nahi ban sakti.</p>'; return; }
+      var done = checklistState();
+      var doneCount = CHUNKS.filter(function(c){ return !!done[c.id]; }).length;
+      var pct = CHUNKS.length ? Math.round(doneCount * 100 / CHUNKS.length) : 0;
+      var chip = $("checklistCount");
+      if (chip) chip.textContent = doneCount + " / " + CHUNKS.length + " topics revise ho gaye · " + pct + "%";
+      var fill = $("checklistFill");
+      if (fill) fill.style.width = pct + "%";
+      var html = "", lastUnit = null;
+      CHUNKS.forEach(function(c, i){
+        if (c.unit !== lastUnit){
+          if (lastUnit !== null) html += '</div>';
+          lastUnit = c.unit;
+          var unitChunks = CHUNKS.filter(function(x){ return x.unit === c.unit; });
+          var unitDone = unitChunks.filter(function(x){ return !!done[x.id]; }).length;
+          html += '<p class="check-unit">' + escapeHTML(c.unit || "Notes") + ' · ' + unitDone + '/' + unitChunks.length + '</p><div class="check-list">';
+        }
+        var isDone = !!done[c.id];
+        html += '<label class="check-item' + (isDone ? ' done' : '') + '">' +
+          '<input type="checkbox" data-check-idx="' + i + '"' + (isDone ? ' checked' : '') + ' aria-label="Revise ho gaya: ' + escapeHTML(c.heading) + '">' +
+          '<span><b>' + escapeHTML(c.heading) + '</b><span>' + escapeHTML(c.file || "") + (c.page ? " · page " + c.page : "") + '</span></span></label>';
+      });
+      if (lastUnit !== null) html += '</div>';
+      body.innerHTML = html;
+      body.querySelectorAll("[data-check-idx]").forEach(function(box){
+        box.addEventListener("change", function(){
+          var c = CHUNKS[parseInt(box.getAttribute("data-check-idx"), 10)];
+          if (!c) return;
+          var state = checklistState();
+          if (box.checked) state[c.id] = true; else delete state[c.id];
+          try { localStorage.setItem("professorChecklist", JSON.stringify(state)); } catch (e){}
+          var st = $("checklistStatus");
+          if (st) st.textContent = box.checked ? ("✓ " + c.heading + " revise mark ho gaya.") : (c.heading + " ka tick hat gaya — dobara padhna baaki hai.");
+          renderChecklist();
+        });
+      });
+    }
+    if ($("checklistResetBtn")) $("checklistResetBtn").addEventListener("click", function(){
+      try { localStorage.removeItem("professorChecklist"); } catch (e){}
+      var st = $("checklistStatus"); if (st) st.textContent = "Checklist reset ho gayi — saare tick hat gaye.";
+      renderChecklist();
+    });
+    renderChecklist();
+
     /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
     function lessonHistory(){
       try {
@@ -3700,7 +3784,7 @@
       function done(chunks){
         if (!chunks.length){ msg.className = "upload-msg err"; msg.textContent = "Is file se text nahi nikaal paya — koi aur file try karo."; return; }
         CHUNKS = CHUNKS.concat(chunks);
-        buildIndex(); renderNotes(); renderStats(null, null); if (typeof renderTopicBrowser === 'function') renderTopicBrowser(); if (typeof renderNotesSearch === 'function') renderNotesSearch();
+        buildIndex(); renderNotes(); renderStats(null, null); if (typeof renderTopicBrowser === 'function') renderTopicBrowser(); if (typeof renderNotesSearch === 'function') renderNotesSearch(); renderRevisionSheet(); renderChecklist();
         msg.className = "upload-msg ok";
         msg.textContent = "✓ " + chunks.length + " naye chunks add hue — ab in notes se bhi sawal pooch sakte ho.";
       }
