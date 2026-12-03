@@ -782,6 +782,22 @@
       </div>
     </section>
 
+    <!-- SURPRISE REVISION (Phase 4) -->
+    <section class="tests" id="surpriseSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Surprise Revision</span>
+        <h2>🎲 Surprise Revision — Random Topic</h2>
+        <p class="sub">Button dabao, notes se ek random topic aayega — pehle khud yaad karo, phir chaaho to professor se samjhao. Checklist mein jo topics tick nahi hue, unhe pehle chuna jata hai. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="surpriseCount">Abhi tak 0 surprise topics dekhe</span></div>
+        <div id="surpriseBody"><p class="dash-empty">🎲 button dabao — ek random topic revision ke liye aayega.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="surpriseBtn" type="button">🎲 Random topic lao</button>
+          <button class="btn" id="surpriseAskBtn" type="button" disabled>🎓 Professor se samjhao</button>
+        </div>
+        <p class="study-cal-note" id="surpriseStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -2083,6 +2099,14 @@
         renderChecklist();
         var cs = $("checklistSection"); if (cs) cs.scrollIntoView({ behavior: "smooth" });
         updateVoiceStatus("<b>Revision Checklist khul gayi.</b> Jo topic padh liya, use tick kar do.");
+        return;
+      }
+      if (/^(surprise topic|surprise revision|random topic|random topic lao|koi bhi topic)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb9 = $("menuBtn"); if (mb9) mb9.textContent = "🎓 Class Mode";
+        pickSurprise();
+        var sp = $("surpriseSection"); if (sp) sp.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Surprise topic aa gaya.</b> Pehle khud yaad karo, phir professor se samjhao.");
         return;
       }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
@@ -3667,6 +3691,43 @@
       renderChecklist();
     });
     renderChecklist();
+
+    /* ---------- surprise revision: random topic, unchecked pehle (offline) ---------- */
+    var surpriseIdx = -1;
+    function surpriseSeen(){
+      try { var v = JSON.parse(localStorage.getItem("professorSurprise") || "[]"); return Array.isArray(v) ? v : []; } catch (e){ return []; }
+    }
+    function renderSurpriseCount(){
+      var chip = $("surpriseCount");
+      if (chip) chip.textContent = "Abhi tak " + surpriseSeen().length + " surprise topics dekhe";
+    }
+    function pickSurprise(){
+      var body = $("surpriseBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue — surprise topic abhi nahi aa sakta.</p>'; return; }
+      var done = checklistState();
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return !done[CHUNKS[i].id] && i !== surpriseIdx; });
+      if (!pool.length) pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== surpriseIdx; });
+      if (!pool.length) pool = [0];
+      surpriseIdx = pool[Math.floor(Math.random() * pool.length)];
+      var c = CHUNKS[surpriseIdx];
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var hint = sentences.slice(0, 1).join(" ").trim();
+      body.innerHTML = '<p class="term-word">' + escapeHTML(c.heading) + '</p>' +
+        '<p class="term-def">' + escapeHTML(hint) + '</p>' +
+        '<p class="term-src">' + escapeHTML(c.unit || "") + (c.page ? " · page " + c.page : "") + ' · ' + escapeHTML(c.file || "") + '</p>';
+      var seen = surpriseSeen();
+      if (seen.indexOf(c.id) === -1){ seen.push(c.id); try { localStorage.setItem("professorSurprise", JSON.stringify(seen)); } catch (e){} }
+      renderSurpriseCount();
+      var askBtn = $("surpriseAskBtn"); if (askBtn) askBtn.disabled = false;
+      var st = $("surpriseStatus"); if (st) st.textContent = "Pehle khud yaad karo — phir professor se samjhao ya agla random topic lao.";
+    }
+    if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
+    if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[surpriseIdx]; if (!c) return;
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderSurpriseCount();
 
     /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
     function lessonHistory(){
