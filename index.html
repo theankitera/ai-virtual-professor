@@ -391,6 +391,13 @@
       .term-word{ font-size:30px; font-weight:900; margin:10px 0 6px; }
       .term-def{ font-size:16px; line-height:1.6; margin:0 0 8px; max-width:760px; }
       .term-src{ color:var(--muted); font-size:13px; margin:0 0 6px; }
+      /* ---------- Quick revision sheet (Phase 4) ---------- */
+      .sheet-unit{ font-weight:800; margin:16px 0 8px; }
+      .sheet-list{ display:grid; gap:8px; }
+      .sheet-item{ background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:11px 14px; }
+      .sheet-item b{ display:block; margin-bottom:3px; }
+      .sheet-item p{ margin:0; font-size:14px; line-height:1.55; }
+      .sheet-item span{ display:block; margin-top:5px; font-size:12px; color:var(--muted); }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -733,6 +740,22 @@
       </div>
     </section>
 
+    <!-- QUICK REVISION SHEET (Phase 4) -->
+    <section class="tests" id="sheetSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Revision Sheet</span>
+        <h2>🗒️ Quick Revision Sheet — Saare Topics Ek Jagah</h2>
+        <p class="sub">Loaded notes ke saare topics unit-wise, har topic ki pehli line aur source ke saath — exam se pehle ek nazar mein poora revision. TXT download ya copy karke kahin bhi le jao. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="sheetCount">Topics load ho rahe hain…</span></div>
+        <div class="quiz-actions">
+          <button class="btn" id="sheetDownloadBtn" type="button">⬇ Sheet download karo (TXT)</button>
+          <button class="btn" id="sheetCopyBtn" type="button">⧉ Sheet copy karo</button>
+        </div>
+        <p class="study-cal-note" id="sheetStatus" role="status"></p>
+        <div id="sheetBody"><p class="dash-empty">Revision sheet ban rahi hai…</p></div>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -852,7 +875,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet live</span>
     </footer>
 
     <script>
@@ -2018,6 +2041,14 @@
         renderTermOfDay();
         var ts = $("termSection"); if (ts) ts.scrollIntoView({ behavior: "smooth" });
         updateVoiceStatus("<b>Aaj ka shabd khul gaya.</b> Notes se roz ek naya term.");
+        return;
+      }
+      if (/^(revision sheet dikhao|revision sheet|quick revision|cheat sheet dikhao|sheet dikhao)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb7 = $("menuBtn"); if (mb7) mb7.textContent = "🎓 Class Mode";
+        renderRevisionSheet();
+        var ss = $("sheetSection"); if (ss) ss.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Quick Revision Sheet khul gayi.</b> Saare topics unit-wise ek jagah.");
         return;
       }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
@@ -3490,6 +3521,68 @@
     });
     if ($("termNextBtn")) $("termNextBtn").addEventListener("click", function(){ termOffset++; renderTermOfDay(); });
     renderTermOfDay();
+
+    /* ---------- quick revision sheet: saare topics unit-wise (offline) ---------- */
+    function sheetFirstLine(c){
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      return sentences.slice(0, 1).join(" ").trim();
+    }
+    function revisionSheetText(){
+      var lines = ["AI Virtual Professor — Quick Revision Sheet",
+        "my-ai-professor.vercel.app · " + new Date().toLocaleDateString("en-IN"), ""];
+      var lastUnit = null;
+      CHUNKS.forEach(function(c){
+        if (c.unit !== lastUnit){ lastUnit = c.unit; lines.push("== " + (c.unit || "Notes") + " ==", ""); }
+        lines.push("• " + c.heading);
+        lines.push("  " + sheetFirstLine(c));
+        lines.push("  Source: " + (c.file || "") + (c.page ? " · page " + c.page : ""), "");
+      });
+      return lines.join("\n");
+    }
+    function renderRevisionSheet(){
+      var body = $("sheetBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue — sheet abhi nahi ban sakti.</p>'; return; }
+      var units = {};
+      CHUNKS.forEach(function(c){ units[c.unit || "Notes"] = true; });
+      var chip = $("sheetCount");
+      if (chip) chip.textContent = CHUNKS.length + " topics · " + Object.keys(units).length + " units";
+      var html = "", lastUnit = null;
+      CHUNKS.forEach(function(c){
+        if (c.unit !== lastUnit){
+          if (lastUnit !== null) html += '</div>';
+          lastUnit = c.unit;
+          html += '<p class="sheet-unit">' + escapeHTML(c.unit || "Notes") + '</p><div class="sheet-list">';
+        }
+        html += '<div class="sheet-item"><b>' + escapeHTML(c.heading) + '</b><p>' + escapeHTML(sheetFirstLine(c)) + '</p>' +
+          '<span>' + escapeHTML(c.file || "") + (c.page ? " · page " + c.page : "") + '</span></div>';
+      });
+      if (lastUnit !== null) html += '</div>';
+      body.innerHTML = html;
+    }
+    if ($("sheetDownloadBtn")) $("sheetDownloadBtn").addEventListener("click", function(){
+      var blob = new Blob([revisionSheetText()], { type: "text/plain;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "professor-revision-sheet.txt";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+      var st = $("sheetStatus"); if (st) st.textContent = "Revision sheet download ho gayi — TXT file save ho gayi hai.";
+    });
+    if ($("sheetCopyBtn")) $("sheetCopyBtn").addEventListener("click", function(){
+      var text = revisionSheetText(), st = $("sheetStatus");
+      function done(){ if (st) st.textContent = "Revision sheet copy ho gayi — jahan chaaho paste kar do."; }
+      function fail(){ if (st) st.textContent = "Copy nahi ho paya — TXT download kar lo."; }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, fail);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy") ? done() : fail(); } catch (e){ fail(); }
+        ta.remove();
+      }
+    });
+    renderRevisionSheet();
 
     /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
     function lessonHistory(){
