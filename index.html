@@ -643,17 +643,19 @@
       <div class="card">
         <span class="tag">Phase 4 · Practice</span>
         <h2>Quiz — Notes se 5 Sawal</h2>
-        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai. Exam mode mein 10 sawal 5 minute mein karne hain — samay khatm hote hi result aa jayega. Weak-topic practice mein sirf tumhare galat/weak sawal dobara aate hain, aur uska score normal quiz ke best score mein mix nahi hota.</p>
+        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai. Exam mode mein 10 sawal 5 minute mein karne hain — samay khatm hote hi result aa jayega. Weak-topic practice mein sirf tumhare galat/weak sawal dobara aate hain, aur uska score normal quiz ke best score mein mix nahi hota. Daily Challenge mein roz ek naya sawal milta hai — roz karne se streak banta hai.</p>
         <div class="quiz-meta">
           <span class="chip" id="quizBest">Best score: abhi koi attempt nahi</span>
           <span class="chip" id="quizAttempts">Attempts: 0</span>
           <span class="chip" id="examBest">Exam mode: 10 sawal · 5 minute</span>
+          <span class="chip" id="dailyChip">🌅 Daily Challenge: aaj ka sawal baaki hai</span>
         </div>
         <div id="quizBody">
           <div class="quiz-actions" style="margin-top:0">
             <button class="btn" id="quizStartBtn" type="button">▶ Quiz shuru karo (5 sawal)</button>
             <button class="btn" id="examStartBtn" type="button">⏱ Exam mode (10 sawal · 5 minute)</button>
             <button class="btn" id="practiceStartBtn" type="button">🎯 Weak-topic practice</button>
+            <button class="btn" id="dailyStartBtn" type="button">🌅 Daily Challenge (1 sawal)</button>
           </div>
         </div>
         <div class="mistakes" id="mistakeNotebook"></div>
@@ -1916,6 +1918,18 @@
         }
         return;
       }
+      if (/^(daily challenge karo|daily challenge|aaj ka sawal|aaj ka challenge)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb3 = $("menuBtn"); if (mb3) mb3.textContent = "🎓 Class Mode";
+        if (startDaily()){
+          var qs3 = $("quizSection"); if (qs3) qs3.scrollIntoView({ behavior: "smooth" });
+          updateVoiceStatus("<b>Daily Challenge shuru.</b> Aaj ka ek sawal — dhyaan se jawab do!");
+        } else {
+          var qs4 = $("quizSection"); if (qs4) qs4.scrollIntoView({ behavior: "smooth" });
+          updateVoiceStatus("<b>Aaj ka Daily Challenge ho chuka hai.</b> Kal naya sawal milega.");
+        }
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2651,6 +2665,47 @@
       renderQuizQuestion();
       return true;
     }
+    function dailyState(){
+      try { var d = JSON.parse(localStorage.getItem("professorDailyChallenge") || "{}"); return (d && typeof d === "object") ? d : {}; } catch (e){ return {}; }
+    }
+    function dailyQuestion(){
+      var key = dayKey(), h = 0;
+      for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      return QUIZ_BANK[h % QUIZ_BANK.length];
+    }
+    function dailyStreak(){
+      var days = (dailyState().days) || {};
+      var cursor = new Date();
+      if (!days[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+      var streak = 0;
+      while (days[dayKey(cursor)]){ streak++; cursor.setDate(cursor.getDate() - 1); }
+      return streak;
+    }
+    function renderDailyChip(){
+      var chip = $("dailyChip"); if (!chip) return;
+      var days = (dailyState().days) || {}, today = days[dayKey()];
+      var streak = dailyStreak();
+      chip.textContent = today
+        ? "🌅 Daily Challenge: aaj ho gaya " + (today.correct ? "✓ sahi" : "✗ galat") + " · streak " + streak + " din"
+        : "🌅 Daily Challenge: aaj ka sawal baaki hai" + (streak ? " · streak " + streak + " din" : "");
+      var btn = $("dailyStartBtn");
+      if (btn) btn.textContent = today ? "🌅 Daily Challenge (aaj ho gaya ✓)" : "🌅 Daily Challenge (1 sawal)";
+    }
+    function startDaily(){
+      var days = (dailyState().days) || {}, today = days[dayKey()];
+      if (today){
+        $("quizBody").innerHTML = '<p class="dash-empty">🌅 Aaj ka Daily Challenge ho chuka hai — jawab ' +
+          (today.correct ? "sahi tha ✓" : "galat tha ✗") + ' (Topic: ' + escapeHTML(today.topic || "") + '). Streak: ' +
+          dailyStreak() + ' din. Kal naya sawal milega — tab tak normal quiz ya weak-topic practice karo.</p>' +
+          '<div class="quiz-actions"><button type="button" class="btn" id="dailyNormalBtn">▶ Normal quiz (5 sawal)</button></div>';
+        var nb = $("dailyNormalBtn"); if (nb) nb.addEventListener("click", startQuiz);
+        return false;
+      }
+      clearExamTimer();
+      quizState = { questions: [dailyQuestion()], index: 0, score: 0, weak: [], answered: false, mode: "daily" };
+      renderQuizQuestion();
+      return true;
+    }
     function updateExamTimer(){
       var s = quizState;
       if (!s || s.mode !== "exam") return;
@@ -2716,8 +2771,16 @@
       clearExamTimer();
       var isExam = s.mode === "exam";
       var isPractice = s.mode === "practice";
+      var isDaily = s.mode === "daily";
       var p = markStudyDay(quizProgress());
-      if (isPractice){
+      if (isDaily){
+        var ds = dailyState();
+        ds.days = (ds.days && typeof ds.days === "object") ? ds.days : {};
+        ds.days[dayKey()] = { correct: s.score > 0, topic: s.questions[0] ? s.questions[0].topic : "" };
+        var keys = Object.keys(ds.days).sort();
+        keys.slice(0, Math.max(0, keys.length - 90)).forEach(function(k){ delete ds.days[k]; });
+        try { localStorage.setItem("professorDailyChallenge", JSON.stringify(ds)); } catch (e){}
+      } else if (isPractice){
         /* Practice score normal quiz/exam ke best-history mein mix nahi hota;
            sahi sawal mistake notebook se answerQuiz mein hi hat jata hai. */
       } else if (isExam){
@@ -2732,7 +2795,7 @@
         p.history.push({ d: dayKey(), score: s.score, total: s.questions.length, weak: s.weak.slice() });
         p.history = p.history.slice(-30);
       }
-      if (!isPractice){
+      if (!isPractice && !isDaily){
         p.totalCorrect = (p.totalCorrect || 0) + s.score;
         p.totalQuestions = (p.totalQuestions || 0) + s.questions.length;
         p.weakCounts = p.weakCounts || {};
@@ -2744,20 +2807,24 @@
       var msg = ratio === 1 ? "Perfect! Saare concepts clear hain." :
         ratio >= 0.6 ? "Achha hai — neeche wale topics ek baar notes mein dobara dekh lo." :
         "Koi baat nahi — neeche wale topics professor se poochh kar phir try karo.";
+      renderDailyChip();
       $("quizBody").innerHTML = '<div class="quiz-progress"><i style="width:100%"></i></div>' +
-        '<p class="quiz-score">' + (isExam ? "Exam score: " : isPractice ? "Practice score: " : "Score: ") + s.score + ' / ' + s.questions.length + '</p>' +
+        '<p class="quiz-score">' + (isExam ? "Exam score: " : isPractice ? "Practice score: " : isDaily ? "🌅 Daily Challenge: " : "Score: ") + s.score + ' / ' + s.questions.length + '</p>' +
+        (isDaily ? '<p>Streak: <b>' + dailyStreak() + ' din</b> — kal phir ek naya sawal milega, streak todna mat!</p>' : '') +
         (s.timedOut ? '<p>⏱ Samay khatm ho gaya — bache hue sawal galat maane gaye hain.</p>' : '') + '<p>' + msg + '</p>' +
         (s.weak.length ? '<p><b>Weak topics:</b> ' + escapeHTML(s.weak.join(", ")) + '</p>' : '') +
-        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">' + (isExam ? "↻ Phir se exam do" : isPractice ? "🎯 Phir se practice karo" : "↻ Phir se quiz karo") + '</button>' +
-        (isExam || isPractice ? '<button type="button" class="btn" id="quizNormalBtn">▶ Normal quiz (5 sawal)</button>' : '<button type="button" class="btn" id="quizNormalBtn">⏱ Exam mode (10 sawal)</button>') + '</div>';
-      $("quizAgainBtn").addEventListener("click", isExam ? startExam : isPractice ? startPractice : startQuiz);
-      $("quizNormalBtn").addEventListener("click", isExam || isPractice ? startQuiz : startExam);
+        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">' + (isExam ? "↻ Phir se exam do" : isPractice ? "🎯 Phir se practice karo" : isDaily ? "🎯 Weak-topic practice" : "↻ Phir se quiz karo") + '</button>' +
+        (isExam || isPractice || isDaily ? '<button type="button" class="btn" id="quizNormalBtn">▶ Normal quiz (5 sawal)</button>' : '<button type="button" class="btn" id="quizNormalBtn">⏱ Exam mode (10 sawal)</button>') + '</div>';
+      $("quizAgainBtn").addEventListener("click", isExam ? startExam : isPractice || isDaily ? startPractice : startQuiz);
+      $("quizNormalBtn").addEventListener("click", isExam || isPractice || isDaily ? startQuiz : startExam);
       quizState = null;
     }
     $("quizStartBtn").addEventListener("click", startQuiz);
     $("examStartBtn").addEventListener("click", startExam);
     if ($("practiceStartBtn")) $("practiceStartBtn").addEventListener("click", startPractice);
+    if ($("dailyStartBtn")) $("dailyStartBtn").addEventListener("click", startDaily);
     renderQuizProgress();
+    renderDailyChip();
     renderMistakes();
 
 
