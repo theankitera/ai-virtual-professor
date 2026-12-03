@@ -1971,7 +1971,7 @@
         }
         return;
       }
-      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge|progress backup|backup dikhao)$/.test(normalized)){
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge|progress backup|backup dikhao|exam countdown|exam kitne din bache)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
         renderProgressDashboard();
@@ -2697,7 +2697,48 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus"];
+
+    function examCountdownHtml(){
+      var saved = "";
+      try { saved = localStorage.getItem("professorExamDate") || ""; } catch (e){}
+      var head = '<p><b>📅 Exam countdown</b></p>';
+      var form = '<div class="quiz-actions"><input type="date" id="examDateInput" value="' + escapeHTML(saved) + '" aria-label="Exam date">' +
+        '<button type="button" class="btn" id="examDateSaveBtn">Date save karo</button>' +
+        (saved ? '<button type="button" class="btn" id="examDateClearBtn">Hatao</button>' : '') + '</div>';
+      if (!saved) return head + '<p class="study-cal-note">Exam ki date set karo — kitne din bache hain aur roz kitna revise karna hai, professor yahan batayega.</p>' + form;
+      var parts = saved.split("-").map(Number);
+      var target = new Date(parts[0], parts[1] - 1, parts[2]);
+      var now = new Date();
+      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var days = Math.round((target - today) / 86400000);
+      var msg;
+      if (days < 0) msg = "Exam date nikal gayi (" + saved + ") — nayi date set karo.";
+      else if (days === 0) msg = "Aaj hi exam hai (" + saved + ") — all the best! Sirf weak topics aur flashcards jaldi revise karo.";
+      else if (days === 1) msg = "Kal exam hai (" + saved + ") — aaj sirf revision: flashcards + weak topics.";
+      else {
+        var total = (typeof CHUNKS !== "undefined" ? CHUNKS.length : 0), known = 0;
+        try { known = Object.keys((JSON.parse(localStorage.getItem("professorFlashcards") || "{}").known) || {}).length; } catch (e2){}
+        var left = Math.max(0, total - known);
+        var perDay = left ? Math.ceil(left / days) : 0;
+        msg = "Exam mein <b>" + days + " din</b> bache hain (" + saved + ")." +
+          (left ? " Notes ke " + left + " topics abhi pakke nahi hain — roz lagbhag <b>" + perDay + " topics</b> revise karo to exam tak poora ho jayega." : " Saare topics pakke hain — bas revision banaye rakho.");
+      }
+      return head + '<p class="study-cal-note">' + msg + '</p>' + form;
+    }
+    function bindExamCountdown(){
+      var save = $("examDateSaveBtn"), clear = $("examDateClearBtn"), input = $("examDateInput");
+      if (save && input) save.addEventListener("click", function(){
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(input.value || "")) return;
+        try { localStorage.setItem("professorExamDate", input.value); } catch (e){}
+        renderProgressDashboard();
+      });
+      if (clear) clear.addEventListener("click", function(){
+        try { localStorage.removeItem("professorExamDate"); } catch (e){}
+        renderProgressDashboard();
+      });
+    }
+
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -2772,8 +2813,8 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
-        bindNextBadge(); bindBackup();
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
+        bindNextBadge(); bindBackup(); bindExamCountdown();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2802,8 +2843,8 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
-      bindNextBadge(); bindBackup();
+      body.innerHTML = html + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
+      bindNextBadge(); bindBackup(); bindExamCountdown();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
