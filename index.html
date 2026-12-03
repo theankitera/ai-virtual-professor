@@ -2589,6 +2589,22 @@
       return '<p><b>Study calendar</b> (pichhle 28 din)</p><div class="study-cal">' + cells + '</div>' +
         '<p class="study-cal-note">Pichhle 28 din mein ' + doneCount + ' din padhai hui — peela din matlab us din lesson/quiz hua, ghera wala aaj hai.</p>';
     }
+    function weeklyGoalHtml(p){
+      var days = {};
+      (p.studyDays || []).forEach(function(d){ days[d] = 1; });
+      var today = new Date(), done = 0;
+      for (var i = 6; i >= 0; i--){
+        var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        if (days[dayKey(d)]) done++;
+      }
+      var goal = 5, pct = Math.min(100, Math.round(done / goal * 100));
+      var msg = done >= goal ? "Weekly goal poora ho gaya 🎉" : "Goal tak " + (goal - done) + " din aur padhai karo";
+      return '<p><b>🎯 Weekly study goal</b> (pichhle 7 din mein ' + goal + ' din padhai)</p>' +
+        '<div class="unit-row"><span>' + done + '/' + goal + ' din</span>' +
+        '<span class="unit-track"><i class="unit-fill" style="width:' + pct + '%"></i></span>' +
+        '<span>' + pct + '%</span></div>' +
+        '<p class="study-cal-note">' + msg + ' — lesson, quiz, exam, practice ya daily challenge, kuch bhi us din ko count karta hai.</p>';
+    }
     function achievementsHtml(p){
       var known = 0, examAttempts = 0, dailyDone = 0, marks = 0;
       try { known = Object.keys((JSON.parse(localStorage.getItem("professorFlashcards") || "{}").known) || {}).length; } catch (e){}
@@ -2640,7 +2656,7 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2669,7 +2685,7 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
+      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
