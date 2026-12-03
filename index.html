@@ -347,6 +347,12 @@
       .quiz-feedback{ margin-top:14px; padding:13px 16px; border-radius:11px; background:var(--amber-soft); color:var(--ink); }
       .quiz-feedback b{ display:block; margin-bottom:3px; }
       .quiz-feedback .src{ display:block; margin-top:7px; font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .mistakes{ margin-top:18px; border-top:1px dashed var(--line,#d8dee9); padding-top:14px; }
+      .mistakes h3{ margin:0 0 6px; font-size:17px; }
+      .mistake-item{ padding:11px 14px; border-radius:11px; background:var(--amber-soft); margin:9px 0; }
+      .mistake-item b.q{ display:block; margin-bottom:4px; }
+      .mistake-item .src{ display:block; margin-top:6px; font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .mistake-item .btn{ margin-top:8px; }
       .quiz-actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; align-items:center; }
       .quiz-score{ font-size:30px; font-weight:800; margin:6px 0; }
       .exam-timer{ display:inline-block; margin-left:10px; padding:2px 10px; border-radius:999px; background:var(--amber-soft); color:var(--ink); font-weight:800; }
@@ -641,6 +647,7 @@
             <button class="btn" id="examStartBtn" type="button">⏱ Exam mode (10 sawal · 5 minute)</button>
           </div>
         </div>
+        <div class="mistakes" id="mistakeNotebook"></div>
       </div>
     </section>
 
@@ -2402,6 +2409,52 @@
     function examProgress(){
       try { return JSON.parse(localStorage.getItem("professorExamProgress") || "{}"); } catch (e){ return {}; }
     }
+    function mistakeList(){
+      try { var m = JSON.parse(localStorage.getItem("professorMistakes") || "[]"); return Array.isArray(m) ? m : []; } catch (e){ return []; }
+    }
+    function saveMistakes(m){
+      try { localStorage.setItem("professorMistakes", JSON.stringify(m.slice(0, 20))); } catch (e){}
+    }
+    function recordMistake(item, chosenText){
+      var m = mistakeList();
+      var found = null;
+      m.forEach(function(x){ if (x.q === item.q) found = x; });
+      if (found){ found.count = (found.count || 1) + 1; found.chosen = chosenText; found.d = dayKey(); }
+      else m.unshift({ q: item.q, topic: item.topic, correct: item.options[item.answer], chosen: chosenText,
+        why: item.why, source: item.source, d: dayKey(), count: 1 });
+      saveMistakes(m); renderMistakes();
+    }
+    function clearMistake(q){
+      saveMistakes(mistakeList().filter(function(x){ return x.q !== q; }));
+      renderMistakes();
+    }
+    function renderMistakes(){
+      var box = $("mistakeNotebook"); if (!box) return;
+      var m = mistakeList();
+      var html = '<h3>📕 Mistake Notebook — galat sawal (' + m.length + ')</h3>';
+      if (!m.length){
+        html += '<p class="sub">Abhi koi galat sawal nahi hai. Quiz ya exam mein jo sawal galat hoga, wo yahan sahi jawab aur explanation ke saath save ho jayega — aur wahi sawal sahi karne par khud hat jayega.</p>';
+      } else {
+        m.forEach(function(x, i){
+          html += '<div class="mistake-item"><b class="q">' + escapeHTML(x.topic) + ': ' + escapeHTML(x.q) + '</b>' +
+            '✓ Sahi jawab: <b>' + escapeHTML(x.correct) + '</b><br>' +
+            (x.chosen ? '✗ Tumhara jawab: ' + escapeHTML(x.chosen) : '⏱ Samay khatm — jawab nahi diya') +
+            ((x.count || 1) > 1 ? ' · ' + x.count + ' baar galat' : '') + '<br>' + escapeHTML(x.why) +
+            '<span class="src">Source: DBMS_Notes.pdf · ' + escapeHTML(x.source) + ' · ' + escapeHTML(x.d || "") + '</span>' +
+            '<button type="button" class="btn" data-mistake="' + i + '">✓ Samajh gaya — hatao</button></div>';
+        });
+        html += '<div class="quiz-actions"><button type="button" class="btn" id="mistakeClearBtn">Notebook saaf karo</button></div>';
+      }
+      box.innerHTML = html;
+      box.querySelectorAll("[data-mistake]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var item = mistakeList()[parseInt(btn.getAttribute("data-mistake"), 10)];
+          if (item) clearMistake(item.q);
+        });
+      });
+      var clearBtn = $("mistakeClearBtn");
+      if (clearBtn) clearBtn.addEventListener("click", function(){ saveMistakes([]); renderMistakes(); });
+    }
     function renderQuizProgress(){
       var p = quizProgress();
       var ex = examProgress(), exChip = $("examBest");
@@ -2547,6 +2600,7 @@
       var from = s.answered ? s.index + 1 : s.index;
       for (var i = from; i < s.questions.length; i++){
         if (s.weak.indexOf(s.questions[i].topic) === -1) s.weak.push(s.questions[i].topic);
+        recordMistake(s.questions[i], null);
       }
       finishQuiz();
     }
@@ -2571,7 +2625,8 @@
     function answerQuiz(chosen){
       var s = quizState; if (!s || s.answered) return; s.answered = true;
       var item = s.questions[s.index], correct = chosen === item.answer;
-      if (correct) s.score++; else if (s.weak.indexOf(item.topic) === -1) s.weak.push(item.topic);
+      if (correct){ s.score++; clearMistake(item.q); }
+      else { if (s.weak.indexOf(item.topic) === -1) s.weak.push(item.topic); recordMistake(item, item.options[chosen]); }
       $("quizBody").querySelectorAll(".quiz-option").forEach(function(btn){
         var idx = parseInt(btn.getAttribute("data-opt"), 10);
         btn.disabled = true;
@@ -2626,6 +2681,7 @@
     $("quizStartBtn").addEventListener("click", startQuiz);
     $("examStartBtn").addEventListener("click", startExam);
     renderQuizProgress();
+    renderMistakes();
 
 
     /* ---------- revision flashcards (notes se, offline) ---------- */
