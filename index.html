@@ -1940,7 +1940,7 @@
         }
         return;
       }
-      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao)$/.test(normalized)){
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
         renderProgressDashboard();
@@ -2605,29 +2605,52 @@
         '<span>' + pct + '%</span></div>' +
         '<p class="study-cal-note">' + msg + ' — lesson, quiz, exam, practice ya daily challenge, kuch bhi us din ko count karta hai.</p>';
     }
-    function achievementsHtml(p){
+    function badgeList(p){
       var known = 0, examAttempts = 0, dailyDone = 0, marks = 0;
       try { known = Object.keys((JSON.parse(localStorage.getItem("professorFlashcards") || "{}").known) || {}).length; } catch (e){}
       try { examAttempts = JSON.parse(localStorage.getItem("professorExamProgress") || "{}").attempts || 0; } catch (e2){}
       try { var dc = JSON.parse(localStorage.getItem("professorDailyChallenge") || "{}"); dailyDone = Object.keys(dc.history || dc.days || {}).length || (dc.lastDate ? 1 : 0); } catch (e3){}
       try { marks = Object.keys(JSON.parse(localStorage.getItem("professorBookmarks") || "{}")).length; } catch (e4){}
       var attempts = p.attempts || (p.history || []).length || 0;
-      var badges = [
-        ["🎓 Pehla Lesson", "Professor se 1 sawal", (p.lessons || 0) >= 1],
-        ["📚 5 Lessons", "Professor se 5 sawal", (p.lessons || 0) >= 5],
-        ["✍️ Pehla Quiz", "1 quiz attempt", attempts >= 1],
-        ["🏆 Perfect Score", "Quiz mein 5/5", (p.best || 0) >= 5],
-        ["🔥 3 Din Streak", "Lagatar 3 din padhai", studyStreak(p) >= 3],
-        ["🃏 10 Flashcards", "10 cards yaad hai", known >= 10],
-        ["⏱️ Exam Diya", "1 timed exam", examAttempts >= 1],
-        ["🌅 Daily Challenge", "Aaj ka sawal kiya", dailyDone >= 1],
-        ["⭐ 5 Bookmarks", "5 topics bookmark", marks >= 5]
+      return [
+        { name:"🎓 Pehla Lesson", desc:"Professor se 1 sawal", cur:p.lessons || 0, target:1, go:"askCard", action:"Professor se sawal poochho" },
+        { name:"📚 5 Lessons", desc:"Professor se 5 sawal", cur:p.lessons || 0, target:5, go:"askCard", action:"Professor se sawal poochho" },
+        { name:"✍️ Pehla Quiz", desc:"1 quiz attempt", cur:attempts, target:1, go:"quizSection", action:"Quiz shuru karo" },
+        { name:"🏆 Perfect Score", desc:"Quiz mein 5/5", cur:p.best || 0, target:5, go:"quizSection", action:"Quiz mein 5/5 lao" },
+        { name:"🔥 3 Din Streak", desc:"Lagatar 3 din padhai", cur:studyStreak(p), target:3, go:"planSection", action:"Aaj ka plan dekho" },
+        { name:"🃏 10 Flashcards", desc:"10 cards yaad hai", cur:known, target:10, go:"flashSection", action:"Flashcards revise karo" },
+        { name:"⏱️ Exam Diya", desc:"1 timed exam", cur:examAttempts, target:1, go:"quizSection", action:"Exam mode do" },
+        { name:"🌅 Daily Challenge", desc:"Aaj ka sawal kiya", cur:dailyDone, target:1, go:"quizSection", action:"Daily Challenge karo" },
+        { name:"⭐ 5 Bookmarks", desc:"5 topics bookmark", cur:marks, target:5, go:"topicSection", action:"Topics bookmark karo" }
       ];
-      var earned = badges.filter(function(b){ return b[2]; }).length;
+    }
+    function achievementsHtml(p){
+      var badges = badgeList(p);
+      var earned = badges.filter(function(b){ return b.cur >= b.target; }).length;
       return '<p><b>🏅 Achievements</b> (' + earned + '/' + badges.length + ' badges mile)</p><div class="badges">' +
         badges.map(function(b){
-          return '<div class="badge' + (b[2] ? " earned" : "") + '"><b>' + escapeHTML(b[0]) + (b[2] ? " ✓" : "") + '</b><span>' + escapeHTML(b[1]) + '</span></div>';
+          var got = b.cur >= b.target;
+          return '<div class="badge' + (got ? " earned" : "") + '"><b>' + escapeHTML(b.name) + (got ? " ✓" : "") + '</b><span>' + escapeHTML(b.desc) + ' · ' + Math.min(b.cur, b.target) + '/' + b.target + '</span></div>';
         }).join("") + '</div>';
+    }
+    function nextBadgeHtml(p){
+      var pending = badgeList(p).filter(function(b){ return b.cur < b.target; })
+        .sort(function(a, b){ return (b.cur / b.target) - (a.cur / a.target); });
+      if (!pending.length) return '<p><b>🎯 Next badge</b></p><p class="study-cal-note">Saare badges mil gaye 🎉 — ab streak aur mastery banaye rakho.</p>';
+      var n = pending[0], pct = Math.round(n.cur / n.target * 100);
+      return '<p><b>🎯 Next badge: ' + escapeHTML(n.name) + '</b> (' + n.cur + '/' + n.target + ' ho gaya, ' + (n.target - n.cur) + ' aur chahiye)</p>' +
+        '<div class="unit-row"><span>' + escapeHTML(n.desc) + '</span>' +
+        '<span class="unit-track"><i class="unit-fill" style="width:' + pct + '%"></i></span>' +
+        '<span>' + pct + '%</span></div>' +
+        '<div class="quiz-actions"><button type="button" class="btn" id="nextBadgeBtn" data-go="' + escapeHTML(n.go) + '">' + escapeHTML(n.action) + ' →</button></div>';
+    }
+    function bindNextBadge(){
+      var btn = $("nextBadgeBtn"); if (!btn) return;
+      btn.addEventListener("click", function(){
+        var target = $(btn.getAttribute("data-go"));
+        if (target) target.scrollIntoView({ behavior:"smooth" });
+        else window.scrollTo({ top:0, behavior:"smooth" });
+      });
     }
     function renderProgressDashboard(p){
       var body = $("dashBody");
@@ -2656,7 +2679,8 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml;
+        bindNextBadge();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2685,7 +2709,8 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
+      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml;
+      bindNextBadge();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
