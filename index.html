@@ -357,6 +357,10 @@
       .dash-bars{ display:flex; align-items:flex-end; gap:8px; min-height:74px; margin:8px 0 4px; }
       .dash-bar{ flex:1; max-width:52px; text-align:center; font-size:12px; color:var(--muted); font-weight:700; }
       .dash-bar i{ display:block; margin:0 auto 5px; width:100%; min-height:6px; border-radius:7px 7px 3px 3px; background:var(--amber-bright); }
+      .unit-mastery{ display:grid; gap:8px; margin:10px 0 4px; }
+      .unit-row{ display:grid; grid-template-columns:minmax(120px,1fr) 2fr auto; gap:10px; align-items:center; font-size:13px; font-weight:700; }
+      .unit-track{ height:12px; border-radius:7px; background:var(--panel-2); border:1px solid var(--line); overflow:hidden; }
+      .unit-fill{ display:block; height:100%; background:var(--amber-bright); border-radius:7px; }
       .dash-weak{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
       .dash-empty{ color:var(--muted); margin:10px 0 2px; }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
@@ -2394,8 +2398,28 @@
       p = p || quizProgress();
       var history = Array.isArray(p.history) ? p.history : [];
       var attempts = p.attempts || history.length || 0;
+      var masteryHtml = "";
+      try {
+        var knownMap = {};
+        try { knownMap = (JSON.parse(localStorage.getItem("professorFlashcards") || "{}").known) || {}; } catch (e3){}
+        var units = {}, unitOrder = [];
+        (typeof CHUNKS !== "undefined" ? CHUNKS : []).forEach(function(c){
+          var u = c.unit || "Notes";
+          if (!units[u]){ units[u] = { total: 0, known: 0 }; unitOrder.push(u); }
+          units[u].total++; if (knownMap[c.id]) units[u].known++;
+        });
+        if (unitOrder.length){
+          masteryHtml = '<p><b>Unit-wise mastery</b> (flashcards yaad hai ke hisaab se)</p><div class="unit-mastery">' +
+            unitOrder.map(function(u){
+              var d = units[u], pct = d.total ? Math.round(d.known / d.total * 100) : 0;
+              return '<div class="unit-row"><span>' + escapeHTML(u) + '</span>' +
+                '<span class="unit-track"><i class="unit-fill" style="width:' + pct + '%"></i></span>' +
+                '<span>' + d.known + '/' + d.total + ' · ' + pct + '%</span></div>';
+            }).join("") + '</div>';
+        }
+      } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>';
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + masteryHtml;
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2424,7 +2448,7 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html;
+      body.innerHTML = html + masteryHtml;
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
@@ -2545,6 +2569,7 @@
       var st = flashState(); st.known = st.known || {};
       if (isKnown) st.known[c.id] = 1; else delete st.known[c.id];
       saveFlashState(st);
+      renderProgressDashboard();
       if (isKnown) flashMove(1); else { flashFlipped = true; renderFlash(); }
     }
     $("flashPrevBtn").addEventListener("click", function(){ flashMove(-1); });
