@@ -1971,7 +1971,7 @@
         }
         return;
       }
-      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge|progress backup|backup dikhao|exam countdown|exam kitne din bache)$/.test(normalized)){
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge|progress backup|backup dikhao|exam countdown|exam kitne din bache|progress report|report dikhao|meri report)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
         renderProgressDashboard();
@@ -2786,6 +2786,60 @@
         reader.readAsText(f);
       });
     }
+    function progressReportText(p){
+      p = p || quizProgress();
+      var badges = badgeList(p);
+      var earned = badges.filter(function(b){ return b.cur >= b.target; }).length;
+      var days = {}; (p.studyDays || []).forEach(function(d){ days[d] = 1; });
+      var today = new Date(), week = 0;
+      for (var i = 6; i >= 0; i--){ var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i); if (days[dayKey(d)]) week++; }
+      var lines = ["🎓 AI Virtual Professor — Meri Progress Report (" + dayKey() + ")",
+        "🔥 Study streak: " + studyStreak(p) + " din",
+        "🎯 Is hafte padhai: " + week + "/5 din",
+        "📚 Lessons: " + (p.lessons || 0) + " · Quiz attempts: " + (p.attempts || 0) + (p.best != null ? " · Best score: " + p.best + "/5" : ""),
+        "🏅 Badges: " + earned + "/" + badges.length];
+      try {
+        var examDate = localStorage.getItem("professorExamDate") || "";
+        if (examDate){
+          var parts = examDate.split("-").map(Number);
+          var left = Math.round((new Date(parts[0], parts[1] - 1, parts[2]) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+          if (left >= 0) lines.push("📅 Exam mein " + left + " din bache (" + examDate + ")");
+        }
+      } catch (e){}
+      lines.push("Padhai jaari hai — https://my-ai-professor.vercel.app");
+      return lines.join("\n");
+    }
+    function reportHtml(){
+      return '<p><b>📋 Progress report card</b></p>' +
+        '<p class="study-cal-note">Apni streak, badges aur quiz score ki ek chhoti report copy karke doston ya teacher ko bhej sakte ho. Report sirf tumhare device par banti hai.</p>' +
+        '<div class="quiz-actions"><button type="button" class="btn" id="progressReportCopyBtn">📋 Report copy karo</button>' +
+        '<button type="button" class="btn" id="progressReportShareBtn">📤 Report share karo</button></div>' +
+        '<p class="study-cal-note" id="progressReportStatus" role="status"></p>';
+    }
+    function bindReport(){
+      var copyBtn = $("progressReportCopyBtn"), shareBtn = $("progressReportShareBtn"), status = $("progressReportStatus");
+      if (!copyBtn || !shareBtn) return;
+      function done(msg){ if (status) status.textContent = msg; }
+      function copyText(text){
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+        return new Promise(function(resolve, reject){
+          var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy") ? resolve() : reject(new Error("copy")); } catch (e){ reject(e); }
+          ta.remove();
+        });
+      }
+      copyBtn.addEventListener("click", function(){
+        copyText(progressReportText()).then(function(){ done("Report copy ho gayi — jahan chaaho paste kar do."); },
+          function(){ done("Copy nahi ho paya — browser permission check karo."); });
+      });
+      shareBtn.addEventListener("click", function(){
+        var text = progressReportText();
+        if (navigator.share){ navigator.share({ title:"AI Virtual Professor — Progress Report", text:text }).catch(function(){}); }
+        else copyText(text).then(function(){ done("Share option nahi mila, report copy kar di — paste karke bhej do."); },
+          function(){ done("Share/copy nahi ho paya — browser permission check karo."); });
+      });
+    }
     function renderProgressDashboard(p){
       var body = $("dashBody");
       if (!body) return;
@@ -2813,8 +2867,8 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
-        bindNextBadge(); bindBackup(); bindExamCountdown();
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
+        bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2843,8 +2897,8 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
-      bindNextBadge(); bindBackup(); bindExamCountdown();
+      body.innerHTML = html + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
+      bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
