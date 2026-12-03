@@ -404,7 +404,7 @@
       body.immersive .card{display:none}
       body.immersive #boardCard{display:block;position:fixed;inset:0;z-index:1;margin:0;padding:0;border:0;border-radius:0;background:#071228;box-shadow:none}
       body.immersive #boardCard .card-head,body.immersive #boardCard .sub{display:none}
-      body.immersive #boardCard .board{height:100dvh;min-height:0;margin:0;border:14px solid #5b3a1e;border-radius:0;background:radial-gradient(circle at 30% 20%,#12315f 0,#071228 62%);padding:104px 46vw 168px 58px;overflow:auto;font-size:clamp(18px,2vw,25px);box-shadow:inset 0 0 0 3px #22386b,inset 0 0 90px rgba(0,0,0,.45)}
+      body.immersive #boardCard .board{height:100dvh;min-height:0;margin:0;border:14px solid #5b3a1e;border-radius:0;background:radial-gradient(circle at 30% 20%,#12315f 0,#071228 62%);padding:104px 46vw 168px 58px;overflow:auto;font-size:calc(clamp(18px,2vw,25px) * var(--prof-text-scale,1));box-shadow:inset 0 0 0 3px #22386b,inset 0 0 90px rgba(0,0,0,.45)}
       body.immersive #boardCard .b-item{max-width:620px}
       body.immersive #boardCard .board-actions{display:none}
       body.immersive #profCard{display:block;position:fixed;inset:0;z-index:2;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}
@@ -444,15 +444,15 @@
       .doubt-history li{padding:3px 0;border-top:1px solid rgba(255,255,255,.12)}
       @media (max-width:760px){ .doubt-panel{bottom:150px} }
       /* ---------- Live captions: bolta segment shabd-shabd highlight ---------- */
-      .caption-bar{display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;width:min(860px,94vw);background:rgba(4,10,24,.88);border:1px solid rgba(245,168,0,.5);border-radius:14px;color:#fff;padding:10px 18px;font-size:clamp(16px,2vw,21px);line-height:1.45;text-align:center;pointer-events:none;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+      .caption-bar{display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;width:min(860px,94vw);background:rgba(4,10,24,.88);border:1px solid rgba(245,168,0,.5);border-radius:14px;color:#fff;padding:10px 18px;font-size:calc(clamp(16px,2vw,21px) * var(--prof-text-scale,1));line-height:1.45;text-align:center;pointer-events:none;box-shadow:0 14px 40px rgba(0,0,0,.5)}
       .caption-bar.on{display:block}
       body.immersive .caption-bar{bottom:148px}
       .caption-bar .cap-word{opacity:.5;transition:opacity .15s}
       .caption-bar .cap-word.said{opacity:1}
       .caption-bar .cap-word.now{opacity:1;background:#f5a800;color:#191104;border-radius:5px;padding:0 3px;font-weight:700}
-      @media (max-width:760px){ body.immersive .caption-bar{bottom:176px;font-size:16px;padding:8px 12px} }
+      @media (max-width:760px){ body.immersive .caption-bar{bottom:176px;font-size:calc(16px * var(--prof-text-scale,1));padding:8px 12px} }
       @media (max-width:760px){
-        body.immersive #boardCard .board{border-width:8px;padding:82px 22px 46dvh 22px;font-size:18px}
+        body.immersive #boardCard .board{border-width:8px;padding:82px 22px 46dvh 22px;font-size:calc(18px * var(--prof-text-scale,1))}
         body.immersive #profStage canvas{transform:translateY(24dvh) scale(1.06);transform-origin:center bottom}
         body.immersive .prof-status{bottom:118px}
         
@@ -471,6 +471,7 @@
         <button type="button" id="classroomDoubtBtn">✋ Doubt</button>
         <button type="button" id="captionBtn" aria-pressed="true" title="Live captions on/off">CC</button>
         <button type="button" id="speedBtn" title="Lesson ki speed badlo (0.75x - 1.5x)">⏩ 1×</button>
+        <button type="button" id="textSizeBtn" title="Board aur caption ka text bada/chhota karo">A 100%</button>
         <button type="button" id="classroomBoardBtn" title="Board ke points PNG image mein download karo">⬇ Board</button>
         <button type="button" id="fullscreenBtn">⛶ Full Screen</button>
         <button type="button" id="menuBtn">☰ Notes / Quiz / Progress</button>
@@ -1320,6 +1321,32 @@
       var i = SPEEDS.indexOf(lessonSpeed);
       setLessonSpeed(SPEEDS[(i + 1) % SPEEDS.length]);
     }
+    /* ---------- Board + caption text size ----------
+       Door se board padhne ya kamzor nazar ke liye text 100% -> 115% ->
+       130% cycle hota hai. Pasand localStorage mein yaad rehti hai.
+       Poora offline, AI quota zero. */
+    var TEXT_SCALES = [1, 1.15, 1.3];
+    var textScale = 1;
+    try {
+      var savedScale = parseFloat(localStorage.getItem("professorTextScale"));
+      if (TEXT_SCALES.indexOf(savedScale) >= 0) textScale = savedScale;
+    } catch (e) {}
+    function applyTextScale(){
+      document.documentElement.style.setProperty("--prof-text-scale", String(textScale));
+      var btn = $("textSizeBtn");
+      if (btn) btn.textContent = "A " + Math.round(textScale * 100) + "%";
+    }
+    function setTextScale(v){
+      if (TEXT_SCALES.indexOf(v) < 0) return;
+      textScale = v;
+      try { localStorage.setItem("professorTextScale", String(v)); } catch (e) {}
+      applyTextScale();
+      updateVoiceStatus("<b>Text size " + Math.round(v * 100) + "%</b> — board aur caption ka text ab itna bada dikhega.");
+    }
+    function cycleTextScale(){
+      var i = TEXT_SCALES.indexOf(textScale);
+      setTextScale(TEXT_SCALES[(i + 1) % TEXT_SCALES.length]);
+    }
     var captionsOn = true;
     try { captionsOn = localStorage.getItem("professorCaptions") !== "off"; } catch (e) {}
     var captionState = { timer: null, startedAt: 0, elapsed: 0, durationMs: 0, audioDriven: false, words: 0 };
@@ -1608,6 +1635,8 @@
     $("stopBtn").addEventListener("click", function(){ stopPlayer(); });
     updateCaptionBtn();
     updateSpeedBtns();
+    applyTextScale();
+    if ($("textSizeBtn")) $("textSizeBtn").addEventListener("click", cycleTextScale);
     if ($("speedBtn")) $("speedBtn").addEventListener("click", cycleLessonSpeed);
     if ($("speedBtn2")) $("speedBtn2").addEventListener("click", cycleLessonSpeed);
     $("captionBtn").addEventListener("click", function(){
@@ -1823,6 +1852,16 @@
       }
       if (/^(normal speed|speed normal karo)$/.test(normalized)){
         setLessonSpeed(1);
+        return;
+      }
+      if (/^(text bada karo|board bada karo|bada likho|font bada karo)$/.test(normalized)){
+        var ti = TEXT_SCALES.indexOf(textScale);
+        setTextScale(TEXT_SCALES[Math.min(TEXT_SCALES.length - 1, ti + 1)]);
+        return;
+      }
+      if (/^(text chhota karo|board chhota karo|chhota likho|font chhota karo|normal text|text normal karo)$/.test(normalized)){
+        if (/normal/.test(normalized)) setTextScale(1);
+        else { var tj = TEXT_SCALES.indexOf(textScale); setTextScale(TEXT_SCALES[Math.max(0, tj - 1)]); }
         return;
       }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
