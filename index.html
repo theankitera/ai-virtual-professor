@@ -635,7 +635,7 @@
       <div class="card">
         <span class="tag">Phase 4 · Practice</span>
         <h2>Quiz — Notes se 5 Sawal</h2>
-        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai. Exam mode mein 10 sawal 5 minute mein karne hain — samay khatm hote hi result aa jayega.</p>
+        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai. Exam mode mein 10 sawal 5 minute mein karne hain — samay khatm hote hi result aa jayega. Weak-topic practice mein sirf tumhare galat/weak sawal dobara aate hain, aur uska score normal quiz ke best score mein mix nahi hota.</p>
         <div class="quiz-meta">
           <span class="chip" id="quizBest">Best score: abhi koi attempt nahi</span>
           <span class="chip" id="quizAttempts">Attempts: 0</span>
@@ -645,6 +645,7 @@
           <div class="quiz-actions" style="margin-top:0">
             <button class="btn" id="quizStartBtn" type="button">▶ Quiz shuru karo (5 sawal)</button>
             <button class="btn" id="examStartBtn" type="button">⏱ Exam mode (10 sawal · 5 minute)</button>
+            <button class="btn" id="practiceStartBtn" type="button">🎯 Weak-topic practice</button>
           </div>
         </div>
         <div class="mistakes" id="mistakeNotebook"></div>
@@ -1885,6 +1886,17 @@
         updateVoiceStatus("<b>Exam mode shuru.</b> 10 sawal, 5 minute — all the best!");
         return;
       }
+      if (/^(weak topic practice karo|practice quiz shuru karo|galat sawal practice karo|practice karo)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb2 = $("menuBtn"); if (mb2) mb2.textContent = "🎓 Class Mode";
+        if (startPractice()){
+          var qs2 = $("quizSection"); if (qs2) qs2.scrollIntoView({ behavior: "smooth" });
+          updateVoiceStatus("<b>Weak-topic practice shuru.</b> Sirf galat/weak sawal aayenge.");
+        } else {
+          updateVoiceStatus("<b>Practice ke liye abhi koi weak sawal nahi hai.</b> Pehle normal quiz do.");
+        }
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2443,7 +2455,8 @@
             '<span class="src">Source: DBMS_Notes.pdf · ' + escapeHTML(x.source) + ' · ' + escapeHTML(x.d || "") + '</span>' +
             '<button type="button" class="btn" data-mistake="' + i + '">✓ Samajh gaya — hatao</button></div>';
         });
-        html += '<div class="quiz-actions"><button type="button" class="btn" id="mistakeClearBtn">Notebook saaf karo</button></div>';
+        html += '<div class="quiz-actions"><button type="button" class="btn" id="mistakePracticeBtn">🎯 Galat sawal dobara practice karo</button>' +
+          '<button type="button" class="btn" id="mistakeClearBtn">Notebook saaf karo</button></div>';
       }
       box.innerHTML = html;
       box.querySelectorAll("[data-mistake]").forEach(function(btn){
@@ -2454,6 +2467,10 @@
       });
       var clearBtn = $("mistakeClearBtn");
       if (clearBtn) clearBtn.addEventListener("click", function(){ saveMistakes([]); renderMistakes(); });
+      var practiceBtn = $("mistakePracticeBtn");
+      if (practiceBtn) practiceBtn.addEventListener("click", function(){
+        if (startPractice()){ var qs = $("quizSection"); if (qs) qs.scrollIntoView({ behavior: "smooth" }); }
+      });
     }
     function renderQuizProgress(){
       var p = quizProgress();
@@ -2461,6 +2478,11 @@
       if (exChip) exChip.textContent = ex.best != null ? "Exam best: " + ex.best + " / 10 · Exam attempts: " + (ex.attempts || 0) : "Exam mode: 10 sawal · 5 minute";
       $("quizBest").textContent = p.best != null ? "Best score: " + p.best + " / 5" : "Best score: abhi koi attempt nahi";
       $("quizAttempts").textContent = "Attempts: " + (p.attempts || 0) + (p.last != null ? " · Last score: " + p.last + " / 5" : "");
+      var prBtn = $("practiceStartBtn");
+      if (prBtn){
+        var prCount = practiceQuestions().length;
+        prBtn.textContent = prCount ? "🎯 Weak-topic practice (" + prCount + " sawal)" : "🎯 Weak-topic practice";
+      }
       renderProgressDashboard(p);
     }
     function dayKey(d){
@@ -2581,6 +2603,35 @@
       quizState.timer = setInterval(updateExamTimer, 500);
       renderQuizQuestion();
     }
+    function practiceQuestions(){
+      var picked = [], seen = {};
+      mistakeList().forEach(function(x){
+        QUIZ_BANK.forEach(function(item){
+          if (item.q === x.q && !seen[item.q]){ seen[item.q] = 1; picked.push(item); }
+        });
+      });
+      var weak = quizProgress().weakCounts || {};
+      Object.keys(weak).sort(function(a, b){ return weak[b] - weak[a]; }).forEach(function(topic){
+        QUIZ_BANK.forEach(function(item){
+          if (item.topic === topic && !seen[item.q]){ seen[item.q] = 1; picked.push(item); }
+        });
+      });
+      return quizShuffle(picked).slice(0, 5);
+    }
+    function startPractice(){
+      var questions = practiceQuestions();
+      if (!questions.length){
+        $("quizBody").innerHTML = '<p class="dash-empty">Practice ke liye abhi koi galat/weak sawal nahi hai — pehle normal quiz ya exam do, jo sawal galat hoga wahi yahan practice mein aayega.</p>' +
+          '<div class="quiz-actions"><button type="button" class="btn" id="practiceNormalBtn">▶ Normal quiz (5 sawal)</button></div>';
+        var nb = $("practiceNormalBtn");
+        if (nb) nb.addEventListener("click", startQuiz);
+        return false;
+      }
+      clearExamTimer();
+      quizState = { questions: questions, index: 0, score: 0, weak: [], answered: false, mode: "practice" };
+      renderQuizQuestion();
+      return true;
+    }
     function updateExamTimer(){
       var s = quizState;
       if (!s || s.mode !== "exam") return;
@@ -2645,8 +2696,12 @@
       var s = quizState; if (!s) return;
       clearExamTimer();
       var isExam = s.mode === "exam";
+      var isPractice = s.mode === "practice";
       var p = markStudyDay(quizProgress());
-      if (isExam){
+      if (isPractice){
+        /* Practice score normal quiz/exam ke best-history mein mix nahi hota;
+           sahi sawal mistake notebook se answerQuiz mein hi hat jata hai. */
+      } else if (isExam){
         var ex = examProgress();
         ex.attempts = (ex.attempts || 0) + 1; ex.last = s.score;
         if (ex.best == null || s.score > ex.best) ex.best = s.score;
@@ -2658,10 +2713,12 @@
         p.history.push({ d: dayKey(), score: s.score, total: s.questions.length, weak: s.weak.slice() });
         p.history = p.history.slice(-30);
       }
-      p.totalCorrect = (p.totalCorrect || 0) + s.score;
-      p.totalQuestions = (p.totalQuestions || 0) + s.questions.length;
-      p.weakCounts = p.weakCounts || {};
-      s.weak.forEach(function(t){ p.weakCounts[t] = (p.weakCounts[t] || 0) + 1; });
+      if (!isPractice){
+        p.totalCorrect = (p.totalCorrect || 0) + s.score;
+        p.totalQuestions = (p.totalQuestions || 0) + s.questions.length;
+        p.weakCounts = p.weakCounts || {};
+        s.weak.forEach(function(t){ p.weakCounts[t] = (p.weakCounts[t] || 0) + 1; });
+      }
       try { localStorage.setItem("professorQuizProgress", JSON.stringify(p)); } catch (e){}
       renderQuizProgress();
       var ratio = s.questions.length ? s.score / s.questions.length : 0;
@@ -2669,17 +2726,18 @@
         ratio >= 0.6 ? "Achha hai — neeche wale topics ek baar notes mein dobara dekh lo." :
         "Koi baat nahi — neeche wale topics professor se poochh kar phir try karo.";
       $("quizBody").innerHTML = '<div class="quiz-progress"><i style="width:100%"></i></div>' +
-        '<p class="quiz-score">' + (isExam ? "Exam score: " : "Score: ") + s.score + ' / ' + s.questions.length + '</p>' +
+        '<p class="quiz-score">' + (isExam ? "Exam score: " : isPractice ? "Practice score: " : "Score: ") + s.score + ' / ' + s.questions.length + '</p>' +
         (s.timedOut ? '<p>⏱ Samay khatm ho gaya — bache hue sawal galat maane gaye hain.</p>' : '') + '<p>' + msg + '</p>' +
         (s.weak.length ? '<p><b>Weak topics:</b> ' + escapeHTML(s.weak.join(", ")) + '</p>' : '') +
-        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">' + (isExam ? "↻ Phir se exam do" : "↻ Phir se quiz karo") + '</button>' +
-        (isExam ? '<button type="button" class="btn" id="quizNormalBtn">▶ Normal quiz (5 sawal)</button>' : '<button type="button" class="btn" id="quizNormalBtn">⏱ Exam mode (10 sawal)</button>') + '</div>';
-      $("quizAgainBtn").addEventListener("click", isExam ? startExam : startQuiz);
-      $("quizNormalBtn").addEventListener("click", isExam ? startQuiz : startExam);
+        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">' + (isExam ? "↻ Phir se exam do" : isPractice ? "🎯 Phir se practice karo" : "↻ Phir se quiz karo") + '</button>' +
+        (isExam || isPractice ? '<button type="button" class="btn" id="quizNormalBtn">▶ Normal quiz (5 sawal)</button>' : '<button type="button" class="btn" id="quizNormalBtn">⏱ Exam mode (10 sawal)</button>') + '</div>';
+      $("quizAgainBtn").addEventListener("click", isExam ? startExam : isPractice ? startPractice : startQuiz);
+      $("quizNormalBtn").addEventListener("click", isExam || isPractice ? startQuiz : startExam);
       quizState = null;
     }
     $("quizStartBtn").addEventListener("click", startQuiz);
     $("examStartBtn").addEventListener("click", startExam);
+    if ($("practiceStartBtn")) $("practiceStartBtn").addEventListener("click", startPractice);
     renderQuizProgress();
     renderMistakes();
 
