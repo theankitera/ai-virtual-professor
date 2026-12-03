@@ -392,6 +392,14 @@
       .topic-star.on{ color:var(--amber-bright); border-color:var(--amber-bright); }
       .topic-filter-row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 4px; }
       .history-actions{ margin-top:14px; }
+      /* ---------- Notes full-text search (Phase 4) ---------- */
+      .notes-results{ display:grid; gap:10px; }
+      .notes-result{ text-align:left; padding:13px 15px; border-radius:12px; background:var(--panel-2); border:2px solid var(--line); color:var(--ink); cursor:pointer; width:100%; }
+      .notes-result:hover{ border-color:var(--amber-bright); }
+      .notes-result b{ display:block; margin-bottom:4px; }
+      .notes-result .snippet{ display:block; font-size:14px; line-height:1.55; color:var(--ink); }
+      .notes-result .src{ display:block; margin-top:6px; font-size:13px; color:var(--muted); }
+      .notes-result mark{ background:var(--amber-bright); color:#1b1200; border-radius:3px; padding:0 2px; }
       footer{
         max-width:1360px; margin:0 auto; padding:0 22px 30px; color:var(--muted); font-size:14px;
         display:flex; flex-wrap:wrap; gap:6px 24px; justify-content:space-between;
@@ -703,6 +711,17 @@
         <div class="topic-filter-row"><button type="button" class="btn" id="topicFavBtn" aria-pressed="false">★ Sirf bookmarks</button><span class="chip" id="topicFavCount">0 bookmark</span></div>
         <input class="topic-search" id="topicSearch" type="search" placeholder="Topic search karo — e.g. normalization, keys, ACID" aria-label="Topic search" />
         <div id="topicBody"></div>
+      </div>
+    </section>
+
+    <!-- NOTES FULL-TEXT SEARCH (Phase 4) -->
+    <section class="tests" id="notesSearchSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Notes Search</span>
+        <h2>Notes ke Andar Search — Shabd Dhoondho</h2>
+        <p class="sub">Koi shabd ya phrase likho, wo loaded notes ke andar jahan-jahan hai wahan ka hissa (snippet) source ke saath dikhega. Result par click karo, professor wahi topic notes se samjhayega. Search poora offline hai — AI quota kharch nahi hota.</p>
+        <input class="topic-search" id="notesSearch" type="search" placeholder="Notes mein dhoondho — e.g. deadlock, foreign key, atomicity" aria-label="Notes ke andar search" />
+        <div id="notesSearchBody"><p class="dash-empty">Upar koi shabd likho — notes ke andar ke results yahan aayenge.</p></div>
       </div>
     </section>
 
@@ -2919,6 +2938,58 @@
     if ($("topicSearch")) $("topicSearch").addEventListener("input", renderTopicBrowser);
     renderTopicBrowser();
 
+    /* ---------- notes full-text search: shabd notes ke andar dhoondho (offline) ---------- */
+    function notesSearchHighlight(text, terms){
+      var out = escapeHTML(text);
+      terms.forEach(function(t){
+        var safe = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (safe) out = out.replace(new RegExp("(" + safe + ")", "gi"), "<mark>$1</mark>");
+      });
+      return out;
+    }
+    function renderNotesSearch(){
+      var body = $("notesSearchBody"); if (!body) return;
+      var q = (($("notesSearch") && $("notesSearch").value) || "").trim().toLowerCase();
+      if (!q){ body.innerHTML = '<p class="dash-empty">Upar koi shabd likho — notes ke andar ke results yahan aayenge.</p>'; return; }
+      var terms = q.split(/\s+/).filter(function(t){ return t.length >= 2; });
+      if (!terms.length){ body.innerHTML = '<p class="dash-empty">Kam se kam 2 akshar ka shabd likho.</p>'; return; }
+      var hits = [];
+      CHUNKS.forEach(function(c, i){
+        var hay = (c.heading + " " + c.unit + " " + c.text).toLowerCase();
+        var ok = terms.every(function(t){ return hay.indexOf(t) !== -1; });
+        if (!ok) return;
+        var headHits = terms.filter(function(t){ return c.heading.toLowerCase().indexOf(t) !== -1; }).length;
+        var occ = 0;
+        terms.forEach(function(t){ occ += hay.split(t).length - 1; });
+        hits.push({ c: c, i: i, score: headHits * 100 + occ });
+      });
+      hits.sort(function(a, b){ return b.score - a.score; });
+      hits = hits.slice(0, 10);
+      if (!hits.length){ body.innerHTML = '<p class="dash-empty">Ye shabd loaded notes mein nahi mila. Doosra shabd try karo, ya professor se sawal poochho — notes mein na ho to professor saaf bolega.</p>'; return; }
+      var html = '<p class="dash-empty">' + hits.length + ' result' + (hits.length === 1 ? '' : 's') + ' mile — click karke professor se samjho:</p><div class="notes-results">';
+      hits.forEach(function(h){
+        var text = h.c.text || "";
+        var lower = text.toLowerCase(), pos = -1;
+        terms.forEach(function(t){ var at = lower.indexOf(t); if (at !== -1 && (pos === -1 || at < pos)) pos = at; });
+        var start = pos > 70 ? pos - 70 : 0;
+        var snippet = (start > 0 ? "…" : "") + text.slice(start, start + 220).trim() + (start + 220 < text.length ? "…" : "");
+        html += '<button type="button" class="notes-result" data-notes-idx="' + h.i + '"><b>' + escapeHTML(h.c.heading) + '</b>' +
+          '<span class="snippet">' + notesSearchHighlight(snippet, terms) + '</span>' +
+          '<span class="src">' + escapeHTML(h.c.unit) + ' · ' + escapeHTML(h.c.file) + ' · page ' + h.c.page + ' — professor se samjho →</span></button>';
+      });
+      html += '</div>';
+      body.innerHTML = html;
+      body.querySelectorAll("[data-notes-idx]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var c = CHUNKS[parseInt(btn.getAttribute("data-notes-idx"), 10)];
+          if (!c) return;
+          ask(c.heading + " kya hai, example ke saath samjhao");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+    if ($("notesSearch")) $("notesSearch").addEventListener("input", renderNotesSearch);
+
     /* ---------- lesson history: pichhle sawal, click = dobara lesson (offline list) ---------- */
     function lessonHistory(){
       try {
@@ -3035,7 +3106,7 @@
       function done(chunks){
         if (!chunks.length){ msg.className = "upload-msg err"; msg.textContent = "Is file se text nahi nikaal paya — koi aur file try karo."; return; }
         CHUNKS = CHUNKS.concat(chunks);
-        buildIndex(); renderNotes(); renderStats(null, null); if (typeof renderTopicBrowser === 'function') renderTopicBrowser();
+        buildIndex(); renderNotes(); renderStats(null, null); if (typeof renderTopicBrowser === 'function') renderTopicBrowser(); if (typeof renderNotesSearch === 'function') renderNotesSearch();
         msg.className = "upload-msg ok";
         msg.textContent = "✓ " + chunks.length + " naye chunks add hue — ab in notes se bhi sawal pooch sakte ho.";
       }
