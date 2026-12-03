@@ -376,6 +376,11 @@
       .study-day.done{ background:var(--amber-bright); border-color:var(--amber-bright); color:#1a1200; }
       .study-day.today{ outline:2px solid var(--amber-bright); outline-offset:1px; }
       .study-cal-note{ font-size:13px; color:var(--muted); font-weight:700; margin:6px 0 2px; }
+      .badges{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:10px 0 4px; }
+      .badge{ border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel-2); opacity:.55; }
+      .badge.earned{ opacity:1; border-color:var(--amber-bright); background:var(--amber-soft); }
+      .badge b{ display:block; font-size:14px; }
+      .badge span{ font-size:12px; color:var(--muted); font-weight:700; }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -1935,7 +1940,7 @@
         }
         return;
       }
-      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao)$/.test(normalized)){
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
         renderProgressDashboard();
@@ -2584,6 +2589,30 @@
       return '<p><b>Study calendar</b> (pichhle 28 din)</p><div class="study-cal">' + cells + '</div>' +
         '<p class="study-cal-note">Pichhle 28 din mein ' + doneCount + ' din padhai hui — peela din matlab us din lesson/quiz hua, ghera wala aaj hai.</p>';
     }
+    function achievementsHtml(p){
+      var known = 0, examAttempts = 0, dailyDone = 0, marks = 0;
+      try { known = Object.keys((JSON.parse(localStorage.getItem("professorFlashcards") || "{}").known) || {}).length; } catch (e){}
+      try { examAttempts = JSON.parse(localStorage.getItem("professorExamProgress") || "{}").attempts || 0; } catch (e2){}
+      try { var dc = JSON.parse(localStorage.getItem("professorDailyChallenge") || "{}"); dailyDone = Object.keys(dc.history || dc.days || {}).length || (dc.lastDate ? 1 : 0); } catch (e3){}
+      try { marks = Object.keys(JSON.parse(localStorage.getItem("professorBookmarks") || "{}")).length; } catch (e4){}
+      var attempts = p.attempts || (p.history || []).length || 0;
+      var badges = [
+        ["🎓 Pehla Lesson", "Professor se 1 sawal", (p.lessons || 0) >= 1],
+        ["📚 5 Lessons", "Professor se 5 sawal", (p.lessons || 0) >= 5],
+        ["✍️ Pehla Quiz", "1 quiz attempt", attempts >= 1],
+        ["🏆 Perfect Score", "Quiz mein 5/5", (p.best || 0) >= 5],
+        ["🔥 3 Din Streak", "Lagatar 3 din padhai", studyStreak(p) >= 3],
+        ["🃏 10 Flashcards", "10 cards yaad hai", known >= 10],
+        ["⏱️ Exam Diya", "1 timed exam", examAttempts >= 1],
+        ["🌅 Daily Challenge", "Aaj ka sawal kiya", dailyDone >= 1],
+        ["⭐ 5 Bookmarks", "5 topics bookmark", marks >= 5]
+      ];
+      var earned = badges.filter(function(b){ return b[2]; }).length;
+      return '<p><b>🏅 Achievements</b> (' + earned + '/' + badges.length + ' badges mile)</p><div class="badges">' +
+        badges.map(function(b){
+          return '<div class="badge' + (b[2] ? " earned" : "") + '"><b>' + escapeHTML(b[0]) + (b[2] ? " ✓" : "") + '</b><span>' + escapeHTML(b[1]) + '</span></div>';
+        }).join("") + '</div>';
+    }
     function renderProgressDashboard(p){
       var body = $("dashBody");
       if (!body) return;
@@ -2611,7 +2640,7 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + studyCalendarHtml(p) + masteryHtml;
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2640,7 +2669,7 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + studyCalendarHtml(p) + masteryHtml;
+      body.innerHTML = html + achievementsHtml(p) + studyCalendarHtml(p) + masteryHtml;
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
