@@ -1940,7 +1940,7 @@
         }
         return;
       }
-      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge)$/.test(normalized)){
+      if (/^(study calendar dikhao|progress dikhao|meri progress|calendar dikhao|achievements dikhao|mere badges|badges dikhao|next badge dikhao|agla badge|progress backup|backup dikhao)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb4 = $("menuBtn"); if (mb4) mb4.textContent = "🎓 Class Mode";
         renderProgressDashboard();
@@ -2652,6 +2652,55 @@
         else window.scrollTo({ top:0, behavior:"smooth" });
       });
     }
+
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale"];
+    function backupHtml(){
+      return '<p><b>💾 Progress backup</b></p>' +
+        '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
+        '<div class="quiz-actions"><button type="button" class="btn" id="progressBackupBtn">⬇ Backup download karo</button>' +
+        '<button type="button" class="btn" id="progressRestoreBtn">⬆ Backup import karo</button>' +
+        '<input type="file" id="progressRestoreFile" accept="application/json,.json" hidden></div>' +
+        '<p class="study-cal-note" id="progressBackupStatus" role="status"></p>';
+    }
+    function bindBackup(){
+      var dl = $("progressBackupBtn"), up = $("progressRestoreBtn"), file = $("progressRestoreFile"), status = $("progressBackupStatus");
+      if (!dl || !up || !file) return;
+      dl.addEventListener("click", function(){
+        var data = {};
+        BACKUP_KEYS.forEach(function(k){ var v = localStorage.getItem(k); if (v != null) data[k] = v; });
+        var payload = JSON.stringify({ app:"ai-virtual-professor", kind:"progress-backup", version:1, exportedAt:new Date().toISOString(), data:data }, null, 2);
+        var blob = new Blob([payload], { type:"application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "professor-progress-backup.json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+        if (status) status.textContent = "Backup download ho gaya (" + Object.keys(data).length + " hisse). File sambhal kar rakho.";
+      });
+      up.addEventListener("click", function(){ file.click(); });
+      file.addEventListener("change", function(){
+        var f = file.files && file.files[0];
+        if (!f) return;
+        if (f.size > 1024 * 1024){ if (status) status.textContent = "Ye file bahut badi hai — sahi backup file chuno."; return; }
+        var reader = new FileReader();
+        reader.onload = function(){
+          try {
+            var parsed = JSON.parse(String(reader.result || ""));
+            if (!parsed || parsed.app !== "ai-virtual-professor" || parsed.kind !== "progress-backup" || !parsed.data || typeof parsed.data !== "object") throw new Error("bad");
+            var restored = 0;
+            BACKUP_KEYS.forEach(function(k){
+              if (typeof parsed.data[k] === "string" && parsed.data[k].length < 500000){ localStorage.setItem(k, parsed.data[k]); restored++; }
+            });
+            if (!restored) throw new Error("empty");
+            if (status) status.textContent = "Backup import ho gaya (" + restored + " hisse) — page refresh ho raha hai…";
+            setTimeout(function(){ location.reload(); }, 900);
+          } catch (e){
+            if (status) status.textContent = "Ye sahi Professor backup file nahi hai — kuch import nahi hua.";
+          }
+        };
+        reader.readAsText(f);
+      });
+    }
     function renderProgressDashboard(p){
       var body = $("dashBody");
       if (!body) return;
@@ -2679,8 +2728,8 @@
         }
       } catch (e4){}
       if (!attempts && !p.lessons){
-        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml;
-        bindNextBadge();
+        body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
+        bindNextBadge(); bindBackup();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -2709,8 +2758,8 @@
       } else if (attempts) {
         html += '<p class="dash-empty">Koi weak topic nahi — concepts clear chal rahe hain. Aise hi streak banaye rakho!</p>';
       }
-      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml;
-      bindNextBadge();
+      body.innerHTML = html + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + backupHtml();
+      bindNextBadge(); bindBackup();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
