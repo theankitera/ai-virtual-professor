@@ -381,6 +381,11 @@
       .badge.earned{ opacity:1; border-color:var(--amber-bright); background:var(--amber-soft); }
       .badge b{ display:block; font-size:14px; }
       .badge span{ font-size:12px; color:var(--muted); font-weight:700; }
+      /* ---------- Focus timer (Phase 4) ---------- */
+      .focus-time{ font-size:56px; font-weight:900; line-height:1.1; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
+      .focus-track{ height:14px; border-radius:8px; background:var(--panel-2); border:1px solid var(--line); overflow:hidden; max-width:560px; }
+      .focus-fill{ display:block; height:100%; width:0%; background:var(--amber-bright); border-radius:8px; transition:width .3s linear; }
+      .focus-preset.active{ border-color:var(--amber-bright); background:var(--amber-soft); }
       /* ---------- Aaj ka revision plan (Phase 4) ---------- */
       .plan-steps{ display:grid; gap:10px; margin:14px 0 4px; }
       .plan-step{ display:flex; gap:12px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px; }
@@ -679,6 +684,32 @@
         <h2>Progress Dashboard</h2>
         <p class="sub">Quiz history, weak topics, study streak aur pichhle 28 din ka study calendar — sab isi browser mein save hota hai, koi AI quota kharch nahi hota. Professor se sawal poochhne par lesson count aur streak bhi badhta hai.</p>
         <div id="dashBody"><p class="dash-empty">Progress load ho raha hai…</p></div>
+      </div>
+    </section>
+
+
+    <!-- FOCUS TIMER (Phase 4) -->
+    <section class="tests" id="focusSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Focus</span>
+        <h2>⏳ Focus Timer — Bina Ruke Padhai</h2>
+        <p class="sub">Ek samay chuno, timer shuru karo aur sirf padhai par dhyaan do. Session poora hone par aaj ka din study calendar mein mark ho jayega aur total focus time isi browser mein save rahega. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta">
+          <span class="chip" id="focusToday">Aaj ke sessions: 0</span>
+          <span class="chip" id="focusTotal">Total focus: 0 minute</span>
+        </div>
+        <p class="focus-time" id="focusTime">25:00</p>
+        <div class="focus-track"><i class="focus-fill" id="focusFill"></i></div>
+        <div class="quiz-actions">
+          <button class="btn focus-preset" type="button" data-focus-min="15">15 minute</button>
+          <button class="btn focus-preset active" type="button" data-focus-min="25">25 minute</button>
+          <button class="btn focus-preset" type="button" data-focus-min="50">50 minute</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="focusStartBtn" type="button">▶ Focus shuru karo</button>
+          <button class="btn" id="focusResetBtn" type="button">↻ Reset</button>
+          <span class="chip" id="focusStatus" role="status">Taiyaar hai — samay chun kar shuru karo.</span>
+        </div>
       </div>
     </section>
 
@@ -1948,6 +1979,19 @@
         updateVoiceStatus("<b>Progress khul gaya.</b> Study calendar mein pichhle 28 din ki padhai dikh rahi hai.");
         return;
       }
+      if (/^(focus timer shuru karo|focus timer|padhai timer shuru karo|focus shuru karo)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb5 = $("menuBtn"); if (mb5) mb5.textContent = "🎓 Class Mode";
+        var fs = $("focusSection"); if (fs) fs.scrollIntoView({ behavior: "smooth" });
+        startFocusTimer();
+        updateVoiceStatus("<b>Focus timer shuru.</b> Ab sirf padhai par dhyaan do!");
+        return;
+      }
+      if (/^(focus timer band karo|focus band karo|timer band karo)$/.test(normalized)){
+        pauseFocusTimer();
+        updateVoiceStatus("<b>Focus timer ruk gaya.</b> Wapas shuru karne ke liye \u201cfocus timer shuru karo\u201d bolo.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2653,7 +2697,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -2971,6 +3015,102 @@
     renderQuizProgress();
     renderDailyChip();
     renderMistakes();
+
+    /* ---------- focus timer (offline, Phase 4) ---------- */
+    var focusPresetMin = 25, focusRemainingMs = 25 * 60 * 1000, focusEndAt = 0, focusInterval = null, focusRunning = false;
+    function focusState(){
+      try { var f = JSON.parse(localStorage.getItem("professorFocus") || "{}"); return (f && typeof f === "object") ? f : {}; } catch (e){ return {}; }
+    }
+    function saveFocusState(f){ try { localStorage.setItem("professorFocus", JSON.stringify(f)); } catch (e){} }
+    function focusFmt(ms){
+      var sec = Math.max(0, Math.ceil(ms / 1000));
+      return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+    }
+    function renderFocus(){
+      var f = focusState(), today = dayKey();
+      var t = $("focusTime"); if (t) t.textContent = focusFmt(focusRemainingMs);
+      var fill = $("focusFill");
+      if (fill) fill.style.width = Math.min(100, Math.max(0, (1 - focusRemainingMs / (focusPresetMin * 60 * 1000)) * 100)) + "%";
+      var ft = $("focusToday"); if (ft) ft.textContent = "Aaj ke sessions: " + ((f.days && f.days[today]) || 0);
+      var tot = $("focusTotal"); if (tot) tot.textContent = "Total focus: " + (f.totalMinutes || 0) + " minute · " + (f.sessions || 0) + " sessions";
+      var btn = $("focusStartBtn"); if (btn) btn.textContent = focusRunning ? "⏸ Roko" : (focusRemainingMs < focusPresetMin * 60 * 1000 && focusRemainingMs > 0 ? "▶ Wapas shuru karo" : "▶ Focus shuru karo");
+      document.querySelectorAll(".focus-preset").forEach(function(b){
+        b.classList.toggle("active", parseInt(b.getAttribute("data-focus-min"), 10) === focusPresetMin);
+      });
+    }
+    function setFocusStatus(msg){ var el = $("focusStatus"); if (el) el.textContent = msg; }
+    function focusBeep(){
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        var ctx = new AC(), o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; g.gain.value = 0.08;
+        o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.6);
+      } catch (e){}
+    }
+    function finishFocusTimer(){
+      focusRunning = false; focusRemainingMs = 0;
+      if (focusInterval){ clearInterval(focusInterval); focusInterval = null; }
+      var f = focusState(); f.days = (f.days && typeof f.days === "object") ? f.days : {};
+      var today = dayKey();
+      f.days[today] = (f.days[today] || 0) + 1;
+      f.sessions = (f.sessions || 0) + 1;
+      f.totalMinutes = (f.totalMinutes || 0) + focusPresetMin;
+      saveFocusState(f);
+      try {
+        var p = markStudyDay(quizProgress());
+        localStorage.setItem("professorQuizProgress", JSON.stringify(p));
+        renderProgressDashboard(p);
+      } catch (e){}
+      focusBeep();
+      setFocusStatus("🎉 Focus session poora! " + focusPresetMin + " minute padhai ho gayi — ab 5 minute ka break lo.");
+      renderFocus();
+    }
+    function tickFocusTimer(){
+      focusRemainingMs = focusEndAt - Date.now();
+      if (focusRemainingMs <= 0){ finishFocusTimer(); return; }
+      renderFocus();
+    }
+    function startFocusTimer(){
+      if (focusRunning){ pauseFocusTimer(); return; }
+      if (focusRemainingMs <= 0) focusRemainingMs = focusPresetMin * 60 * 1000;
+      focusEndAt = Date.now() + focusRemainingMs;
+      focusRunning = true;
+      if (focusInterval) clearInterval(focusInterval);
+      focusInterval = setInterval(tickFocusTimer, 250);
+      setFocusStatus("⏳ Focus chal raha hai — phone side mein rakho, sirf padhai.");
+      renderFocus();
+    }
+    function pauseFocusTimer(){
+      if (!focusRunning) return;
+      focusRemainingMs = Math.max(0, focusEndAt - Date.now());
+      focusRunning = false;
+      if (focusInterval){ clearInterval(focusInterval); focusInterval = null; }
+      setFocusStatus("⏸ Timer ruka hai — wapas shuru kar sakte ho.");
+      renderFocus();
+    }
+    function resetFocusTimer(){
+      focusRunning = false;
+      if (focusInterval){ clearInterval(focusInterval); focusInterval = null; }
+      focusRemainingMs = focusPresetMin * 60 * 1000;
+      setFocusStatus("Taiyaar hai — samay chun kar shuru karo.");
+      renderFocus();
+    }
+    (function initFocusTimer(){
+      var f = focusState();
+      if ([15, 25, 50].indexOf(f.preset) !== -1) focusPresetMin = f.preset;
+      focusRemainingMs = focusPresetMin * 60 * 1000;
+      document.querySelectorAll(".focus-preset").forEach(function(b){
+        b.addEventListener("click", function(){
+          focusPresetMin = parseInt(b.getAttribute("data-focus-min"), 10) || 25;
+          var st = focusState(); st.preset = focusPresetMin; saveFocusState(st);
+          resetFocusTimer();
+        });
+      });
+      var sb = $("focusStartBtn"); if (sb) sb.addEventListener("click", startFocusTimer);
+      var rb = $("focusResetBtn"); if (rb) rb.addEventListener("click", resetFocusTimer);
+      renderFocus();
+    })();
+
 
 
     /* ---------- revision flashcards (notes se, offline) ---------- */
