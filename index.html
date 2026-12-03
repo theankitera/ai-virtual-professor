@@ -349,6 +349,8 @@
       .quiz-feedback .src{ display:block; margin-top:7px; font-size:13px; color:var(--muted); font-family:"IBM Plex Mono",monospace; }
       .quiz-actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; align-items:center; }
       .quiz-score{ font-size:30px; font-weight:800; margin:6px 0; }
+      .exam-timer{ display:inline-block; margin-left:10px; padding:2px 10px; border-radius:999px; background:var(--amber-soft); color:var(--ink); font-weight:800; }
+      .exam-timer.urgent{ background:var(--bad-bg); color:var(--bad); }
       /* ---------- Progress dashboard (Phase 4) ---------- */
       .dash-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:14px 0; }
       .dash-stat{ background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
@@ -627,13 +629,17 @@
       <div class="card">
         <span class="tag">Phase 4 · Practice</span>
         <h2>Quiz — Notes se 5 Sawal</h2>
-        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai.</p>
+        <p class="sub">Har sawal sirf loaded DBMS notes se hai, har jawab ke saath explanation aur notes ka source (unit + page) milega. Quiz offline chalta hai — AI quota kharch nahi hota. Score isi browser mein save rehta hai. Exam mode mein 10 sawal 5 minute mein karne hain — samay khatm hote hi result aa jayega.</p>
         <div class="quiz-meta">
           <span class="chip" id="quizBest">Best score: abhi koi attempt nahi</span>
           <span class="chip" id="quizAttempts">Attempts: 0</span>
+          <span class="chip" id="examBest">Exam mode: 10 sawal · 5 minute</span>
         </div>
         <div id="quizBody">
-          <button class="btn" id="quizStartBtn" type="button">▶ Quiz shuru karo</button>
+          <div class="quiz-actions" style="margin-top:0">
+            <button class="btn" id="quizStartBtn" type="button">▶ Quiz shuru karo (5 sawal)</button>
+            <button class="btn" id="examStartBtn" type="button">⏱ Exam mode (10 sawal · 5 minute)</button>
+          </div>
         </div>
       </div>
     </section>
@@ -1864,6 +1870,14 @@
         else { var tj = TEXT_SCALES.indexOf(textScale); setTextScale(TEXT_SCALES[Math.max(0, tj - 1)]); }
         return;
       }
+      if (/^(exam mode shuru karo|exam shuru karo|test shuru karo|exam mode|exam do)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb = $("menuBtn"); if (mb) mb.textContent = "🎓 Class Mode";
+        startExam();
+        var qs = $("quizSection"); if (qs) qs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Exam mode shuru.</b> 10 sawal, 5 minute — all the best!");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2385,8 +2399,13 @@
     function quizProgress(){
       try { return JSON.parse(localStorage.getItem("professorQuizProgress") || "{}"); } catch (e){ return {}; }
     }
+    function examProgress(){
+      try { return JSON.parse(localStorage.getItem("professorExamProgress") || "{}"); } catch (e){ return {}; }
+    }
     function renderQuizProgress(){
       var p = quizProgress();
+      var ex = examProgress(), exChip = $("examBest");
+      if (exChip) exChip.textContent = ex.best != null ? "Exam best: " + ex.best + " / 10 · Exam attempts: " + (ex.attempts || 0) : "Exam mode: 10 sawal · 5 minute";
       $("quizBest").textContent = p.best != null ? "Best score: " + p.best + " / 5" : "Best score: abhi koi attempt nahi";
       $("quizAttempts").textContent = "Attempts: " + (p.attempts || 0) + (p.last != null ? " · Last score: " + p.last + " / 5" : "");
       renderProgressDashboard(p);
@@ -2494,9 +2513,42 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
+    function clearExamTimer(){
+      if (quizState && quizState.timer){ clearInterval(quizState.timer); quizState.timer = null; }
+    }
     function startQuiz(){
-      quizState = { questions: quizShuffle(QUIZ_BANK).slice(0, 5), index: 0, score: 0, weak: [], answered: false };
+      clearExamTimer();
+      quizState = { questions: quizShuffle(QUIZ_BANK).slice(0, 5), index: 0, score: 0, weak: [], answered: false, mode: "quiz" };
       renderQuizQuestion();
+    }
+    function startExam(){
+      clearExamTimer();
+      quizState = { questions: quizShuffle(QUIZ_BANK).slice(0, 10), index: 0, score: 0, weak: [], answered: false,
+        mode: "exam", deadline: Date.now() + 5 * 60 * 1000, timer: null, timedOut: false };
+      quizState.timer = setInterval(updateExamTimer, 500);
+      renderQuizQuestion();
+    }
+    function updateExamTimer(){
+      var s = quizState;
+      if (!s || s.mode !== "exam") return;
+      var left = Math.max(0, Math.round((s.deadline - Date.now()) / 1000));
+      var el = $("quizTimer");
+      if (el){
+        el.textContent = "⏱ " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " bacha";
+        el.className = "exam-timer" + (left <= 60 ? " urgent" : "");
+      }
+      if (left <= 0) timeoutExam();
+    }
+    function timeoutExam(){
+      var s = quizState;
+      if (!s || s.mode !== "exam") return;
+      clearExamTimer();
+      s.timedOut = true;
+      var from = s.answered ? s.index + 1 : s.index;
+      for (var i = from; i < s.questions.length; i++){
+        if (s.weak.indexOf(s.questions[i].topic) === -1) s.weak.push(s.questions[i].topic);
+      }
+      finishQuiz();
     }
     function renderQuizQuestion(){
       var s = quizState, item = s.questions[s.index];
@@ -2504,7 +2556,8 @@
       s.currentOrder = order; s.answered = false;
       var html = '<div class="quiz-progress"><i style="width:' + (s.index / s.questions.length * 100) + '%"></i></div>' +
         '<p class="quiz-q">Sawal ' + (s.index + 1) + ' / ' + s.questions.length + ': ' + escapeHTML(item.q) + '</p>' +
-        '<p class="quiz-topic">Topic: ' + escapeHTML(item.topic) + ' · Score abhi: ' + s.score + '</p><div class="quiz-options">';
+        '<p class="quiz-topic">Topic: ' + escapeHTML(item.topic) + ' · Score abhi: ' + s.score +
+        (s.mode === "exam" ? '<span class="exam-timer" id="quizTimer">⏱ 5:00 bacha</span>' : '') + '</p><div class="quiz-options">';
       order.forEach(function(optIdx, pos){
         html += '<button type="button" class="quiz-option" data-opt="' + optIdx + '">' + "ABCD"[pos] + '. ' + escapeHTML(item.options[optIdx]) + '</button>';
       });
@@ -2513,6 +2566,7 @@
       $("quizBody").querySelectorAll(".quiz-option").forEach(function(btn){
         btn.addEventListener("click", function(){ answerQuiz(parseInt(btn.getAttribute("data-opt"), 10)); });
       });
+      if (s.mode === "exam") updateExamTimer();
     }
     function answerQuiz(chosen){
       var s = quizState; if (!s || s.answered) return; s.answered = true;
@@ -2533,29 +2587,44 @@
       });
     }
     function finishQuiz(){
-      var s = quizState, p = markStudyDay(quizProgress());
-      p.attempts = (p.attempts || 0) + 1; p.last = s.score;
-      if (p.best == null || s.score > p.best) p.best = s.score;
+      var s = quizState; if (!s) return;
+      clearExamTimer();
+      var isExam = s.mode === "exam";
+      var p = markStudyDay(quizProgress());
+      if (isExam){
+        var ex = examProgress();
+        ex.attempts = (ex.attempts || 0) + 1; ex.last = s.score;
+        if (ex.best == null || s.score > ex.best) ex.best = s.score;
+        try { localStorage.setItem("professorExamProgress", JSON.stringify(ex)); } catch (e){}
+      } else {
+        p.attempts = (p.attempts || 0) + 1; p.last = s.score;
+        if (p.best == null || s.score > p.best) p.best = s.score;
+        p.history = Array.isArray(p.history) ? p.history : [];
+        p.history.push({ d: dayKey(), score: s.score, total: s.questions.length, weak: s.weak.slice() });
+        p.history = p.history.slice(-30);
+      }
       p.totalCorrect = (p.totalCorrect || 0) + s.score;
       p.totalQuestions = (p.totalQuestions || 0) + s.questions.length;
-      p.history = Array.isArray(p.history) ? p.history : [];
-      p.history.push({ d: dayKey(), score: s.score, total: s.questions.length, weak: s.weak.slice() });
-      p.history = p.history.slice(-30);
       p.weakCounts = p.weakCounts || {};
       s.weak.forEach(function(t){ p.weakCounts[t] = (p.weakCounts[t] || 0) + 1; });
       try { localStorage.setItem("professorQuizProgress", JSON.stringify(p)); } catch (e){}
       renderQuizProgress();
-      var msg = s.score === 5 ? "Perfect! Saare concepts clear hain." :
-        s.score >= 3 ? "Achha hai — neeche wale topics ek baar notes mein dobara dekh lo." :
+      var ratio = s.questions.length ? s.score / s.questions.length : 0;
+      var msg = ratio === 1 ? "Perfect! Saare concepts clear hain." :
+        ratio >= 0.6 ? "Achha hai — neeche wale topics ek baar notes mein dobara dekh lo." :
         "Koi baat nahi — neeche wale topics professor se poochh kar phir try karo.";
       $("quizBody").innerHTML = '<div class="quiz-progress"><i style="width:100%"></i></div>' +
-        '<p class="quiz-score">Score: ' + s.score + ' / ' + s.questions.length + '</p><p>' + msg + '</p>' +
+        '<p class="quiz-score">' + (isExam ? "Exam score: " : "Score: ") + s.score + ' / ' + s.questions.length + '</p>' +
+        (s.timedOut ? '<p>⏱ Samay khatm ho gaya — bache hue sawal galat maane gaye hain.</p>' : '') + '<p>' + msg + '</p>' +
         (s.weak.length ? '<p><b>Weak topics:</b> ' + escapeHTML(s.weak.join(", ")) + '</p>' : '') +
-        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">↻ Phir se quiz karo</button></div>';
-      $("quizAgainBtn").addEventListener("click", startQuiz);
+        '<div class="quiz-actions"><button type="button" class="btn" id="quizAgainBtn">' + (isExam ? "↻ Phir se exam do" : "↻ Phir se quiz karo") + '</button>' +
+        (isExam ? '<button type="button" class="btn" id="quizNormalBtn">▶ Normal quiz (5 sawal)</button>' : '<button type="button" class="btn" id="quizNormalBtn">⏱ Exam mode (10 sawal)</button>') + '</div>';
+      $("quizAgainBtn").addEventListener("click", isExam ? startExam : startQuiz);
+      $("quizNormalBtn").addEventListener("click", isExam ? startQuiz : startExam);
       quizState = null;
     }
     $("quizStartBtn").addEventListener("click", startQuiz);
+    $("examStartBtn").addEventListener("click", startExam);
     renderQuizProgress();
 
 
