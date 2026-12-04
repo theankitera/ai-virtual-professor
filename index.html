@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice aur Answer Writing Practice." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice aur One-Line Summary Challenge." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -846,6 +846,29 @@
       </div>
     </section>
 
+    <!-- ONE-LINE SUMMARY CHALLENGE (Phase 4) -->
+    <section class="tests" id="oneLineSection">
+      <div class="card">
+        <span class="tag">Phase 4 · One-Line Summary</span>
+        <h2>⚡ One-Line Summary Challenge — Ek Line Mein Samjhao</h2>
+        <p class="sub">Notes se ek topic aayega — use zyada se zyada 20 shabdon ki ek line mein samjhao. Phir notes ki pehli line se milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="oneLineCount">Summary attempts: 0</span><span class="chip" id="oneLineWords">0 / 20 shabd</span></div>
+        <div id="oneLineBody"><p class="dash-empty">⚡ button dabao — ek topic aayega, phir use ek line mein samjhao.</p></div>
+        <textarea class="writing-box" id="oneLineBox" maxlength="300" placeholder="Ek line mein likho — topic kya hai aur kyun important hai..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="oneLineStartBtn" type="button">⚡ Topic lao</button>
+          <button class="btn" id="oneLineRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="oneLineAskBtn" type="button" disabled>🎓 Professor se samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="oneLineGoodBtn" type="button" disabled>✓ Sahi pakda</button>
+          <button class="btn" id="oneLineHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="oneLineWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="oneLineStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -965,7 +988,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary live</span>
     </footer>
 
     <script>
@@ -2173,6 +2196,14 @@
         updateVoiceStatus("<b>Writing topic aa gaya.</b> 5 minute mein exam jaisa jawab likho.");
         return;
       }
+      if (/^(one line summary|one-line summary|ek line mein samjhao|summary challenge)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb12 = $("menuBtn"); if (mb12) mb12.textContent = "🎓 Class Mode";
+        startOneLine();
+        var os = $("oneLineSection"); if (os) os.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>One-line topic aa gaya.</b> Use 20 shabdon ki ek line mein samjhao.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2919,7 +2950,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -3953,6 +3984,83 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderWritingCount();
+    /* ---------- one-line summary challenge: 20 shabdon mein topic, notes line se self-check (offline) ---------- */
+    var oneLineIdx = -1, oneLineRevealed = false, oneLineRated = false;
+    function oneLineState(){
+      try { var v = JSON.parse(localStorage.getItem("professorOneLine") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderOneLineCount(){
+      var chip = $("oneLineCount"); if (!chip) return;
+      var v = oneLineState();
+      chip.textContent = "Summary attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function oneLineWordCount(){
+      var box = $("oneLineBox"), chip = $("oneLineWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " / 20 shabd" + (words > 20 ? " \u2014 zyada ho gaya, chhota karo" : "");
+      return words;
+    }
+    function oneLineSetButtons(){
+      var has = oneLineIdx >= 0 && !!CHUNKS[oneLineIdx];
+      if ($("oneLineRevealBtn")) $("oneLineRevealBtn").disabled = !has || oneLineRevealed;
+      if ($("oneLineAskBtn")) $("oneLineAskBtn").disabled = !has;
+      ["oneLineGoodBtn","oneLineHalfBtn","oneLineWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !oneLineRevealed || oneLineRated; });
+    }
+    function startOneLine(){
+      var body = $("oneLineBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 summary topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== oneLineIdx; });
+      if (!pool.length) pool = [0];
+      oneLineIdx = pool[Math.floor(Math.random() * pool.length)];
+      oneLineRevealed = false; oneLineRated = false;
+      var c = CHUNKS[oneLineIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">Ek line mein batao: ye kya hai aur kyun important hai? Zyada se zyada 20 shabd.</p>' +
+        '<p class="term-src">' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + '</p>';
+      var box = $("oneLineBox"); if (box){ box.disabled = false; box.value = ""; }
+      oneLineWordCount();
+      var st = $("oneLineStatus"); if (st) st.textContent = "Pehle apni ek line likho, phir notes ki line se milao.";
+      oneLineSetButtons();
+    }
+    function revealOneLine(){
+      var c = CHUNKS[oneLineIdx]; if (!c) return;
+      oneLineRevealed = true;
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var line = (sentences[0] || "").trim();
+      var body = $("oneLineBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(line) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + ' \u00b7 ' + escapeHTML(String(c.file || "")) + '</p>';
+      var words = oneLineWordCount();
+      var st = $("oneLineStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 notes ki line padh kar khud rate karo." : (words > 20 ? "Tumhari line " + words + " shabdon ki hai \u2014 20 se zyada. Notes ki line se milakar rate karo." : "Tumhari line " + words + " shabdon ki hai. Notes ki line se milakar rate karo.");
+      oneLineSetButtons();
+    }
+    function rateOneLine(kind){
+      var c = CHUNKS[oneLineIdx]; if (!c || !oneLineRevealed || oneLineRated) return;
+      oneLineRated = true;
+      var v = oneLineState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: oneLineWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorOneLine", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderOneLineCount(); oneLineSetButtons();
+      var st = $("oneLineStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Sahi pakda mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se samajh kar phir ek line likho.");
+    }
+    if ($("oneLineStartBtn")) $("oneLineStartBtn").addEventListener("click", startOneLine);
+    if ($("oneLineRevealBtn")) $("oneLineRevealBtn").addEventListener("click", revealOneLine);
+    if ($("oneLineGoodBtn")) $("oneLineGoodBtn").addEventListener("click", function(){ rateOneLine("good"); });
+    if ($("oneLineHalfBtn")) $("oneLineHalfBtn").addEventListener("click", function(){ rateOneLine("half"); });
+    if ($("oneLineWeakBtn")) $("oneLineWeakBtn").addEventListener("click", function(){ rateOneLine("weak"); });
+    if ($("oneLineBox")) $("oneLineBox").addEventListener("input", oneLineWordCount);
+    if ($("oneLineAskBtn")) $("oneLineAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[oneLineIdx]; if (!c) return;
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderOneLineCount();
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
       var c = CHUNKS[surpriseIdx]; if (!c) return;
