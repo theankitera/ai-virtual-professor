@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision aur Viva Practice." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice aur Answer Writing Practice." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -389,6 +389,8 @@
       .focus-preset.active{ border-color:var(--amber-bright); background:var(--amber-soft); }
       /* ---------- Aaj ka shabd (Phase 4) ---------- */
       .term-word{ font-size:30px; font-weight:900; margin:10px 0 6px; }
+      .writing-box{ width:100%; min-height:150px; margin-top:14px; padding:14px; border-radius:14px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:inherit; resize:vertical; line-height:1.6; }
+      .writing-box:focus{ outline:2px solid #F5A524; outline-offset:2px; }
       .term-def{ font-size:16px; line-height:1.6; margin:0 0 8px; max-width:760px; }
       .term-src{ color:var(--muted); font-size:13px; margin:0 0 6px; }
       /* ---------- Quick revision sheet (Phase 4) ---------- */
@@ -821,6 +823,29 @@
       </div>
     </section>
 
+    <!-- ANSWER WRITING PRACTICE (Phase 4) -->
+    <section class="tests" id="writingSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Answer Writing</span>
+        <h2>✍️ Answer Writing Practice — Exam Jaisa Likho</h2>
+        <p class="sub">Notes se ek topic aayega — 5 minute mein apne shabdon mein jawab likho (definition, example, important points). Phir notes ke key points se khud check karo ki kya chhoota. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="writingCount">Writing attempts: 0</span><span class="chip" id="writingTimer">⏱ 5:00</span><span class="chip" id="writingWords">0 shabd</span></div>
+        <div id="writingBody"><p class="dash-empty">✍️ button dabao — ek topic aayega, phir neeche jawab likho.</p></div>
+        <textarea class="writing-box" id="writingBox" maxlength="6000" placeholder="Yahan apna jawab likho — pehle definition, phir example, phir important points..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="writingStartBtn" type="button">✍️ Topic lao</button>
+          <button class="btn" id="writingRevealBtn" type="button" disabled>👁 Key points se check karo</button>
+          <button class="btn" id="writingAskBtn" type="button" disabled>🎓 Professor se samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="writingGoodBtn" type="button" disabled>✓ Poora likha</button>
+          <button class="btn" id="writingHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="writingWeakBtn" type="button" disabled>↻ Dobara likhna hai</button>
+        </div>
+        <p class="study-cal-note" id="writingStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -940,7 +965,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice live</span>
     </footer>
 
     <script>
@@ -2140,6 +2165,14 @@
         updateVoiceStatus("<b>Viva topic aa gaya.</b> 60 second mein zor se bolo.");
         return;
       }
+      if (/^(answer writing|writing practice|jawab likhna hai|likhne ki practice)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb11 = $("menuBtn"); if (mb11) mb11.textContent = "🎓 Class Mode";
+        startWriting();
+        var ws = $("writingSection"); if (ws) ws.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Writing topic aa gaya.</b> 5 minute mein exam jaisa jawab likho.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2886,7 +2919,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -3813,7 +3846,94 @@
       v.last = { topic: String(c.heading || ""), rating: kind, d: dayKey() };
       try { localStorage.setItem("professorViva", JSON.stringify(v)); } catch (e){}
       try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
-      renderVivaCount(); vivaSetButtons();
+      renderVivaCount();
+
+    /* ---------- answer writing practice: 5 min likho, key points se self-check (offline) ---------- */
+    var writingIdx = -1, writingTimerId = null, writingLeft = 300, writingRevealed = false, writingRated = false;
+    function writingState(){
+      try { var v = JSON.parse(localStorage.getItem("professorWriting") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderWritingCount(){
+      var chip = $("writingCount"); if (!chip) return;
+      var v = writingState();
+      chip.textContent = "Writing attempts: " + (v.total || 0) + " \u00b7 \u2713 poora " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function writingClock(sec){ var m = Math.floor(sec / 60), ss = sec % 60; return "\u23f1 " + m + ":" + (ss < 10 ? "0" : "") + ss; }
+    function stopWritingTimer(){ if (writingTimerId){ clearInterval(writingTimerId); writingTimerId = null; } }
+    function writingWordCount(){
+      var box = $("writingBox"), chip = $("writingWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function writingSetButtons(){
+      var has = writingIdx >= 0 && !!CHUNKS[writingIdx];
+      if ($("writingRevealBtn")) $("writingRevealBtn").disabled = !has || writingRevealed;
+      if ($("writingAskBtn")) $("writingAskBtn").disabled = !has;
+      ["writingGoodBtn","writingHalfBtn","writingWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !writingRevealed || writingRated; });
+    }
+    function startWriting(){
+      var body = $("writingBody"); if (!body) return;
+      stopWritingTimer();
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 writing topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== writingIdx; });
+      if (!pool.length) pool = [0];
+      writingIdx = pool[Math.floor(Math.random() * pool.length)];
+      writingLeft = 300; writingRevealed = false; writingRated = false;
+      var c = CHUNKS[writingIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">Exam ki tarah likho: pehle definition, phir ek example, phir sabse important points.</p>' +
+        '<p class="term-src">' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + '</p>';
+      var box = $("writingBox"); if (box){ box.disabled = false; box.value = ""; }
+      writingWordCount();
+      var t = $("writingTimer"); if (t) t.textContent = writingClock(writingLeft);
+      var st = $("writingStatus"); if (st) st.textContent = "Timer chal raha hai \u2014 pehle khud likho, phir key points se check karo.";
+      writingSetButtons();
+      writingTimerId = setInterval(function(){
+        writingLeft--;
+        var tt = $("writingTimer"); if (tt) tt.textContent = writingClock(Math.max(0, writingLeft));
+        if (writingLeft <= 0){ stopWritingTimer(); var s2 = $("writingStatus"); if (s2) s2.textContent = "Samay khatm! Ab key points se check karke khud rate karo."; }
+      }, 1000);
+    }
+    function revealWriting(){
+      var c = CHUNKS[writingIdx]; if (!c) return;
+      stopWritingTimer(); writingRevealed = true;
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var points = sentences.slice(0, 3).join(" ").trim();
+      var body = $("writingBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(points) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + ' \u00b7 ' + escapeHTML(String(c.file || "")) + '</p>';
+      var st = $("writingStatus");
+      if (st) st.textContent = "Tumne " + writingWordCount() + " shabd likhe. Key points se milao \u2014 jo chhoota, use yaad karke rate karo.";
+      writingSetButtons();
+    }
+    function rateWriting(kind){
+      var c = CHUNKS[writingIdx]; if (!c || !writingRevealed || writingRated) return;
+      writingRated = true;
+      var v = writingState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: writingWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorWriting", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderWritingCount(); writingSetButtons();
+      var st = $("writingStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Poora likha mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 chhoote points ek baar aur padh lo." : "\u21bb Dobara likhna hai mark ho gaya \u2014 professor se samajh kar phir likho.");
+    }
+    if ($("writingStartBtn")) $("writingStartBtn").addEventListener("click", startWriting);
+    if ($("writingRevealBtn")) $("writingRevealBtn").addEventListener("click", revealWriting);
+    if ($("writingGoodBtn")) $("writingGoodBtn").addEventListener("click", function(){ rateWriting("good"); });
+    if ($("writingHalfBtn")) $("writingHalfBtn").addEventListener("click", function(){ rateWriting("half"); });
+    if ($("writingWeakBtn")) $("writingWeakBtn").addEventListener("click", function(){ rateWriting("weak"); });
+    if ($("writingBox")) $("writingBox").addEventListener("input", writingWordCount);
+    if ($("writingAskBtn")) $("writingAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[writingIdx]; if (!c) return;
+      stopWritingTimer();
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderWritingCount(); vivaSetButtons();
       var st = $("vivaStatus");
       if (st) st.textContent = kind === "confident" ? "✓ Confident mark ho gaya. Agla viva topic lao." : (kind === "half" ? "◐ Aadha yaad mark ho gaya — key points ek baar aur padh lo." : "↻ Bhool gaya mark ho gaya — professor se samajh kar dobara try karo.");
     }
