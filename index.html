@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge aur Difference Challenge." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge, Difference Challenge aur Keyword Recall Challenge." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -939,6 +939,29 @@
       </div>
     </section>
 
+    <!-- KEYWORD RECALL CHALLENGE (Phase 4) -->
+    <section class="tests" id="keywordSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Keyword Recall</span>
+        <h2>🔑 Keyword Recall Challenge — Topic Ke 5 Keywords Likho</h2>
+        <p class="sub">Notes se ek topic aayega — bina dekhe uske 5 important keywords likho (comma ya nayi line se alag karo). Phir notes ki line khulegi aur tumhare keywords notes text se auto-match honge. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="keywordCount">Keyword attempts: 0</span><span class="chip" id="keywordWords">0 keywords</span></div>
+        <div id="keywordBody"><p class="dash-empty">🔑 button dabao — ek topic aayega, phir uske 5 keywords likho.</p></div>
+        <textarea class="writing-box" id="keywordBox" maxlength="400" placeholder="5 keywords likho — jaise: table, row, column, key, relation" disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="keywordStartBtn" type="button">🔑 Topic lao</button>
+          <button class="btn" id="keywordRevealBtn" type="button" disabled>👁 Notes se match karo</button>
+          <button class="btn" id="keywordAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="keywordGoodBtn" type="button" disabled>✓ Keywords sahi yaad the</button>
+          <button class="btn" id="keywordHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="keywordWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="keywordStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -1058,7 +1081,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference + Keyword Recall live</span>
     </footer>
 
     <script>
@@ -2298,6 +2321,14 @@
         updateVoiceStatus("<b>Do topic aa gaye.</b> Unmein kam se kam 3 antar likho.");
         return;
       }
+      if (/^(keyword challenge|keyword recall|keywords likho|keyword batao)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb16 = $("menuBtn"); if (mb16) mb16.textContent = "🎓 Class Mode";
+        startKeyword();
+        var kws = $("keywordSection"); if (kws) kws.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uske 5 keywords likho.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -3044,7 +3075,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff","professorKeyword"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -4378,6 +4409,92 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderDiffCount();
+
+    /* ---------- keyword recall challenge: 5 keywords, notes text se auto-match (offline) ---------- */
+    var keywordIdx = -1, keywordRevealed = false, keywordRated = false, keywordMatched = 0, keywordTotal = 0;
+    function keywordState(){
+      try { var v = JSON.parse(localStorage.getItem("professorKeyword") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderKeywordCount(){
+      var chip = $("keywordCount"); if (!chip) return;
+      var v = keywordState();
+      chip.textContent = "Keyword attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function keywordList(){
+      var box = $("keywordBox"); if (!box) return [];
+      var seen = {}, out = [];
+      box.value.split(/[,\n;]+/).forEach(function(w){
+        var k = w.trim().toLowerCase();
+        if (k && !seen[k]){ seen[k] = 1; out.push(k); }
+      });
+      return out;
+    }
+    function keywordWordCount(){
+      var chip = $("keywordWords"); if (!chip) return 0;
+      var n = keywordList().length;
+      chip.textContent = n + " keywords";
+      return n;
+    }
+    function keywordSetButtons(){
+      var has = keywordIdx >= 0 && !!CHUNKS[keywordIdx];
+      if ($("keywordRevealBtn")) $("keywordRevealBtn").disabled = !has || keywordRevealed;
+      if ($("keywordAskBtn")) $("keywordAskBtn").disabled = !has;
+      ["keywordGoodBtn","keywordHalfBtn","keywordWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !keywordRevealed || keywordRated; });
+    }
+    function startKeyword(){
+      var body = $("keywordBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 keyword topic abhi nahi aa sakta.</p>'; return; }
+      keywordIdx = Math.floor(Math.random() * CHUNKS.length);
+      keywordRevealed = false; keywordRated = false; keywordMatched = 0; keywordTotal = 0;
+      body.innerHTML = connectTopicHTML(CHUNKS[keywordIdx], false);
+      var box = $("keywordBox"); if (box){ box.disabled = false; box.value = ""; }
+      keywordWordCount();
+      var st = $("keywordStatus"); if (st) st.textContent = "Bina notes dekhe is topic ke 5 keywords likho, phir match karo.";
+      keywordSetButtons();
+    }
+    function revealKeyword(){
+      var c = CHUNKS[keywordIdx]; if (!c) return;
+      keywordRevealed = true;
+      var keys = keywordList();
+      var text = String(c.text || "").toLowerCase();
+      var matched = keys.filter(function(k){ return text.indexOf(k) !== -1; });
+      keywordMatched = matched.length; keywordTotal = keys.length;
+      var body = $("keywordBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true) +
+        '<p class="term-def">Match: ' + matched.length + " / " + keys.length + " keywords notes mein mile" +
+        (matched.length ? " \u2014 " + escapeHTML(matched.join(", ")) : "") + "</p>";
+      var st = $("keywordStatus");
+      if (st) st.textContent = keys.length === 0 ? "Tumne koi keyword nahi likha \u2014 notes line padh kar khud rate karo." :
+        (matched.length >= 4 ? "Bahut badhiya \u2014 zyadaatar keywords notes se match hue. Khud rate karo." :
+        (matched.length >= 2 ? "Kuch keywords match hue, kuch chhoote \u2014 notes line se milakar rate karo." :
+        "Kam match hue \u2014 notes line dhyaan se padho, phir rate karo."));
+      keywordSetButtons();
+    }
+    function rateKeyword(kind){
+      var c = CHUNKS[keywordIdx]; if (!c || !keywordRevealed || keywordRated) return;
+      keywordRated = true;
+      var v = keywordState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, matched: keywordMatched, keywords: keywordTotal, d: dayKey() };
+      try { localStorage.setItem("professorKeyword", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderKeywordCount(); keywordSetButtons();
+      var st = $("keywordStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Keywords sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 notes line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir likho.");
+    }
+    if ($("keywordStartBtn")) $("keywordStartBtn").addEventListener("click", startKeyword);
+    if ($("keywordRevealBtn")) $("keywordRevealBtn").addEventListener("click", revealKeyword);
+    if ($("keywordGoodBtn")) $("keywordGoodBtn").addEventListener("click", function(){ rateKeyword("good"); });
+    if ($("keywordHalfBtn")) $("keywordHalfBtn").addEventListener("click", function(){ rateKeyword("half"); });
+    if ($("keywordWeakBtn")) $("keywordWeakBtn").addEventListener("click", function(){ rateKeyword("weak"); });
+    if ($("keywordBox")) $("keywordBox").addEventListener("input", keywordWordCount);
+    if ($("keywordAskBtn")) $("keywordAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[keywordIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderKeywordCount();
 
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
