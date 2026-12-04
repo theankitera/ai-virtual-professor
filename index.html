@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge aur Real-Life Example Challenge." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge aur Difference Challenge." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -916,6 +916,29 @@
       </div>
     </section>
 
+    <!-- DIFFERENCE CHALLENGE (Phase 4) -->
+    <section class="tests" id="diffSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Difference</span>
+        <h2>⚖️ Difference Challenge — Do Topics Mein Antar Likho</h2>
+        <p class="sub">Notes se do topic aayenge — exam style mein unke beech kam se kam 3 antar apne shabdon mein likho. Phir dono ki notes lines aur source se milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="diffCount">Difference attempts: 0</span><span class="chip" id="diffWords">0 shabd</span></div>
+        <div id="diffBody"><p class="dash-empty">⚖️ button dabao — do topic aayenge, phir unmein antar likho.</p></div>
+        <textarea class="writing-box" id="diffBox" maxlength="900" placeholder="3 antar likho — 1) ... 2) ... 3) ..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="diffStartBtn" type="button">⚖️ Do topic lao</button>
+          <button class="btn" id="diffRevealBtn" type="button" disabled>👁 Notes lines se milao</button>
+          <button class="btn" id="diffAskBtn" type="button" disabled>🎓 Professor se antar samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="diffGoodBtn" type="button" disabled>✓ Antar sahi pakda</button>
+          <button class="btn" id="diffHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="diffWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="diffStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -1035,7 +1058,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference live</span>
     </footer>
 
     <script>
@@ -2267,6 +2290,14 @@
         updateVoiceStatus("<b>Example topic aa gaya.</b> Uska real-life example likho.");
         return;
       }
+      if (/^(difference challenge|antar batao|do topic ka antar|difference batao|antar challenge)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb15 = $("menuBtn"); if (mb15) mb15.textContent = "🎓 Class Mode";
+        startDiff();
+        var dfs = $("diffSection"); if (dfs) dfs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Do topic aa gaye.</b> Unmein kam se kam 3 antar likho.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -3013,7 +3044,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -4276,6 +4307,77 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderExampleCount();
+
+    /* ---------- difference challenge: do topics mein antar, notes lines se self-check (offline) ---------- */
+    var diffA = -1, diffB = -1, diffRevealed = false, diffRated = false;
+    function diffState(){
+      try { var v = JSON.parse(localStorage.getItem("professorDiff") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderDiffCount(){
+      var chip = $("diffCount"); if (!chip) return;
+      var v = diffState();
+      chip.textContent = "Difference attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function diffWordCount(){
+      var box = $("diffBox"), chip = $("diffWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function diffSetButtons(){
+      var has = diffA >= 0 && diffB >= 0 && !!CHUNKS[diffA] && !!CHUNKS[diffB];
+      if ($("diffRevealBtn")) $("diffRevealBtn").disabled = !has || diffRevealed;
+      if ($("diffAskBtn")) $("diffAskBtn").disabled = !has;
+      ["diffGoodBtn","diffHalfBtn","diffWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !diffRevealed || diffRated; });
+    }
+    function startDiff(){
+      var body = $("diffBody"); if (!body) return;
+      if (CHUNKS.length < 2){ body.innerHTML = '<p class="dash-empty">Notes mein kam se kam do topic chahiye \u2014 difference topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; });
+      diffA = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      diffB = pool[Math.floor(Math.random() * pool.length)];
+      diffRevealed = false; diffRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[diffA], false) + '<p class="term-def">\u2195 in dono mein kya antar hai? \u2195</p>' + connectTopicHTML(CHUNKS[diffB], false);
+      var box = $("diffBox"); if (box){ box.disabled = false; box.value = ""; }
+      diffWordCount();
+      var st = $("diffStatus"); if (st) st.textContent = "Pehle kam se kam 3 antar apne shabdon mein likho, phir notes lines se milao.";
+      diffSetButtons();
+    }
+    function revealDiff(){
+      var a = CHUNKS[diffA], b = CHUNKS[diffB]; if (!a || !b) return;
+      diffRevealed = true;
+      var body = $("diffBody");
+      if (body) body.innerHTML = connectTopicHTML(a, true) + connectTopicHTML(b, true);
+      var words = diffWordCount();
+      var st = $("diffStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 dono notes lines padh kar khud rate karo." : "Tumne " + words + " shabdon mein antar likha. Dono notes lines se milakar rate karo.";
+      diffSetButtons();
+    }
+    function rateDiff(kind){
+      var a = CHUNKS[diffA], b = CHUNKS[diffB]; if (!a || !b || !diffRevealed || diffRated) return;
+      diffRated = true;
+      var v = diffState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topics: [String(a.heading || ""), String(b.heading || "")], rating: kind, words: diffWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorDiff", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderDiffCount(); diffSetButtons();
+      var st = $("diffStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Antar sahi pakda mark ho gaya. Agle do topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 dono notes lines ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se antar samajh kar phir likho.");
+    }
+    if ($("diffStartBtn")) $("diffStartBtn").addEventListener("click", startDiff);
+    if ($("diffRevealBtn")) $("diffRevealBtn").addEventListener("click", revealDiff);
+    if ($("diffGoodBtn")) $("diffGoodBtn").addEventListener("click", function(){ rateDiff("good"); });
+    if ($("diffHalfBtn")) $("diffHalfBtn").addEventListener("click", function(){ rateDiff("half"); });
+    if ($("diffWeakBtn")) $("diffWeakBtn").addEventListener("click", function(){ rateDiff("weak"); });
+    if ($("diffBox")) $("diffBox").addEventListener("input", diffWordCount);
+    if ($("diffAskBtn")) $("diffAskBtn").addEventListener("click", function(){
+      var a = CHUNKS[diffA], b = CHUNKS[diffB]; if (!a || !b) return;
+      ask(a.heading + " aur " + b.heading + " mein antar samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderDiffCount();
 
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
