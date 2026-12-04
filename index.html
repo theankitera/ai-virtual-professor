@@ -3848,6 +3848,25 @@
       try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
       renderVivaCount();
 
+vivaSetButtons();
+      var st = $("vivaStatus");
+      if (st) st.textContent = kind === "confident" ? "✓ Confident mark ho gaya. Agla viva topic lao." : (kind === "half" ? "◐ Aadha yaad mark ho gaya — key points ek baar aur padh lo." : "↻ Bhool gaya mark ho gaya — professor se samajh kar dobara try karo.");
+    }
+    function renderVivaDuration(){ var b=$("vivaDurBtn"); if(b) b.textContent="⏱ "+vivaDuration+" second"; var t=$("vivaTimer"); if(t && !vivaTimerId) t.textContent="⏱ "+vivaDuration+" second"; }
+    if ($("vivaDurBtn")) $("vivaDurBtn").addEventListener("click", function(){ vivaDuration = vivaDuration===30?60:(vivaDuration===60?90:30); try{localStorage.setItem("professorVivaDuration",String(vivaDuration));}catch(e){} renderVivaDuration(); var st=$("vivaStatus"); if(st) st.textContent="Viva samay "+vivaDuration+" second set ho gaya — agla topic isi samay ke saath aayega."; });
+    renderVivaDuration();
+    if ($("vivaStartBtn")) $("vivaStartBtn").addEventListener("click", startViva);
+    if ($("vivaRevealBtn")) $("vivaRevealBtn").addEventListener("click", revealViva);
+    if ($("vivaConfBtn")) $("vivaConfBtn").addEventListener("click", function(){ rateViva("confident"); });
+    if ($("vivaHalfBtn")) $("vivaHalfBtn").addEventListener("click", function(){ rateViva("half"); });
+    if ($("vivaForgotBtn")) $("vivaForgotBtn").addEventListener("click", function(){ rateViva("forgot"); });
+    if ($("vivaAskBtn")) $("vivaAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[vivaIdx]; if (!c) return;
+      stopVivaTimer();
+      ask(c.heading + " kya hai, example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderVivaCount();
     /* ---------- answer writing practice: 5 min likho, key points se self-check (offline) ---------- */
     var writingIdx = -1, writingTimerId = null, writingLeft = 300, writingRevealed = false, writingRated = false;
     function writingState(){
@@ -3933,25 +3952,7 @@
       ask(c.heading + " kya hai, example ke saath samjhao");
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
-    renderWritingCount(); vivaSetButtons();
-      var st = $("vivaStatus");
-      if (st) st.textContent = kind === "confident" ? "✓ Confident mark ho gaya. Agla viva topic lao." : (kind === "half" ? "◐ Aadha yaad mark ho gaya — key points ek baar aur padh lo." : "↻ Bhool gaya mark ho gaya — professor se samajh kar dobara try karo.");
-    }
-    function renderVivaDuration(){ var b=$("vivaDurBtn"); if(b) b.textContent="⏱ "+vivaDuration+" second"; var t=$("vivaTimer"); if(t && !vivaTimerId) t.textContent="⏱ "+vivaDuration+" second"; }
-    if ($("vivaDurBtn")) $("vivaDurBtn").addEventListener("click", function(){ vivaDuration = vivaDuration===30?60:(vivaDuration===60?90:30); try{localStorage.setItem("professorVivaDuration",String(vivaDuration));}catch(e){} renderVivaDuration(); var st=$("vivaStatus"); if(st) st.textContent="Viva samay "+vivaDuration+" second set ho gaya — agla topic isi samay ke saath aayega."; });
-    renderVivaDuration();
-    if ($("vivaStartBtn")) $("vivaStartBtn").addEventListener("click", startViva);
-    if ($("vivaRevealBtn")) $("vivaRevealBtn").addEventListener("click", revealViva);
-    if ($("vivaConfBtn")) $("vivaConfBtn").addEventListener("click", function(){ rateViva("confident"); });
-    if ($("vivaHalfBtn")) $("vivaHalfBtn").addEventListener("click", function(){ rateViva("half"); });
-    if ($("vivaForgotBtn")) $("vivaForgotBtn").addEventListener("click", function(){ rateViva("forgot"); });
-    if ($("vivaAskBtn")) $("vivaAskBtn").addEventListener("click", function(){
-      var c = CHUNKS[vivaIdx]; if (!c) return;
-      stopVivaTimer();
-      ask(c.heading + " kya hai, example ke saath samjhao");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-    renderVivaCount();
+    renderWritingCount();
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
       var c = CHUNKS[surpriseIdx]; if (!c) return;
