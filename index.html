@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice aur One-Line Summary Challenge." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge aur Real-Life Example Challenge." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -893,6 +893,29 @@
       </div>
     </section>
 
+    <!-- REAL-LIFE EXAMPLE CHALLENGE (Phase 4) -->
+    <section class="tests" id="exampleSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Real-Life Example</span>
+        <h2>💡 Real-Life Example Challenge — Asli Zindagi Ka Example Do</h2>
+        <p class="sub">Notes se ek topic aayega — uska asli zindagi ka example apne shabdon mein likho. Phir notes ki line aur source se milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="exampleCount">Example attempts: 0</span><span class="chip" id="exampleWords">0 shabd</span></div>
+        <div id="exampleBody"><p class="dash-empty">💡 button dabao — ek topic aayega, phir uska real-life example likho.</p></div>
+        <textarea class="writing-box" id="exampleBox" maxlength="600" placeholder="Real-life example likho — ye topic asli zindagi mein kahan dikhta hai..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="exampleStartBtn" type="button">💡 Topic lao</button>
+          <button class="btn" id="exampleRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="exampleAskBtn" type="button" disabled>🎓 Professor se example samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="exampleGoodBtn" type="button" disabled>✓ Example sahi baitha</button>
+          <button class="btn" id="exampleHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="exampleWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="exampleStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -1012,7 +1035,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example live</span>
     </footer>
 
     <script>
@@ -2236,6 +2259,14 @@
         updateVoiceStatus("<b>Do topic aa gaye.</b> Unka connection likho.");
         return;
       }
+      if (/^(real life example|example challenge|example do|asli example)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb14 = $("menuBtn"); if (mb14) mb14.textContent = "🎓 Class Mode";
+        startExample();
+        var exs = $("exampleSection"); if (exs) exs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Example topic aa gaya.</b> Uska real-life example likho.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2982,7 +3013,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -4170,6 +4201,82 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderConnectCount();
+
+    /* ---------- real-life example challenge: topic ka asli example, notes line se self-check (offline) ---------- */
+    var exampleIdx = -1, exampleRevealed = false, exampleRated = false;
+    function exampleState(){
+      try { var v = JSON.parse(localStorage.getItem("professorExample") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderExampleCount(){
+      var chip = $("exampleCount"); if (!chip) return;
+      var v = exampleState();
+      chip.textContent = "Example attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function exampleWordCount(){
+      var box = $("exampleBox"), chip = $("exampleWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function exampleSetButtons(){
+      var has = exampleIdx >= 0 && !!CHUNKS[exampleIdx];
+      if ($("exampleRevealBtn")) $("exampleRevealBtn").disabled = !has || exampleRevealed;
+      if ($("exampleAskBtn")) $("exampleAskBtn").disabled = !has;
+      ["exampleGoodBtn","exampleHalfBtn","exampleWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !exampleRevealed || exampleRated; });
+    }
+    function startExample(){
+      var body = $("exampleBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hain \u2014 example topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== exampleIdx; });
+      exampleIdx = pool[Math.floor(Math.random() * pool.length)];
+      exampleRevealed = false; exampleRated = false;
+      var c = CHUNKS[exampleIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-src">' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + '</p>';
+      var box = $("exampleBox"); if (box){ box.disabled = false; box.value = ""; }
+      exampleWordCount();
+      var st = $("exampleStatus"); if (st) st.textContent = "Pehle apna real-life example likho, phir notes ki line se milao.";
+      exampleSetButtons();
+    }
+    function revealExample(){
+      var c = CHUNKS[exampleIdx]; if (!c) return;
+      exampleRevealed = true;
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var body = $("exampleBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML((sentences[0] || "").trim()) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + (c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p>';
+      var words = exampleWordCount();
+      var st = $("exampleStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 notes line padh kar khud rate karo." : "Tumne " + words + " shabdon mein example likha. Notes line se milakar rate karo.";
+      exampleSetButtons();
+    }
+    function rateExample(kind){
+      var c = CHUNKS[exampleIdx]; if (!c || !exampleRevealed || exampleRated) return;
+      exampleRated = true;
+      var v = exampleState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: exampleWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorExample", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderExampleCount(); exampleSetButtons();
+      var st = $("exampleStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Example sahi baitha mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 notes line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se example samajh kar phir likho.");
+    }
+    if ($("exampleStartBtn")) $("exampleStartBtn").addEventListener("click", startExample);
+    if ($("exampleRevealBtn")) $("exampleRevealBtn").addEventListener("click", revealExample);
+    if ($("exampleGoodBtn")) $("exampleGoodBtn").addEventListener("click", function(){ rateExample("good"); });
+    if ($("exampleHalfBtn")) $("exampleHalfBtn").addEventListener("click", function(){ rateExample("half"); });
+    if ($("exampleWeakBtn")) $("exampleWeakBtn").addEventListener("click", function(){ rateExample("weak"); });
+    if ($("exampleBox")) $("exampleBox").addEventListener("input", exampleWordCount);
+    if ($("exampleAskBtn")) $("exampleAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[exampleIdx]; if (!c) return;
+      ask(c.heading + " ka real life example samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderExampleCount();
+
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
       var c = CHUNKS[surpriseIdx]; if (!c) return;
