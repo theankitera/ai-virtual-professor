@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge, Difference Challenge, Keyword Recall Challenge aur Personal Scoreboard." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge, Difference Challenge, Keyword Recall Challenge, Personal Scoreboard aur Weak Topics Focus Plan." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -975,6 +975,19 @@
       </div>
     </section>
 
+    <!-- WEAK TOPICS FOCUS PLAN (Phase 4, offline) -->
+    <section class="tests" id="weakPlanSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Weak Topics Focus Plan</span>
+        <h2>🎯 Weak Topics Focus Plan — Pehle Ye 3 Topics Sudharo</h2>
+        <p class="sub">Quiz/exam ke weak topics aur Mistake Notebook ke galat sawalon se tumhara personal focus plan banta hai — sabse kamzor topic sabse upar, har topic ke 3 chhote steps ke saath. Sab kuch sirf is device par hai, poora offline, AI quota zero.</p>
+        <div class="quiz-meta"><span class="chip" id="weakPlanCount">Plan load ho raha hai…</span></div>
+        <div id="weakPlanBody"><p class="dash-empty">Focus plan load ho raha hai…</p></div>
+        <div class="quiz-actions"><button class="btn primary" id="weakPlanRefreshBtn" type="button">↻ Focus plan refresh karo</button></div>
+        <p class="study-cal-note" id="weakPlanStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -1094,7 +1107,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference + Keyword Recall + Personal Scoreboard</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference + Keyword Recall + Personal Scoreboard + Weak Topics Focus Plan</span>
     </footer>
 
     <script>
@@ -2350,6 +2363,14 @@
         updateVoiceStatus("<b>Personal Scoreboard aa gaya.</b> Tumhare points aur level sirf is device par hain.");
         return;
       }
+      if (/^(weak topics|mera focus plan|focus plan dikhao|kamzor topics|focus plan)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb18 = $("menuBtn"); if (mb18) mb18.textContent = "🎓 Class Mode";
+        renderWeakPlan();
+        var wps = $("weakPlanSection"); if (wps) wps.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Weak Topics Focus Plan aa gaya.</b> Pehle upar wale 3 topics sudharo.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -3227,7 +3248,7 @@
       if (!attempts && !p.lessons){
         body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
         bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
-        if (typeof renderScoreboard === "function") renderScoreboard();
+        if (typeof renderScoreboard === "function") renderScoreboard(); if (typeof renderWeakPlan === "function") renderWeakPlan();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -3258,7 +3279,7 @@
       }
       body.innerHTML = html + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
       bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
-      if (typeof renderScoreboard === "function") renderScoreboard();
+      if (typeof renderScoreboard === "function") renderScoreboard(); if (typeof renderWeakPlan === "function") renderWeakPlan();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
@@ -4570,6 +4591,59 @@ vivaSetButtons();
     }
     if ($("scoreboardRefreshBtn")) $("scoreboardRefreshBtn").addEventListener("click", renderScoreboard);
     renderScoreboard();
+    /* ---------- weak topics focus plan: weakCounts + mistakes se 3-step plan (offline) ---------- */
+    function weakPlanRows(){
+      var map = {};
+      function add(topic, score, reason){
+        topic = String(topic || "").trim(); if (!topic) return;
+        if (!map[topic]) map[topic] = { topic: topic, score: 0, reasons: [] };
+        map[topic].score += score;
+        if (reason && map[topic].reasons.indexOf(reason) < 0) map[topic].reasons.push(reason);
+      }
+      var weak = quizProgress().weakCounts || {};
+      Object.keys(weak).forEach(function(t){
+        var c = scoreboardNum(weak[t]);
+        if (c) add(t, c * 3, "quiz/exam mein " + c + " baar galat");
+      });
+      var byTopic = {};
+      mistakeList().forEach(function(m){
+        var t = String(m.topic || "").trim(); if (!t) return;
+        byTopic[t] = (byTopic[t] || 0) + Math.max(1, scoreboardNum(m.count));
+      });
+      Object.keys(byTopic).forEach(function(t){
+        add(t, byTopic[t] * 2, "Mistake Notebook mein " + byTopic[t] + " galat sawal");
+      });
+      return Object.keys(map).map(function(t){ return map[t]; })
+        .sort(function(a, b){ return b.score - a.score || a.topic.localeCompare(b.topic); }).slice(0, 3);
+    }
+    function renderWeakPlan(){
+      var body = $("weakPlanBody"); if (!body) return;
+      var rows = weakPlanRows();
+      var chip = $("weakPlanCount");
+      if (chip) chip.textContent = rows.length ? ("Focus mein " + rows.length + " topic" + (rows.length > 1 ? "s" : "")) : "Abhi koi weak topic nahi";
+      if (!rows.length){
+        body.innerHTML = '<p class="dash-empty">Abhi koi weak topic nahi mila — pehle ek quiz ya exam do. Jo topic galat hoga, usi ka 3-step focus plan yahan apne aap ban jayega.</p>';
+      } else {
+        body.innerHTML = rows.map(function(r, i){
+          return '<div class="unit-row"><span><b>' + (i + 1) + '. ' + escapeHTML(r.topic) + '</b><br><small>' +
+            escapeHTML(r.reasons.join(" · ")) + '</small><br><small>Step 1: Professor se revise karo · Step 2: Mistake Notebook / practice quiz mein wahi sawal phir karo · Step 3: Viva ya Writing mein khud bolo/likho</small></span>' +
+            '<span class="unit-track"><i class="unit-fill" style="width:' + Math.max(20, 100 - i * 25) + '%"></i></span>' +
+            '<span><button type="button" class="btn" data-weak-idx="' + i + '">Professor se revise karo →</button></span></div>';
+        }).join("");
+        body.querySelectorAll("[data-weak-idx]").forEach(function(btn){
+          btn.addEventListener("click", function(){
+            var r = rows[parseInt(btn.getAttribute("data-weak-idx"), 10)]; if (!r) return;
+            ask(r.topic + " kya hai, example ke saath samjhao");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        });
+      }
+      var st = $("weakPlanStatus");
+      if (st) st.textContent = rows.length ? "Plan isi device ki saved quiz/mistake progress se bana hai — kuch bhi upload nahi hua." : "Quiz ke baad ye plan apne aap banega — abhi kuch upload nahi hua.";
+    }
+    if ($("weakPlanRefreshBtn")) $("weakPlanRefreshBtn").addEventListener("click", renderWeakPlan);
+    renderWeakPlan();
+
 
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
