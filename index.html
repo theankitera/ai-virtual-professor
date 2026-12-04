@@ -869,6 +869,30 @@
       </div>
     </section>
 
+
+    <!-- TOPIC CONNECTION CHALLENGE (Phase 4) -->
+    <section class="tests" id="connectSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Topic Connection</span>
+        <h2>🔗 Topic Connection Challenge — Do Topics Ko Jodo</h2>
+        <p class="sub">Notes se do topic aayenge — batao dono ka aapas mein kya connection hai. Phir dono ki notes line aur source se milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="connectCount">Connection attempts: 0</span><span class="chip" id="connectWords">0 shabd</span></div>
+        <div id="connectBody"><p class="dash-empty">🔗 button dabao — do topic aayenge, phir unka connection likho.</p></div>
+        <textarea class="writing-box" id="connectBox" maxlength="600" placeholder="Dono topics ka connection likho — ek dusre se kaise juda hai..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="connectStartBtn" type="button">🔗 Do topic lao</button>
+          <button class="btn" id="connectRevealBtn" type="button" disabled>👁 Notes lines se milao</button>
+          <button class="btn" id="connectAskBtn" type="button" disabled>🎓 Professor se connection samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="connectGoodBtn" type="button" disabled>✓ Connection sahi pakda</button>
+          <button class="btn" id="connectHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="connectWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="connectStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -2204,6 +2228,14 @@
         updateVoiceStatus("<b>One-line topic aa gaya.</b> Use 20 shabdon ki ek line mein samjhao.");
         return;
       }
+      if (/^(topic connection|connection challenge|do topic jodo|topics ka connection)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb13 = $("menuBtn"); if (mb13) mb13.textContent = "🎓 Class Mode";
+        startConnect();
+        var cns = $("connectSection"); if (cns) cns.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Do topic aa gaye.</b> Unka connection likho.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -2950,7 +2982,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -4061,6 +4093,83 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderOneLineCount();
+
+    /* ---------- topic connection challenge: do topics ka connection, notes lines se self-check (offline) ---------- */
+    var connectA = -1, connectB = -1, connectRevealed = false, connectRated = false;
+    function connectState(){
+      try { var v = JSON.parse(localStorage.getItem("professorConnect") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderConnectCount(){
+      var chip = $("connectCount"); if (!chip) return;
+      var v = connectState();
+      chip.textContent = "Connection attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function connectWordCount(){
+      var box = $("connectBox"), chip = $("connectWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function connectSetButtons(){
+      var has = connectA >= 0 && connectB >= 0 && !!CHUNKS[connectA] && !!CHUNKS[connectB];
+      if ($("connectRevealBtn")) $("connectRevealBtn").disabled = !has || connectRevealed;
+      if ($("connectAskBtn")) $("connectAskBtn").disabled = !has;
+      ["connectGoodBtn","connectHalfBtn","connectWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !connectRevealed || connectRated; });
+    }
+    function connectTopicHTML(c, showLine){
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var line = showLine ? '<p class="term-def">' + escapeHTML((sentences[0] || "").trim()) + '</p>' : "";
+      return '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' + line +
+        '<p class="term-src">' + (showLine ? "Source: " : "") + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + (showLine && c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p>';
+    }
+    function startConnect(){
+      var body = $("connectBody"); if (!body) return;
+      if (CHUNKS.length < 2){ body.innerHTML = '<p class="dash-empty">Notes mein kam se kam do topic chahiye \u2014 connection topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; });
+      connectA = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      connectB = pool[Math.floor(Math.random() * pool.length)];
+      connectRevealed = false; connectRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[connectA], false) + '<p class="term-def">\u2195 in dono ka connection kya hai? \u2195</p>' + connectTopicHTML(CHUNKS[connectB], false);
+      var box = $("connectBox"); if (box){ box.disabled = false; box.value = ""; }
+      connectWordCount();
+      var st = $("connectStatus"); if (st) st.textContent = "Pehle apne shabdon mein connection likho, phir notes lines se milao.";
+      connectSetButtons();
+    }
+    function revealConnect(){
+      var a = CHUNKS[connectA], b = CHUNKS[connectB]; if (!a || !b) return;
+      connectRevealed = true;
+      var body = $("connectBody");
+      if (body) body.innerHTML = connectTopicHTML(a, true) + connectTopicHTML(b, true);
+      var words = connectWordCount();
+      var st = $("connectStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 dono notes lines padh kar khud rate karo." : "Tumne " + words + " shabdon mein connection likha. Dono notes lines se milakar rate karo.";
+      connectSetButtons();
+    }
+    function rateConnect(kind){
+      var a = CHUNKS[connectA], b = CHUNKS[connectB]; if (!a || !b || !connectRevealed || connectRated) return;
+      connectRated = true;
+      var v = connectState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topics: [String(a.heading || ""), String(b.heading || "")], rating: kind, words: connectWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorConnect", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderConnectCount(); connectSetButtons();
+      var st = $("connectStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Connection sahi pakda mark ho gaya. Agle do topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 dono notes lines ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se connection samajh kar phir likho.");
+    }
+    if ($("connectStartBtn")) $("connectStartBtn").addEventListener("click", startConnect);
+    if ($("connectRevealBtn")) $("connectRevealBtn").addEventListener("click", revealConnect);
+    if ($("connectGoodBtn")) $("connectGoodBtn").addEventListener("click", function(){ rateConnect("good"); });
+    if ($("connectHalfBtn")) $("connectHalfBtn").addEventListener("click", function(){ rateConnect("half"); });
+    if ($("connectWeakBtn")) $("connectWeakBtn").addEventListener("click", function(){ rateConnect("weak"); });
+    if ($("connectBox")) $("connectBox").addEventListener("input", connectWordCount);
+    if ($("connectAskBtn")) $("connectAskBtn").addEventListener("click", function(){
+      var a = CHUNKS[connectA], b = CHUNKS[connectB]; if (!a || !b) return;
+      ask(a.heading + " aur " + b.heading + " ka connection samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderConnectCount();
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
       var c = CHUNKS[surpriseIdx]; if (!c) return;
