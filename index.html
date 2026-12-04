@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>AI Virtual Professor — Live AI, 3D Professor, Quiz</title>
-    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge, Difference Challenge aur Keyword Recall Challenge." />
+    <meta name="description" content="AI Virtual Professor — notes se grounded Hinglish/English jawab, 3D professor, voice class, quiz, flashcards, progress dashboard, roz ka Aaj ka Shabd, Quick Revision Sheet, Revision Checklist, Surprise Revision, Viva Practice, Answer Writing Practice, One-Line Summary Challenge, Topic Connection Challenge, Real-Life Example Challenge, Difference Challenge, Keyword Recall Challenge aur Personal Scoreboard." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -962,6 +962,19 @@
       </div>
     </section>
 
+    <!-- PERSONAL SCOREBOARD (Phase 4, privacy-safe leaderboard) -->
+    <section class="tests" id="scoreboardSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Personal Scoreboard</span>
+        <h2>🏆 Personal Scoreboard — Tumhare Points, Tumhara Level</h2>
+        <p class="sub">Lessons, quiz, exam, flashcards, checklist, focus aur saare practice challenges ke points ek jagah. Ye leaderboard sirf tumhare device par hai — naam, score ya progress kahin upload nahi hota. Poora offline, AI quota zero.</p>
+        <div class="quiz-meta"><span class="chip" id="scoreboardPoints">0 points</span><span class="chip" id="scoreboardLevel">Level: Beginner</span></div>
+        <div id="scoreboardBody"><p class="dash-empty">Scoreboard load ho raha hai…</p></div>
+        <div class="quiz-actions"><button class="btn primary" id="scoreboardRefreshBtn" type="button">↻ Scoreboard refresh karo</button></div>
+        <p class="study-cal-note" id="scoreboardStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- REVISION FLASHCARDS (Phase 4) -->
     <section class="tests" id="flashSection">
       <div class="card">
@@ -1081,7 +1094,7 @@
 
     <footer>
       <span>AI Virtual Professor · Phase 3 — Live AI (Groq) + 3D Professor + Indian voice command/board sync, strict grounding</span>
-      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference + Keyword Recall live</span>
+      <span>Phase 4: Quiz + Progress + Doubt mode + Flashcards + Revision plan + Topic browser + Bookmarks + Lesson history + Focus timer + Progress report + Aaj ka Shabd + Quick Revision Sheet + Revision Checklist + Surprise Revision + Viva Practice + Answer Writing Practice + One-Line Summary + Topic Connection + Real-Life Example + Difference + Keyword Recall + Personal Scoreboard</span>
     </footer>
 
     <script>
@@ -2329,6 +2342,14 @@
         updateVoiceStatus("<b>Topic aa gaya.</b> Uske 5 keywords likho.");
         return;
       }
+      if (/^(personal scoreboard|scoreboard dikhao|mere points|leaderboard dikhao|mera level)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb17 = $("menuBtn"); if (mb17) mb17.textContent = "🎓 Class Mode";
+        renderScoreboard();
+        var sbs = $("scoreboardSection"); if (sbs) sbs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Personal Scoreboard aa gaya.</b> Tumhare points aur level sirf is device par hain.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -3206,6 +3227,7 @@
       if (!attempts && !p.lessons){
         body.innerHTML = '<p class="dash-empty">Abhi koi quiz attempt nahi hai — pehla quiz karo ya professor se ek sawal poochho, tumhari progress yahan dikhegi.</p>' + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
         bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
+        if (typeof renderScoreboard === "function") renderScoreboard();
         return;
       }
       var avg = history.length ? (history.reduce(function(a, h){ return a + (h.score || 0); }, 0) / history.length) : null;
@@ -3236,6 +3258,7 @@
       }
       body.innerHTML = html + examCountdownHtml() + weeklyGoalHtml(p) + achievementsHtml(p) + nextBadgeHtml(p) + studyCalendarHtml(p) + masteryHtml + reportHtml() + backupHtml();
       bindNextBadge(); bindBackup(); bindExamCountdown(); bindReport();
+      if (typeof renderScoreboard === "function") renderScoreboard();
       var reviseBtn = $("dashReviseBtn");
       if (reviseBtn && weak.length) reviseBtn.addEventListener("click", function(){
         ask(weak[0].topic + " kya hai, example ke saath samjhao");
@@ -4495,6 +4518,58 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderKeywordCount();
+
+
+    /* ---------- personal scoreboard: privacy-safe local leaderboard (offline) ---------- */
+    function scoreboardJSON(key){
+      try { var v = JSON.parse(localStorage.getItem(key) || "{}"); return (v && typeof v === "object" && !Array.isArray(v)) ? v : {}; } catch (e){ return {}; }
+    }
+    function scoreboardNum(v){ v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+    function scoreboardRows(){
+      var p = quizProgress(), ex = examProgress(), dc = scoreboardJSON("professorDailyChallenge");
+      var flash = scoreboardJSON("professorFlashcards"), check = scoreboardJSON("professorChecklist"), focus = scoreboardJSON("professorFocus");
+      var known = Object.keys(flash.known || {}).length;
+      var checked = (typeof CHUNKS !== "undefined" ? CHUNKS : []).filter(function(c){ return !!check[c.id]; }).length;
+      var dailyDone = Object.keys(dc.history || dc.days || {}).length || (dc.lastDate ? 1 : 0);
+      var rows = [
+        { name:"🎓 Lessons", detail:scoreboardNum(p.lessons) + " sawal × 5", points:scoreboardNum(p.lessons) * 5 },
+        { name:"✍️ Quiz", detail:scoreboardNum(p.attempts) + " attempts × 10 + " + scoreboardNum(p.totalCorrect) + " sahi × 2", points:scoreboardNum(p.attempts) * 10 + scoreboardNum(p.totalCorrect) * 2 },
+        { name:"⏱️ Exam + Daily", detail:scoreboardNum(ex.attempts) + " exam × 20 + best " + scoreboardNum(ex.best) + " × 2 + " + dailyDone + " daily × 15", points:scoreboardNum(ex.attempts) * 20 + scoreboardNum(ex.best) * 2 + dailyDone * 15 },
+        { name:"🃏 Flashcards + Checklist", detail:known + " cards yaad × 3 + " + checked + " topics tick × 3", points:known * 3 + checked * 3 },
+        { name:"⏳ Focus", detail:scoreboardNum(focus.sessions) + " sessions × 10 + " + scoreboardNum(focus.totalMinutes) + " minute", points:scoreboardNum(focus.sessions) * 10 + scoreboardNum(focus.totalMinutes) }
+      ];
+      [["🎤 Viva","professorViva"],["✍️ Writing","professorWriting"],["⚡ One-Line","professorOneLine"],["🔗 Connection","professorConnect"],["💡 Example","professorExample"],["⚖️ Difference","professorDiff"],["🔑 Keyword","professorKeyword"]].forEach(function(item){
+        var v = scoreboardJSON(item[1]);
+        var good = scoreboardNum(v.good) + scoreboardNum(v.confident), half = scoreboardNum(v.half), total = scoreboardNum(v.total);
+        rows.push({ name:item[0], detail:total + " attempts × 10 + " + good + " sahi × 10 + " + half + " aadha × 5", points:total * 10 + good * 10 + half * 5 });
+      });
+      return rows.sort(function(a, b){ return b.points - a.points; });
+    }
+    function renderScoreboard(){
+      var body = $("scoreboardBody"); if (!body) return;
+      var rows = scoreboardRows();
+      var total = rows.reduce(function(sum, r){ return sum + r.points; }, 0);
+      var levels = [[0,"Beginner"],[100,"Regular Student"],[250,"Revision Pro"],[500,"Exam Ready"],[1000,"Professor Star"]];
+      var level = levels[0], next = null;
+      levels.forEach(function(l, i){ if (total >= l[0]){ level = l; next = levels[i + 1] || null; } });
+      var pct = next ? Math.min(100, Math.round((total - level[0]) * 100 / (next[0] - level[0]))) : 100;
+      if ($("scoreboardPoints")) $("scoreboardPoints").textContent = total + " points";
+      if ($("scoreboardLevel")) $("scoreboardLevel").textContent = "Level: " + level[1];
+      var max = Math.max(1, rows.length ? rows[0].points : 0);
+      body.innerHTML = '<div class="dash-grid"><div class="dash-stat"><b>' + total + '</b><span>Total points</span></div>' +
+        '<div class="dash-stat"><b>' + escapeHTML(level[1]) + '</b><span>Current level</span></div>' +
+        '<div class="dash-stat"><b>' + (next ? (next[0] - total) : 0) + '</b><span>' + (next ? ("points aur → " + escapeHTML(next[1])) : "sabse upar wala level") + '</span></div></div>' +
+        '<div class="unit-row"><span>Level progress</span><span class="unit-track"><i class="unit-fill" style="width:' + pct + '%"></i></span><span>' + pct + '%</span></div>' +
+        rows.map(function(r){
+          var width = Math.round(r.points * 100 / max);
+          return '<div class="unit-row"><span>' + escapeHTML(r.name) + '<br><small>' + escapeHTML(r.detail) + '</small></span>' +
+            '<span class="unit-track"><i class="unit-fill" style="width:' + width + '%"></i></span><span>' + r.points + ' pts</span></div>';
+        }).join("");
+      var st = $("scoreboardStatus");
+      if (st) st.textContent = total ? "Points isi device ki saved progress se bane hain — kuch bhi upload nahi hua." : "Abhi 0 points hain — ek lesson, quiz ya challenge karke pehle points kamao.";
+    }
+    if ($("scoreboardRefreshBtn")) $("scoreboardRefreshBtn").addEventListener("click", renderScoreboard);
+    renderScoreboard();
 
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
