@@ -391,6 +391,8 @@
       .term-word{ font-size:30px; font-weight:900; margin:10px 0 6px; }
       .writing-box{ width:100%; min-height:150px; margin-top:14px; padding:14px; border-radius:14px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:inherit; resize:vertical; line-height:1.6; }
       .writing-box:focus{ outline:2px solid #F5A524; outline-offset:2px; }
+      .answer-input{ width:100%; margin-top:14px; padding:14px; border-radius:14px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:inherit; font:inherit; }
+      .answer-input:focus{ outline:2px solid #F5A524; outline-offset:2px; }
       .term-def{ font-size:16px; line-height:1.6; margin:0 0 8px; max-width:760px; }
       .term-src{ color:var(--muted); font-size:13px; margin:0 0 6px; }
       /* ---------- Quick revision sheet (Phase 4) ---------- */
@@ -985,6 +987,343 @@
         <div id="weakPlanBody"><p class="dash-empty">Focus plan load ho raha hai…</p></div>
         <div class="quiz-actions"><button class="btn primary" id="weakPlanRefreshBtn" type="button">↻ Focus plan refresh karo</button></div>
         <p class="study-cal-note" id="weakPlanStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- EXAM TRAP CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="trapSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Exam Trap Challenge</span>
+        <h2>🪤 Exam Trap Challenge — Galti Wale Points Pehle Pakdo</h2>
+        <p class="sub">Notes se ek topic aayega — exam mein is topic par hone wali 3 aam galtiyaan / confusing points bina dekhe likho. Phir notes ki line khulegi, usse milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="trapCount">Trap attempts: 0</span><span class="chip" id="trapWords">0 shabd</span></div>
+        <div id="trapBody"><p class="dash-empty">🪤 button dabao — ek topic aayega, phir uske 3 exam traps likho.</p></div>
+        <textarea class="writing-box" id="trapBox" maxlength="900" placeholder="3 galtiyaan likho — 1) ... 2) ... 3) ..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="trapStartBtn" type="button">🪤 Topic lao</button>
+          <button class="btn" id="trapRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="trapAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="trapGoodBtn" type="button" disabled>✓ Traps sahi pakde</button>
+          <button class="btn" id="trapHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="trapWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="trapStatus" role="status"></p>
+      </div>
+    </section>
+
+
+    <!-- TEACH-BACK CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="teachSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Teach-Back Challenge</span>
+        <h2>🧑‍🏫 Teach-Back Challenge — Dost Ko Samjhane Jaise Likho</h2>
+        <p class="sub">Notes se ek topic aayega — use aise likho jaise apne dost ko bilkul aasan shabdon mein samjha rahe ho, bina notes dekhe. Phir notes ki line khulegi, usse milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="teachCount">Teach-back attempts: 0</span><span class="chip" id="teachWords">0 shabd</span></div>
+        <div id="teachBody"><p class="dash-empty">🧑‍🏫 button dabao — ek topic aayega, phir use dost ko samjhane jaise likho.</p></div>
+        <textarea class="writing-box" id="teachBox" maxlength="1200" placeholder="Dost ko samjhao — dekho, ye topic asal mein..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="teachStartBtn" type="button">🧑‍🏫 Topic lao</button>
+          <button class="btn" id="teachRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="teachAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="teachGoodBtn" type="button" disabled>✓ Samjhaya sahi</button>
+          <button class="btn" id="teachHalfBtn" type="button" disabled>◐ Kuch chhoota</button>
+          <button class="btn" id="teachWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="teachStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- FLOW STEPS CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="flowSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Flow Steps Challenge</span>
+        <h2>🪜 Flow Steps Challenge — Topic Ke Steps Sahi Order Mein Likho</h2>
+        <p class="sub">Notes se ek topic aayega — uske main steps / flow bina dekhe sahi order mein number karke likho, jaise diagram ya process exam mein banana ho. Phir notes ki line khulegi, usse milakar khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="flowCount">Flow attempts: 0</span><span class="chip" id="flowWords">0 shabd</span></div>
+        <div id="flowBody"><p class="dash-empty">🪜 button dabao — ek topic aayega, phir uske steps sahi order mein likho.</p></div>
+        <textarea class="writing-box" id="flowBox" maxlength="1000" placeholder="Steps likho — 1) pehle... 2) phir... 3) uske baad..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="flowStartBtn" type="button">🪜 Topic lao</button>
+          <button class="btn" id="flowRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="flowAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="flowGoodBtn" type="button" disabled>✓ Order sahi tha</button>
+          <button class="btn" id="flowHalfBtn" type="button" disabled>◐ Kuch steps chhoote</button>
+          <button class="btn" id="flowWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="flowStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- QUESTION MAKER CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="qmakerSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Question Maker Challenge</span>
+        <h2>❓ Question Maker Challenge — Topic Par 3 Exam Sawal Khud Banao</h2>
+        <p class="sub">Notes se ek topic aayega — examiner ki tarah socho aur us topic par 3 sawal khud banao jo exam mein aa sakte hain, bina notes dekhe. Phir notes ki line khulegi, usse milakar dekho tumhare sawal notes ke main points ko cover karte hain ya nahi, phir khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="qmakerCount">Question attempts: 0</span><span class="chip" id="qmakerWords">0 shabd · 0 sawal</span></div>
+        <div id="qmakerBody"><p class="dash-empty">❓ button dabao — ek topic aayega, phir us par 3 exam sawal banao.</p></div>
+        <textarea class="writing-box" id="qmakerBox" maxlength="1000" placeholder="3 sawal likho — 1) ...? 2) ...? 3) ...?" disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="qmakerStartBtn" type="button">❓ Topic lao</button>
+          <button class="btn" id="qmakerRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="qmakerAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="qmakerGoodBtn" type="button" disabled>✓ Sawal sahi bane</button>
+          <button class="btn" id="qmakerHalfBtn" type="button" disabled>◐ Kuch points chhoote</button>
+          <button class="btn" id="qmakerWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="qmakerStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- PROS-CONS CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="prosconsSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Pros-Cons Challenge</span>
+        <h2>⚖️ Pros-Cons Challenge — Topic Ke 2 Fayde + 2 Nuksan Likho</h2>
+        <p class="sub">Notes se ek topic aayega — bina notes dekhe uske 2 fayde (advantages) aur 2 nuksan ya limitations likho, har line + ya − se shuru karo. Phir notes ki line khulegi, usse milakar dekho tumhare points sahi hain ya nahi, phir khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="prosconsCount">Pros-cons attempts: 0</span><span class="chip" id="prosconsWords">0 shabd · 0 fayde · 0 nuksan</span></div>
+        <div id="prosconsBody"><p class="dash-empty">⚖️ button dabao — ek topic aayega, phir uske fayde-nuksan likho.</p></div>
+        <textarea class="writing-box" id="prosconsBox" maxlength="1000" placeholder="+ pehla fayda&#10;+ dusra fayda&#10;- pehla nuksan&#10;- dusra nuksan" disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="prosconsStartBtn" type="button">⚖️ Topic lao</button>
+          <button class="btn" id="prosconsRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="prosconsAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="prosconsGoodBtn" type="button" disabled>✓ Points sahi likhe</button>
+          <button class="btn" id="prosconsHalfBtn" type="button" disabled>◐ Kuch points chhoote</button>
+          <button class="btn" id="prosconsWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="prosconsStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- MNEMONIC MAKER CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="mnemonicSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Mnemonic Maker Challenge</span>
+        <h2>🧠 Mnemonic Maker — Topic Yaad Rakhne Ki Shortcut Line Banao</h2>
+        <p class="sub">Notes se ek topic aayega — uske key points yaad rakhne ke liye ek chhoti shortcut line ya mnemonic banao, aur neeche likho har shabd kis point ko yaad dilata hai. Phir notes ki line khulegi, usse milakar dekho koi point chhoota to nahi, phir khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="mnemonicCount">Mnemonic attempts: 0</span><span class="chip" id="mnemonicWords">0 shabd · 0 lines</span></div>
+        <div id="mnemonicBody"><p class="dash-empty">🧠 button dabao — ek topic aayega, phir uski shortcut line banao.</p></div>
+        <textarea class="writing-box" id="mnemonicBox" maxlength="1000" placeholder="Shortcut line: ...&#10;Har shabd = kaun sa point yaad dilata hai" disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="mnemonicStartBtn" type="button">🧠 Topic lao</button>
+          <button class="btn" id="mnemonicRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="mnemonicAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="mnemonicGoodBtn" type="button" disabled>✓ Shortcut kaam ki hai</button>
+          <button class="btn" id="mnemonicHalfBtn" type="button" disabled>◐ Kuch points chhoote</button>
+          <button class="btn" id="mnemonicWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="mnemonicStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- DEFINITION DRILL CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="definitionSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Definition Drill Challenge</span>
+        <h2>📘 Definition Drill — Topic Ki Definition Apne Shabdon Mein Likho</h2>
+        <p class="sub">Notes se ek topic aayega — uski definition 2-3 line mein apne shabdon mein likho, bina notes dekhe. Phir notes ki line khulegi, usse milakar dekho koi key point chhoota to nahi, phir khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="definitionCount">Definition attempts: 0</span><span class="chip" id="definitionWords">0 shabd · 0 lines</span></div>
+        <div id="definitionBody"><p class="dash-empty">📘 button dabao — ek topic aayega, phir uski definition likho.</p></div>
+        <textarea class="writing-box" id="definitionBox" maxlength="1000" placeholder="Definition apne shabdon mein 2-3 line mein likho..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="definitionStartBtn" type="button">📘 Topic lao</button>
+          <button class="btn" id="definitionRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="definitionAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="definitionGoodBtn" type="button" disabled>✓ Definition sahi hai</button>
+          <button class="btn" id="definitionHalfBtn" type="button" disabled>◐ Kuch points chhoote</button>
+          <button class="btn" id="definitionWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="definitionStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- CAUSE-EFFECT CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="causeSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Cause-Effect Challenge</span>
+        <h2>⛓️ Cause-Effect — Wajah Se Asar Ki Chain Likho</h2>
+        <p class="sub">Notes se ek topic aayega — bina notes dekhe likho ki usmein wajah (cause) kya hai aur uska asar (effect) kya hota hai, chain ki tarah: wajah → asar → aage ka asar. Phir notes ki line khulegi, usse milakar dekho chain sahi hai ya nahi, phir khud rate karo. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="causeCount">Cause-effect attempts: 0</span><span class="chip" id="causeWords">0 shabd · 0 chain steps</span></div>
+        <div id="causeBody"><p class="dash-empty">⛓️ button dabao — ek topic aayega, phir wajah → asar ki chain likho.</p></div>
+        <textarea class="writing-box" id="causeBox" maxlength="1000" placeholder="Wajah: ... → Asar: ... → Aage ka asar: ..." disabled></textarea>
+        <div class="quiz-actions">
+          <button class="btn primary" id="causeStartBtn" type="button">⛓️ Topic lao</button>
+          <button class="btn" id="causeRevealBtn" type="button" disabled>👁 Notes ki line se milao</button>
+          <button class="btn" id="causeAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <div class="quiz-actions">
+          <button class="btn" id="causeGoodBtn" type="button" disabled>✓ Chain sahi likhi</button>
+          <button class="btn" id="causeHalfBtn" type="button" disabled>◐ Kuch steps chhoote</button>
+          <button class="btn" id="causeWeakBtn" type="button" disabled>↻ Dobara try karna hai</button>
+        </div>
+        <p class="study-cal-note" id="causeStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- FILL-IN-THE-BLANK CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="fillBlankSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Fill-in-the-Blank Challenge</span>
+        <h2>✏️ Fill in the Blank — Notes Ki Line Ka Key Shabd Bharo</h2>
+        <p class="sub">Notes ki ek line aayegi, uska ek key shabd chhupa hoga. Bina notes dekhe sahi shabd likho — jawab turant check hoga aur phir poori line source ke saath khulegi. Tumhara likha kahin upload nahi hota. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="fillBlankCount">Fill-blank attempts: 0</span><span class="chip" id="fillBlankHint">Hint: topic lao</span></div>
+        <div id="fillBlankBody"><p class="dash-empty">✏️ button dabao — notes ki line aayegi, khaali jagah bharo.</p></div>
+        <input class="answer-input" id="fillBlankBox" type="text" maxlength="60" placeholder="Chhupa hua key shabd yahan likho..." autocomplete="off" disabled>
+        <div class="quiz-actions">
+          <button class="btn primary" id="fillBlankStartBtn" type="button">✏️ Nayi line lao</button>
+          <button class="btn" id="fillBlankCheckBtn" type="button" disabled>✓ Jawab check karo</button>
+          <button class="btn" id="fillBlankRevealBtn" type="button" disabled>👁 Jawab dekho</button>
+          <button class="btn" id="fillBlankAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="fillBlankStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- TRUE/FALSE CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="trueFalseSection">
+      <div class="card">
+        <span class="tag">Phase 4 · True/False Challenge</span>
+        <h2>✅❌ True ya False — Notes Ki Line Pehchano</h2>
+        <p class="sub">Notes se ek statement aayega. Kabhi woh bilkul sahi hoga, kabhi uska ek key shabd badla hoga. Bina notes dekhe batao statement sahi hai ya galat — phir asli notes line source ke saath khulegi. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="trueFalseCount">True/False attempts: 0</span><span class="chip" id="trueFalseTopic">Topic: abhi nahi aaya</span></div>
+        <div id="trueFalseBody"><p class="dash-empty">✅❌ button dabao — ek statement aayega, sahi ya galat chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="trueFalseStartBtn" type="button">✅❌ Statement lao</button>
+          <button class="btn" id="trueFalseTrueBtn" type="button" disabled>✓ Sahi hai</button>
+          <button class="btn" id="trueFalseFalseBtn" type="button" disabled>✗ Galat hai</button>
+          <button class="btn" id="trueFalseAskBtn" type="button" disabled>🎓 Professor se topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="trueFalseStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ODD ONE OUT CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="oddOneSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Odd One Out Challenge</span>
+        <h2>🧩 Odd One Out — Alag Unit Ka Topic Pehchano</h2>
+        <p class="sub">Chaar topics aayenge — teen ek hi unit ke honge, ek alag unit ka. Bina notes dekhe alag wala topic chuno, phir har topic ki unit source ke saath khulegi. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="oddOneCount">Odd-one attempts: 0</span><span class="chip" id="oddOneHint">Hint: topics lao</span></div>
+        <div id="oddOneBody"><p class="dash-empty">🧩 button dabao — chaar topics aayenge, alag unit wala chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="oddOneStartBtn" type="button">🧩 Topics lao</button>
+          <button class="btn" id="oddOneAskBtn" type="button" disabled>🎓 Professor se alag topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="oddOneStatus" role="status"></p>
+      </div>
+    </section>
+
+
+    <!-- MATCH THE LINE CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="matchLineSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Match the Line Challenge</span>
+        <h2>🔎 Match the Line — Line Padhkar Topic Pehchano</h2>
+        <p class="sub">Notes ki ek asli line aayegi aur chaar topic headings. Bina notes dekhe batao ye line kis topic ki hai — jawab ke baad sahi topic source ke saath khulega. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="matchLineCount">Match attempts: 0</span><span class="chip" id="matchLineHint">Hint: line lao</span></div>
+        <div id="matchLineBody"><p class="dash-empty">🔎 button dabao — ek notes line aayegi, sahi topic chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="matchLineStartBtn" type="button">🔎 Line lao</button>
+          <button class="btn" id="matchLineAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="matchLineStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- UNIT PEHCHANO CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="unitGuessSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Unit Pehchano Challenge</span>
+        <h2>🗂️ Unit Pehchano — Topic Kis Unit Ka Hai?</h2>
+        <p class="sub">Notes se ek topic heading aayegi aur chaar unit options. Bina notes dekhe batao ye topic kis unit mein hai — jawab ke baad sahi unit, notes line aur source khulega. Syllabus ka map yaad rahega to exam mein topic dhoondhna aasan hoga. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="unitGuessCount">Unit attempts: 0</span><span class="chip" id="unitGuessHint">Hint: topic lao</span></div>
+        <div id="unitGuessBody"><p class="dash-empty">🗂️ button dabao — ek topic aayega, sahi unit chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="unitGuessStartBtn" type="button">🗂️ Topic lao</button>
+          <button class="btn" id="unitGuessAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="unitGuessStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- LINE PEHCHANO CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="lineGuessSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Line Pehchano Challenge</span>
+        <h2>📄 Line Pehchano — Topic Ki Sahi Notes Line Kaunsi?</h2>
+        <p class="sub">Notes se ek topic heading aayegi aur chaar notes lines. Bina notes dekhe batao kaunsi line isi topic ki hai — jawab ke baad sahi line, unit aur source khulega. Topic aur uski asli line ka jod yaad rahega to revision tez hoga. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="lineGuessCount">Line attempts: 0</span><span class="chip" id="lineGuessHint">Hint: topic lao</span></div>
+        <div id="lineGuessBody"><p class="dash-empty">📄 button dabao — ek topic aayega, sahi notes line chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="lineGuessStartBtn" type="button">📄 Topic lao</button>
+          <button class="btn" id="lineGuessAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="lineGuessStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- SEQUENCE ORDER CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="seqOrderSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Sequence Order Challenge</span>
+        <h2>🔢 Sequence Order — Notes Ki Lines Sahi Kram Mein Lagao</h2>
+        <p class="sub">Ek topic ki chaar asli notes lines ulte-pulte kram mein aayengi. Pehle se chauthi tak sahi kram mein click karo — chaaron chun-te hi jawab check hoga aur sahi kram source ke saath khulega. Answer likhne ka flow yaad rahega to exam mein points sahi order mein aayenge. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="seqOrderCount">Sequence attempts: 0</span><span class="chip" id="seqOrderHint">Hint: topic lao</span></div>
+        <div id="seqOrderBody"><p class="dash-empty">🔢 button dabao — chaar lines aayengi, sahi kram mein click karo.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="seqOrderStartBtn" type="button">🔢 Lines lao</button>
+          <button class="btn" id="seqOrderAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="seqOrderStatus" role="status"></p>
+      </div>
+    </section>
+
+
+    <!-- NEXT LINE CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="nextLineSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Agli Line Challenge</span>
+        <h2>⏭️ Agli Line — Iske Baad Notes Mein Kya Aata Hai?</h2>
+        <p class="sub">Ek topic ki ek asli notes line aayegi aur chaar options. Batao notes mein iske turant baad kaunsi line aati hai — jawab ke baad sahi agli line, unit aur source khulega. Line se line ka jod yaad rahega to answer ka flow exam mein nahi tootega. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="nextLineCount">Agli Line attempts: 0</span><span class="chip" id="nextLineHint">Hint: line lao</span></div>
+        <div id="nextLineBody"><p class="dash-empty">⏭️ button dabao — ek notes line aayegi, uski agli line chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="nextLineStartBtn" type="button">⏭️ Line lao</button>
+          <button class="btn" id="nextLineAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="nextLineStatus" role="status"></p>
+      </div>
+    </section>
+
+    <!-- VOICE BETA TEST (Phase 3, opt-in provider + device check) -->
+    <section class="tests" id="voiceBetaSection">
+      <div class="card">
+        <span class="tag">Phase 3 · Voice Beta Test</span>
+        <h2>🎙️ Voice Beta Test — Asli Provider Check Karo</h2>
+        <p class="sub">Button dabane par ek chhota Hinglish sample current <span class="mono">/api/tts</span> se chalega aur response header se asli provider dikhega — awaaz ka andaza nahi, saboot milega. Kokoro ya Piper ka heavy model yahan auto-download nahi hoga; device readiness check sirf ye batayega ki aage ka opt-in beta test is device par safe hai ya nahi.</p>
+        <div class="quiz-meta"><span class="chip" id="voiceBetaProvider">Provider: abhi test nahi hua</span><span class="chip" id="voiceBetaDevice">Device check pending</span></div>
+        <div id="voiceBetaBody"><p class="dash-empty">Voice options load ho rahe hain…</p></div>
+        <audio id="voiceBetaAudio" controls preload="none" style="display:none;width:100%;margin-top:14px"></audio>
+        <div class="quiz-actions">
+          <button class="btn primary" id="voiceBetaTestBtn" type="button">▶ Current voice suno</button>
+          <button class="btn" id="voiceBetaDeviceBtn" type="button">📱 Device readiness check</button>
+        </div>
+        <p class="study-cal-note" id="voiceBetaStatus" role="status"></p>
       </div>
     </section>
 
@@ -2371,6 +2710,142 @@
         updateVoiceStatus("<b>Weak Topics Focus Plan aa gaya.</b> Pehle upar wale 3 topics sudharo.");
         return;
       }
+      if (/^(exam trap|trap challenge|galti wale points|exam traps)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb19 = $("menuBtn"); if (mb19) mb19.textContent = "🎓 Class Mode";
+        startTrap();
+        var trs = $("trapSection"); if (trs) trs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uske 3 exam traps likho.");
+        return;
+      }
+      if (/^(teach back|teach-back|teach back challenge|dost ko samjhao|samjhane wala challenge)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb20 = $("menuBtn"); if (mb20) mb20.textContent = "🎓 Class Mode";
+        startTeach();
+        var tes = $("teachSection"); if (tes) tes.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Use dost ko samjhane jaise aasan shabdon mein likho.");
+        return;
+      }
+      if (/^(flow steps|flow challenge|steps challenge|diagram steps|process steps)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb21 = $("menuBtn"); if (mb21) mb21.textContent = "🎓 Class Mode";
+        startFlow();
+        var fls = $("flowSection"); if (fls) fls.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uske steps sahi order mein likho.");
+        return;
+      }
+      if (/^(question maker|question challenge|sawal banao|exam sawal banao|sawal banane wala challenge)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb22 = $("menuBtn"); if (mb22) mb22.textContent = "🎓 Class Mode";
+        startQMaker();
+        var qms = $("qmakerSection"); if (qms) qms.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Us par 3 exam sawal khud banao.");
+        return;
+      }
+      if (/^(pros cons|pros cons challenge|fayde nuksan|advantages disadvantages)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb23 = $("menuBtn"); if (mb23) mb23.textContent = "🎓 Class Mode";
+        startProsCons();
+        var pcs = $("prosconsSection"); if (pcs) pcs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uske 2 fayde aur 2 nuksan likho.");
+        return;
+      }
+      if (/^(mnemonic|mnemonic maker|shortcut line|yaad karne ki trick)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb24 = $("menuBtn"); if (mb24) mb24.textContent = "🎓 Class Mode";
+        startMnemonic();
+        var mns = $("mnemonicSection"); if (mns) mns.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Use yaad rakhne ki shortcut line banao.");
+        return;
+      }
+      if (/^(definition drill|definition challenge|definition likho)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb25 = $("menuBtn"); if (mb25) mb25.textContent = "🎓 Class Mode";
+        startDefinition();
+        var dfs = $("definitionSection"); if (dfs) dfs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uski definition apne shabdon mein likho.");
+        return;
+      }
+      if (/^(cause effect|cause-effect|wajah asar|chain likho)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb27 = $("menuBtn"); if (mb27) mb27.textContent = "🎓 Class Mode";
+        startCause();
+        var ces = $("causeSection"); if (ces) ces.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Wajah se asar ki chain likho.");
+        return;
+      }
+      if (/^(fill blank|fill in the blank|fill-in-the-blank|blank bharo|khali jagah bharo|khaali jagah bharo)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb28 = $("menuBtn"); if (mb28) mb28.textContent = "🎓 Class Mode";
+        startFillBlank();
+        var fbs = $("fillBlankSection"); if (fbs) fbs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Notes ki line aa gayi.</b> Chhupa hua key shabd bharo.");
+        return;
+      }
+      if (/^(true false|true or false|sahi galat|sahi ya galat)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb29 = $("menuBtn"); if (mb29) mb29.textContent = "🎓 Class Mode";
+        startTrueFalse();
+        var tfs = $("trueFalseSection"); if (tfs) tfs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Statement aa gaya.</b> Batao ye sahi hai ya galat.");
+        return;
+      }
+      if (/^(odd one out|odd one|alag topic|alag unit)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb30 = $("menuBtn"); if (mb30) mb30.textContent = "🎓 Class Mode";
+        startOddOne();
+        var oos = $("oddOneSection"); if (oos) oos.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Chaar topics aa gaye.</b> Alag unit wala topic chuno.");
+        return;
+      }
+      if (/^(match line|match the line|line match|heading pehchano|topic pehchano)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb31 = $("menuBtn"); if (mb31) mb31.textContent = "🎓 Class Mode";
+        startMatchLine();
+        var mls = $("matchLineSection"); if (mls) mls.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Notes ki line aa gayi.</b> Sahi topic heading chuno.");
+        return;
+      }
+      if (/^(unit pehchano|unit challenge|kis unit|topic kis unit ka hai)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb32 = $("menuBtn"); if (mb32) mb32.textContent = "🎓 Class Mode";
+        startUnitGuess();
+        var ugs = $("unitGuessSection"); if (ugs) ugs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Batao ye kis unit ka hai.");
+        return;
+      }
+      if (/^(line pehchano|line challenge|sahi line|topic ki line)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb33 = $("menuBtn"); if (mb33) mb33.textContent = "🎓 Class Mode";
+        startLineGuess();
+        var lgs = $("lineGuessSection"); if (lgs) lgs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Topic aa gaya.</b> Uski sahi notes line chuno.");
+        return;
+      }
+      if (/^(sequence order|sequence challenge|order challenge|line order|sahi kram)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb34 = $("menuBtn"); if (mb34) mb34.textContent = "🎓 Class Mode";
+        startSeqOrder();
+        var sos = $("seqOrderSection"); if (sos) sos.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Chaar notes lines aa gayi.</b> Sahi kram mein click karo.");
+        return;
+      }
+      if (/^(agli line|next line|agli line challenge|next line challenge|iske baad kya)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb35 = $("menuBtn"); if (mb35) mb35.textContent = "🎓 Class Mode";
+        startNextLine();
+        var nls = $("nextLineSection"); if (nls) nls.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Notes line aa gayi.</b> Iske baad wali line chuno.");
+        return;
+      }
+      if (/^(voice beta|voice beta test|voice test|awaaz test|provider check)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb26 = $("menuBtn"); if (mb26) mb26.textContent = "🎓 Class Mode";
+        checkVoiceBetaDevice();
+        var vbs = $("voiceBetaSection"); if (vbs) vbs.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Voice Beta Test khul gaya.</b> Current voice sunne ke liye button dabao; heavy model auto-download nahi hoga.");
+        return;
+      }
       if (/^(board download karo|board save karo|download board|board ki photo lo)$/.test(normalized)){
         downloadBoardPNG();
         return;
@@ -3117,7 +3592,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff","professorKeyword"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff","professorKeyword","professorTrap","professorTeachBack","professorFlow","professorQMaker","professorProsCons","professorMnemonic","professorDefinition","professorCause","professorFillBlank","professorTrueFalse","professorOddOne","professorMatchLine","professorUnitGuess","professorLineGuess","professorSeqOrder","professorNextLine"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -4559,7 +5034,7 @@ vivaSetButtons();
         { name:"🃏 Flashcards + Checklist", detail:known + " cards yaad × 3 + " + checked + " topics tick × 3", points:known * 3 + checked * 3 },
         { name:"⏳ Focus", detail:scoreboardNum(focus.sessions) + " sessions × 10 + " + scoreboardNum(focus.totalMinutes) + " minute", points:scoreboardNum(focus.sessions) * 10 + scoreboardNum(focus.totalMinutes) }
       ];
-      [["🎤 Viva","professorViva"],["✍️ Writing","professorWriting"],["⚡ One-Line","professorOneLine"],["🔗 Connection","professorConnect"],["💡 Example","professorExample"],["⚖️ Difference","professorDiff"],["🔑 Keyword","professorKeyword"]].forEach(function(item){
+      [["🎤 Viva","professorViva"],["✍️ Writing","professorWriting"],["⚡ One-Line","professorOneLine"],["🔗 Connection","professorConnect"],["💡 Example","professorExample"],["⚖️ Difference","professorDiff"],["🔑 Keyword","professorKeyword"],["🪤 Exam Trap","professorTrap"],["🧑‍🏫 Teach-Back","professorTeachBack"],["🪜 Flow Steps","professorFlow"],["❓ Question Maker","professorQMaker"],["⚖️ Pros-Cons","professorProsCons"],["🧠 Mnemonic","professorMnemonic"],["📘 Definition","professorDefinition"],["⛓️ Cause-Effect","professorCause"],["✏️ Fill Blank","professorFillBlank"],["✅❌ True/False","professorTrueFalse"],["🧩 Odd One Out","professorOddOne"],["🔎 Match Line","professorMatchLine"],["🗂️ Unit Pehchano","professorUnitGuess"],["📄 Line Pehchano","professorLineGuess"],["🔢 Sequence Order","professorSeqOrder"],["⏭️ Agli Line","professorNextLine"]].forEach(function(item){
         var v = scoreboardJSON(item[1]);
         var good = scoreboardNum(v.good) + scoreboardNum(v.confident), half = scoreboardNum(v.half), total = scoreboardNum(v.total);
         rows.push({ name:item[0], detail:total + " attempts × 10 + " + good + " sahi × 10 + " + half + " aadha × 5", points:total * 10 + good * 10 + half * 5 });
@@ -4644,6 +5119,1477 @@ vivaSetButtons();
     if ($("weakPlanRefreshBtn")) $("weakPlanRefreshBtn").addEventListener("click", renderWeakPlan);
     renderWeakPlan();
 
+    /* ---------- exam trap challenge: 3 galti wale points, notes line se self-check (offline) ---------- */
+    var trapIdx = -1, trapRevealed = false, trapRated = false;
+    function trapState(){
+      try { var v = JSON.parse(localStorage.getItem("professorTrap") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderTrapCount(){
+      var chip = $("trapCount"); if (!chip) return;
+      var v = trapState();
+      chip.textContent = "Trap attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function trapWordCount(){
+      var box = $("trapBox"), chip = $("trapWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function trapSetButtons(){
+      var has = trapIdx >= 0 && !!CHUNKS[trapIdx];
+      if ($("trapRevealBtn")) $("trapRevealBtn").disabled = !has || trapRevealed;
+      if ($("trapAskBtn")) $("trapAskBtn").disabled = !has;
+      ["trapGoodBtn","trapHalfBtn","trapWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !trapRevealed || trapRated; });
+    }
+    function startTrap(){
+      var body = $("trapBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 trap topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== trapIdx; });
+      trapIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      trapRevealed = false; trapRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[trapIdx], false) +
+        '<p class="term-def">Is topic par exam mein hone wali 3 aam galtiyaan / confusing points likho.</p>';
+      var box = $("trapBox"); if (box){ box.disabled = false; box.value = ""; }
+      trapWordCount();
+      var st = $("trapStatus"); if (st) st.textContent = "Pehle apne 3 traps likho, phir notes ki line se milao.";
+      trapSetButtons();
+    }
+    function revealTrap(){
+      var c = CHUNKS[trapIdx]; if (!c) return;
+      trapRevealed = true;
+      var body = $("trapBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = trapWordCount();
+      var st = $("trapStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 notes ki line padh kar khud rate karo." :
+        "Notes ki line se apne traps milao \u2014 jo point notes se alag hai, wahi exam trap hai. Khud rate karo.";
+      trapSetButtons();
+    }
+    function rateTrap(kind){
+      var c = CHUNKS[trapIdx]; if (!c || !trapRevealed || trapRated) return;
+      trapRated = true;
+      var v = trapState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: trapWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorTrap", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderTrapCount(); trapSetButtons();
+      var st = $("trapStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Traps sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir traps likho.");
+    }
+    if ($("trapStartBtn")) $("trapStartBtn").addEventListener("click", startTrap);
+    if ($("trapRevealBtn")) $("trapRevealBtn").addEventListener("click", revealTrap);
+    if ($("trapGoodBtn")) $("trapGoodBtn").addEventListener("click", function(){ rateTrap("good"); });
+    if ($("trapHalfBtn")) $("trapHalfBtn").addEventListener("click", function(){ rateTrap("half"); });
+    if ($("trapWeakBtn")) $("trapWeakBtn").addEventListener("click", function(){ rateTrap("weak"); });
+    if ($("trapBox")) $("trapBox").addEventListener("input", trapWordCount);
+    if ($("trapAskBtn")) $("trapAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[trapIdx]; if (!c) return;
+      ask(c.heading + " mein exam mein hone wali aam galtiyaan samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderTrapCount();
+
+    /* ---------- teach-back challenge: dost ko samjhane jaise likho, notes line se self-check (offline) ---------- */
+    var teachIdx = -1, teachRevealed = false, teachRated = false;
+    function teachState(){
+      try { var v = JSON.parse(localStorage.getItem("professorTeachBack") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderTeachCount(){
+      var chip = $("teachCount"); if (!chip) return;
+      var v = teachState();
+      chip.textContent = "Teach-back attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function teachWordCount(){
+      var box = $("teachBox"), chip = $("teachWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function teachSetButtons(){
+      var has = teachIdx >= 0 && !!CHUNKS[teachIdx];
+      if ($("teachRevealBtn")) $("teachRevealBtn").disabled = !has || teachRevealed;
+      if ($("teachAskBtn")) $("teachAskBtn").disabled = !has;
+      ["teachGoodBtn","teachHalfBtn","teachWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !teachRevealed || teachRated; });
+    }
+    function startTeach(){
+      var body = $("teachBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 teach-back topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== teachIdx; });
+      teachIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      teachRevealed = false; teachRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[teachIdx], false) +
+        '<p class="term-def">Is topic ko dost ko samjhane jaise bilkul aasan shabdon mein likho.</p>';
+      var box = $("teachBox"); if (box){ box.disabled = false; box.value = ""; }
+      teachWordCount();
+      var st = $("teachStatus"); if (st) st.textContent = "Pehle apne shabdon mein samjhao, phir notes ki line se milao.";
+      teachSetButtons();
+    }
+    function revealTeach(){
+      var c = CHUNKS[teachIdx]; if (!c) return;
+      teachRevealed = true;
+      var body = $("teachBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = teachWordCount();
+      var st = $("teachStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 notes ki line padh kar khud rate karo." :
+        "Notes ki line se apna samjhaya hua milao \u2014 jo point chhoota, wahi kamzor hissa hai. Khud rate karo.";
+      teachSetButtons();
+    }
+    function rateTeach(kind){
+      var c = CHUNKS[teachIdx]; if (!c || !teachRevealed || teachRated) return;
+      teachRated = true;
+      var v = teachState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: teachWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorTeachBack", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderTeachCount(); teachSetButtons();
+      var st = $("teachStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Samjhaya sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch chhoota mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir samjhao.");
+    }
+    if ($("teachStartBtn")) $("teachStartBtn").addEventListener("click", startTeach);
+    if ($("teachRevealBtn")) $("teachRevealBtn").addEventListener("click", revealTeach);
+    if ($("teachGoodBtn")) $("teachGoodBtn").addEventListener("click", function(){ rateTeach("good"); });
+    if ($("teachHalfBtn")) $("teachHalfBtn").addEventListener("click", function(){ rateTeach("half"); });
+    if ($("teachWeakBtn")) $("teachWeakBtn").addEventListener("click", function(){ rateTeach("weak"); });
+    if ($("teachBox")) $("teachBox").addEventListener("input", teachWordCount);
+    if ($("teachAskBtn")) $("teachAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[teachIdx]; if (!c) return;
+      ask(c.heading + " aasan shabdon mein example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderTeachCount();
+
+    /* ---------- flow steps challenge: topic ke steps sahi order mein, notes line se self-check (offline) ---------- */
+    var flowIdx = -1, flowRevealed = false, flowRated = false;
+    function flowState(){
+      try { var v = JSON.parse(localStorage.getItem("professorFlow") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderFlowCount(){
+      var chip = $("flowCount"); if (!chip) return;
+      var v = flowState();
+      chip.textContent = "Flow attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function flowWordCount(){
+      var box = $("flowBox"), chip = $("flowWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      chip.textContent = words + " shabd";
+      return words;
+    }
+    function flowSetButtons(){
+      var has = flowIdx >= 0 && !!CHUNKS[flowIdx];
+      if ($("flowRevealBtn")) $("flowRevealBtn").disabled = !has || flowRevealed;
+      if ($("flowAskBtn")) $("flowAskBtn").disabled = !has;
+      ["flowGoodBtn","flowHalfBtn","flowWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !flowRevealed || flowRated; });
+    }
+    function startFlow(){
+      var body = $("flowBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 flow topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== flowIdx; });
+      flowIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      flowRevealed = false; flowRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[flowIdx], false) +
+        '<p class="term-def">Is topic ke main steps sahi order mein number karke likho.</p>';
+      var box = $("flowBox"); if (box){ box.disabled = false; box.value = ""; }
+      flowWordCount();
+      var st = $("flowStatus"); if (st) st.textContent = "Pehle steps order mein likho, phir notes ki line se milao.";
+      flowSetButtons();
+    }
+    function revealFlow(){
+      var c = CHUNKS[flowIdx]; if (!c) return;
+      flowRevealed = true;
+      var body = $("flowBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = flowWordCount();
+      var st = $("flowStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch likha nahi \u2014 notes ki line padh kar khud rate karo." :
+        "Notes ki line se apne steps ka order milao \u2014 jo step chhoota ya ulta hua, wahi kamzor hissa hai. Khud rate karo.";
+      flowSetButtons();
+    }
+    function rateFlow(kind){
+      var c = CHUNKS[flowIdx]; if (!c || !flowRevealed || flowRated) return;
+      flowRated = true;
+      var v = flowState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: flowWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorFlow", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderFlowCount(); flowSetButtons();
+      var st = $("flowStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Order sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch steps chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir steps likho.");
+    }
+    if ($("flowStartBtn")) $("flowStartBtn").addEventListener("click", startFlow);
+    if ($("flowRevealBtn")) $("flowRevealBtn").addEventListener("click", revealFlow);
+    if ($("flowGoodBtn")) $("flowGoodBtn").addEventListener("click", function(){ rateFlow("good"); });
+    if ($("flowHalfBtn")) $("flowHalfBtn").addEventListener("click", function(){ rateFlow("half"); });
+    if ($("flowWeakBtn")) $("flowWeakBtn").addEventListener("click", function(){ rateFlow("weak"); });
+    if ($("flowBox")) $("flowBox").addEventListener("input", flowWordCount);
+    if ($("flowAskBtn")) $("flowAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[flowIdx]; if (!c) return;
+      ask(c.heading + " ke steps sahi order mein example ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderFlowCount();
+
+    /* ---------- question maker challenge: topic par 3 exam sawal, notes line se self-check (offline) ---------- */
+    var qmakerIdx = -1, qmakerRevealed = false, qmakerRated = false;
+    function qmakerState(){
+      try { var v = JSON.parse(localStorage.getItem("professorQMaker") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderQMakerCount(){
+      var chip = $("qmakerCount"); if (!chip) return;
+      var v = qmakerState();
+      chip.textContent = "Question attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function qmakerWordCount(){
+      var box = $("qmakerBox"), chip = $("qmakerWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      var qs = (box.value.match(/\?/g) || []).length;
+      chip.textContent = words + " shabd \u00b7 " + qs + " sawal";
+      return words;
+    }
+    function qmakerSetButtons(){
+      var has = qmakerIdx >= 0 && !!CHUNKS[qmakerIdx];
+      if ($("qmakerRevealBtn")) $("qmakerRevealBtn").disabled = !has || qmakerRevealed;
+      if ($("qmakerAskBtn")) $("qmakerAskBtn").disabled = !has;
+      ["qmakerGoodBtn","qmakerHalfBtn","qmakerWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !qmakerRevealed || qmakerRated; });
+    }
+    function startQMaker(){
+      var body = $("qmakerBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 question topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== qmakerIdx; });
+      qmakerIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      qmakerRevealed = false; qmakerRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[qmakerIdx], false) +
+        '<p class="term-def">Examiner ki tarah socho \u2014 is topic par 3 sawal banao jo exam mein aa sakte hain.</p>';
+      var box = $("qmakerBox"); if (box){ box.disabled = false; box.value = ""; }
+      qmakerWordCount();
+      var st = $("qmakerStatus"); if (st) st.textContent = "Pehle 3 sawal banao, phir notes ki line se milao.";
+      qmakerSetButtons();
+    }
+    function revealQMaker(){
+      var c = CHUNKS[qmakerIdx]; if (!c) return;
+      qmakerRevealed = true;
+      var body = $("qmakerBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = qmakerWordCount();
+      var box = $("qmakerBox");
+      var qs = box ? (box.value.match(/\?/g) || []).length : 0;
+      var st = $("qmakerStatus");
+      if (st) st.textContent = words === 0 ? "Tumne koi sawal nahi banaya \u2014 notes ki line padh kar khud rate karo." :
+        (qs < 3 ? "Sirf " + qs + " sawal bane \u2014 notes ki line se milao, kaun sa main point chhoot gaya? Khud rate karo." :
+        "Notes ki line se milao \u2014 tumhare 3 sawal main points cover karte hain ya nahi? Khud rate karo.");
+      qmakerSetButtons();
+    }
+    function rateQMaker(kind){
+      var c = CHUNKS[qmakerIdx]; if (!c || !qmakerRevealed || qmakerRated) return;
+      qmakerRated = true;
+      var v = qmakerState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: qmakerWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorQMaker", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderQMakerCount(); qmakerSetButtons();
+      var st = $("qmakerStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Sawal sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch points chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir sawal banao.");
+    }
+    if ($("qmakerStartBtn")) $("qmakerStartBtn").addEventListener("click", startQMaker);
+    if ($("qmakerRevealBtn")) $("qmakerRevealBtn").addEventListener("click", revealQMaker);
+    if ($("qmakerGoodBtn")) $("qmakerGoodBtn").addEventListener("click", function(){ rateQMaker("good"); });
+    if ($("qmakerHalfBtn")) $("qmakerHalfBtn").addEventListener("click", function(){ rateQMaker("half"); });
+    if ($("qmakerWeakBtn")) $("qmakerWeakBtn").addEventListener("click", function(){ rateQMaker("weak"); });
+    if ($("qmakerBox")) $("qmakerBox").addEventListener("input", qmakerWordCount);
+    if ($("qmakerAskBtn")) $("qmakerAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[qmakerIdx]; if (!c) return;
+      ask(c.heading + " exam ke important points ke saath samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderQMakerCount();
+
+    /* ---------- pros-cons challenge: topic ke 2 fayde + 2 nuksan, notes line se self-check (offline) ---------- */
+    var prosconsIdx = -1, prosconsRevealed = false, prosconsRated = false;
+    function prosconsState(){
+      try { var v = JSON.parse(localStorage.getItem("professorProsCons") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderProsConsCount(){
+      var chip = $("prosconsCount"); if (!chip) return;
+      var v = prosconsState();
+      chip.textContent = "Pros-cons attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function prosconsCounts(){
+      var box = $("prosconsBox");
+      var lines = box ? box.value.split(/\n/) : [];
+      var plus = 0, minus = 0;
+      lines.forEach(function(l){ var t = l.trim(); if (t.charAt(0) === "+") plus++; else if (t.charAt(0) === "-" || t.charAt(0) === "\u2212") minus++; });
+      return { plus: plus, minus: minus };
+    }
+    function prosconsWordCount(){
+      var box = $("prosconsBox"), chip = $("prosconsWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      var c = prosconsCounts();
+      chip.textContent = words + " shabd \u00b7 " + c.plus + " fayde \u00b7 " + c.minus + " nuksan";
+      return words;
+    }
+    function prosconsSetButtons(){
+      var has = prosconsIdx >= 0 && !!CHUNKS[prosconsIdx];
+      if ($("prosconsRevealBtn")) $("prosconsRevealBtn").disabled = !has || prosconsRevealed;
+      if ($("prosconsAskBtn")) $("prosconsAskBtn").disabled = !has;
+      ["prosconsGoodBtn","prosconsHalfBtn","prosconsWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !prosconsRevealed || prosconsRated; });
+    }
+    function startProsCons(){
+      var body = $("prosconsBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 pros-cons topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== prosconsIdx; });
+      prosconsIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      prosconsRevealed = false; prosconsRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[prosconsIdx], false) +
+        '<p class="term-def">Is topic ke 2 fayde (+) aur 2 nuksan ya limitations (\u2212) likho \u2014 har line + ya \u2212 se shuru karo.</p>';
+      var box = $("prosconsBox"); if (box){ box.disabled = false; box.value = ""; }
+      prosconsWordCount();
+      var st = $("prosconsStatus"); if (st) st.textContent = "Pehle fayde-nuksan likho, phir notes ki line se milao.";
+      prosconsSetButtons();
+    }
+    function revealProsCons(){
+      var c = CHUNKS[prosconsIdx]; if (!c) return;
+      prosconsRevealed = true;
+      var body = $("prosconsBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = prosconsWordCount();
+      var cnt = prosconsCounts();
+      var st = $("prosconsStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch nahi likha \u2014 notes ki line padh kar khud rate karo." :
+        (cnt.plus < 2 || cnt.minus < 2 ? "Sirf " + cnt.plus + " fayde aur " + cnt.minus + " nuksan likhe \u2014 notes ki line se milao, kaun sa point chhoot gaya? Khud rate karo." :
+        "Notes ki line se milao \u2014 tumhare fayde-nuksan notes se milte hain ya nahi? Khud rate karo.");
+      prosconsSetButtons();
+    }
+    function rateProsCons(kind){
+      var c = CHUNKS[prosconsIdx]; if (!c || !prosconsRevealed || prosconsRated) return;
+      prosconsRated = true;
+      var v = prosconsState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: prosconsWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorProsCons", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderProsConsCount(); prosconsSetButtons();
+      var st = $("prosconsStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Points sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch points chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir likho.");
+    }
+    if ($("prosconsStartBtn")) $("prosconsStartBtn").addEventListener("click", startProsCons);
+    if ($("prosconsRevealBtn")) $("prosconsRevealBtn").addEventListener("click", revealProsCons);
+    if ($("prosconsGoodBtn")) $("prosconsGoodBtn").addEventListener("click", function(){ rateProsCons("good"); });
+    if ($("prosconsHalfBtn")) $("prosconsHalfBtn").addEventListener("click", function(){ rateProsCons("half"); });
+    if ($("prosconsWeakBtn")) $("prosconsWeakBtn").addEventListener("click", function(){ rateProsCons("weak"); });
+    if ($("prosconsBox")) $("prosconsBox").addEventListener("input", prosconsWordCount);
+    if ($("prosconsAskBtn")) $("prosconsAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[prosconsIdx]; if (!c) return;
+      ask(c.heading + " ke fayde aur nuksan samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderProsConsCount();
+
+    /* ---------- mnemonic maker challenge: shortcut line, notes line se self-check (offline) ---------- */
+    var mnemonicIdx = -1, mnemonicRevealed = false, mnemonicRated = false;
+    function mnemonicState(){
+      try { var v = JSON.parse(localStorage.getItem("professorMnemonic") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderMnemonicCount(){
+      var chip = $("mnemonicCount"); if (!chip) return;
+      var v = mnemonicState();
+      chip.textContent = "Mnemonic attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function mnemonicWordCount(){
+      var box = $("mnemonicBox"), chip = $("mnemonicWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      var lines = box.value.trim() ? box.value.trim().split(/\n/).filter(function(l){ return l.trim(); }).length : 0;
+      chip.textContent = words + " shabd \u00b7 " + lines + " lines";
+      return words;
+    }
+    function mnemonicSetButtons(){
+      var has = mnemonicIdx >= 0 && !!CHUNKS[mnemonicIdx];
+      if ($("mnemonicRevealBtn")) $("mnemonicRevealBtn").disabled = !has || mnemonicRevealed;
+      if ($("mnemonicAskBtn")) $("mnemonicAskBtn").disabled = !has;
+      ["mnemonicGoodBtn","mnemonicHalfBtn","mnemonicWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !mnemonicRevealed || mnemonicRated; });
+    }
+    function startMnemonic(){
+      var body = $("mnemonicBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 mnemonic topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== mnemonicIdx; });
+      mnemonicIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      mnemonicRevealed = false; mnemonicRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[mnemonicIdx], false) +
+        '<p class="term-def">Is topic ke key points yaad rakhne ki ek shortcut line banao, aur likho har shabd kis point ko yaad dilata hai.</p>';
+      var box = $("mnemonicBox"); if (box){ box.disabled = false; box.value = ""; }
+      mnemonicWordCount();
+      var st = $("mnemonicStatus"); if (st) st.textContent = "Pehle shortcut line banao, phir notes ki line se milao.";
+      mnemonicSetButtons();
+    }
+    function revealMnemonic(){
+      var c = CHUNKS[mnemonicIdx]; if (!c) return;
+      mnemonicRevealed = true;
+      var body = $("mnemonicBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = mnemonicWordCount();
+      var st = $("mnemonicStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch nahi likha \u2014 notes ki line padh kar khud rate karo." :
+        (words < 5 ? "Shortcut bahut chhoti hai \u2014 notes ki line se milao, kaun sa point chhoot gaya? Khud rate karo." :
+        "Notes ki line se milao \u2014 tumhari shortcut saare key points yaad dilati hai ya nahi? Khud rate karo.");
+      mnemonicSetButtons();
+    }
+    function rateMnemonic(kind){
+      var c = CHUNKS[mnemonicIdx]; if (!c || !mnemonicRevealed || mnemonicRated) return;
+      mnemonicRated = true;
+      var v = mnemonicState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: mnemonicWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorMnemonic", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderMnemonicCount(); mnemonicSetButtons();
+      var st = $("mnemonicStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Shortcut kaam ki mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch points chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir shortcut banao.");
+    }
+    if ($("mnemonicStartBtn")) $("mnemonicStartBtn").addEventListener("click", startMnemonic);
+    if ($("mnemonicRevealBtn")) $("mnemonicRevealBtn").addEventListener("click", revealMnemonic);
+    if ($("mnemonicGoodBtn")) $("mnemonicGoodBtn").addEventListener("click", function(){ rateMnemonic("good"); });
+    if ($("mnemonicHalfBtn")) $("mnemonicHalfBtn").addEventListener("click", function(){ rateMnemonic("half"); });
+    if ($("mnemonicWeakBtn")) $("mnemonicWeakBtn").addEventListener("click", function(){ rateMnemonic("weak"); });
+    if ($("mnemonicBox")) $("mnemonicBox").addEventListener("input", mnemonicWordCount);
+    if ($("mnemonicAskBtn")) $("mnemonicAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[mnemonicIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderMnemonicCount();
+
+    /* ---------- definition drill challenge: definition apne shabdon mein, notes line se self-check (offline) ---------- */
+    var definitionIdx = -1, definitionRevealed = false, definitionRated = false;
+    function definitionState(){
+      try { var v = JSON.parse(localStorage.getItem("professorDefinition") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderDefinitionCount(){
+      var chip = $("definitionCount"); if (!chip) return;
+      var v = definitionState();
+      chip.textContent = "Definition attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function definitionWordCount(){
+      var box = $("definitionBox"), chip = $("definitionWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      var lines = box.value.trim() ? box.value.trim().split(/\n/).filter(function(l){ return l.trim(); }).length : 0;
+      chip.textContent = words + " shabd \u00b7 " + lines + " lines";
+      return words;
+    }
+    function definitionSetButtons(){
+      var has = definitionIdx >= 0 && !!CHUNKS[definitionIdx];
+      if ($("definitionRevealBtn")) $("definitionRevealBtn").disabled = !has || definitionRevealed;
+      if ($("definitionAskBtn")) $("definitionAskBtn").disabled = !has;
+      ["definitionGoodBtn","definitionHalfBtn","definitionWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !definitionRevealed || definitionRated; });
+    }
+    function startDefinition(){
+      var body = $("definitionBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 definition topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== definitionIdx; });
+      definitionIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      definitionRevealed = false; definitionRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[definitionIdx], false) +
+        '<p class="term-def">Is topic ki definition 2-3 line mein apne shabdon mein likho, bina notes dekhe.</p>';
+      var box = $("definitionBox"); if (box){ box.disabled = false; box.value = ""; }
+      definitionWordCount();
+      var st = $("definitionStatus"); if (st) st.textContent = "Pehle definition likho, phir notes ki line se milao.";
+      definitionSetButtons();
+    }
+    function revealDefinition(){
+      var c = CHUNKS[definitionIdx]; if (!c) return;
+      definitionRevealed = true;
+      var body = $("definitionBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var words = definitionWordCount();
+      var st = $("definitionStatus");
+      if (st) st.textContent = words === 0 ? "Tumne kuch nahi likha \u2014 notes ki line padh kar khud rate karo." :
+        (words < 8 ? "Definition bahut chhoti hai \u2014 notes ki line se milao, kaun sa key point chhoot gaya? Khud rate karo." :
+        "Notes ki line se milao \u2014 tumhari definition saare key points cover karti hai ya nahi? Khud rate karo.");
+      definitionSetButtons();
+    }
+    function rateDefinition(kind){
+      var c = CHUNKS[definitionIdx]; if (!c || !definitionRevealed || definitionRated) return;
+      definitionRated = true;
+      var v = definitionState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, words: definitionWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorDefinition", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderDefinitionCount(); definitionSetButtons();
+      var st = $("definitionStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Definition sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch points chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir definition likho.");
+    }
+    if ($("definitionStartBtn")) $("definitionStartBtn").addEventListener("click", startDefinition);
+    if ($("definitionRevealBtn")) $("definitionRevealBtn").addEventListener("click", revealDefinition);
+    if ($("definitionGoodBtn")) $("definitionGoodBtn").addEventListener("click", function(){ rateDefinition("good"); });
+    if ($("definitionHalfBtn")) $("definitionHalfBtn").addEventListener("click", function(){ rateDefinition("half"); });
+    if ($("definitionWeakBtn")) $("definitionWeakBtn").addEventListener("click", function(){ rateDefinition("weak"); });
+    if ($("definitionBox")) $("definitionBox").addEventListener("input", definitionWordCount);
+    if ($("definitionAskBtn")) $("definitionAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[definitionIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderDefinitionCount();
+
+    /* ---------- cause-effect challenge: wajah se asar ki chain, notes line se self-check (offline) ---------- */
+    var causeIdx = -1, causeRevealed = false, causeRated = false;
+    function causeState(){
+      try { var v = JSON.parse(localStorage.getItem("professorCause") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderCauseCount(){
+      var chip = $("causeCount"); if (!chip) return;
+      var v = causeState();
+      chip.textContent = "Cause-effect attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u25d0 kuch chhoota " + (v.half || 0) + " \u00b7 \u21bb dobara " + (v.weak || 0);
+    }
+    function causeWordCount(){
+      var box = $("causeBox"), chip = $("causeWords"); if (!box || !chip) return 0;
+      var words = box.value.trim() ? box.value.trim().split(/\s+/).length : 0;
+      var steps = (box.value.match(/->|\u2192/g) || []).length;
+      chip.textContent = words + " shabd \u00b7 " + steps + " chain steps";
+      return steps;
+    }
+    function causeSetButtons(){
+      var has = causeIdx >= 0 && !!CHUNKS[causeIdx];
+      if ($("causeRevealBtn")) $("causeRevealBtn").disabled = !has || causeRevealed;
+      if ($("causeAskBtn")) $("causeAskBtn").disabled = !has;
+      ["causeGoodBtn","causeHalfBtn","causeWeakBtn"].forEach(function(id){ if ($(id)) $(id).disabled = !has || !causeRevealed || causeRated; });
+    }
+    function startCause(){
+      var body = $("causeBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 cause-effect topic abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== causeIdx; });
+      causeIdx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      causeRevealed = false; causeRated = false;
+      body.innerHTML = connectTopicHTML(CHUNKS[causeIdx], false) +
+        '<p class="term-def">Is topic mein wajah \u2192 asar \u2192 aage ka asar, chain ki tarah likho, bina notes dekhe.</p>';
+      var box = $("causeBox"); if (box){ box.disabled = false; box.value = ""; }
+      causeWordCount();
+      var st = $("causeStatus"); if (st) st.textContent = "Pehle wajah-asar ki chain likho, phir notes ki line se milao.";
+      causeSetButtons();
+    }
+    function revealCause(){
+      var c = CHUNKS[causeIdx]; if (!c) return;
+      causeRevealed = true;
+      var body = $("causeBody");
+      if (body) body.innerHTML = connectTopicHTML(c, true);
+      var steps = causeWordCount();
+      var st = $("causeStatus");
+      if (st) st.textContent = steps === 0 ? "Tumne chain nahi likhi \u2014 notes ki line padh kar khud rate karo." :
+        (steps < 2 ? "Chain chhoti hai \u2014 notes ki line se milao, kaun sa step chhoot gaya? Khud rate karo." :
+        "Notes ki line se milao \u2014 tumhari wajah-asar chain sahi hai ya nahi? Khud rate karo.");
+      causeSetButtons();
+    }
+    function rateCause(kind){
+      var c = CHUNKS[causeIdx]; if (!c || !causeRevealed || causeRated) return;
+      causeRated = true;
+      var v = causeState();
+      v.total = (v.total || 0) + 1;
+      v[kind] = (v[kind] || 0) + 1;
+      v.last = { topic: String(c.heading || ""), rating: kind, steps: causeWordCount(), d: dayKey() };
+      try { localStorage.setItem("professorCause", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      renderCauseCount(); causeSetButtons();
+      var st = $("causeStatus");
+      if (st) st.textContent = kind === "good" ? "\u2713 Chain sahi mark ho gaya. Agla topic lao." : (kind === "half" ? "\u25d0 Kuch steps chhoote mark ho gaya \u2014 notes ki line ek baar aur padh lo." : "\u21bb Dobara try mark ho gaya \u2014 professor se topic samajh kar phir chain likho.");
+    }
+    if ($("causeStartBtn")) $("causeStartBtn").addEventListener("click", startCause);
+    if ($("causeRevealBtn")) $("causeRevealBtn").addEventListener("click", revealCause);
+    if ($("causeGoodBtn")) $("causeGoodBtn").addEventListener("click", function(){ rateCause("good"); });
+    if ($("causeHalfBtn")) $("causeHalfBtn").addEventListener("click", function(){ rateCause("half"); });
+    if ($("causeWeakBtn")) $("causeWeakBtn").addEventListener("click", function(){ rateCause("weak"); });
+    if ($("causeBox")) $("causeBox").addEventListener("input", causeWordCount);
+    if ($("causeAskBtn")) $("causeAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[causeIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderCauseCount();
+
+
+    /* ---------- fill-in-the-blank challenge: notes line ka key shabd, objective check (offline) ---------- */
+    var fillBlankIdx = -1, fillBlankAnswer = "", fillBlankSentence = "", fillBlankDone = false;
+    function fillBlankState(){
+      try { var v = JSON.parse(localStorage.getItem("professorFillBlank") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderFillBlankCount(){
+      var chip = $("fillBlankCount"); if (!chip) return;
+      var v = fillBlankState();
+      chip.textContent = "Fill-blank attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function fillBlankNormalize(value){
+      return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    }
+    function makeFillBlank(c){
+      var stop = {what:1,when:1,where:1,which:1,while:1,means:1,called:1,example:1,examples:1,system:1,systems:1,data:1,value:1,values:1,using:1,used:1,uses:1,each:1,every:1,other:1,another:1,between:1,through:1,without:1,within:1,there:1,their:1,these:1,those:1,first:1,second:1,types:1,several:1,combines:1,structure:1,divided:1,categories:1,logical:1,widely:1,related:1};
+      function normWord(w){
+        w = String(w || "").toLowerCase();
+        if (/ies$/.test(w)) w = w.slice(0, -3) + "y";
+        else if (w.length > 4 && /s$/.test(w) && !/ss$/.test(w)) w = w.slice(0, -1);
+        return w;
+      }
+      var headingWords = {};
+      (String(c.heading || "").toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).forEach(function(w){ if (!stop[w]) headingWords[normWord(w)] = true; });
+      var sentences = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [String(c.text || "")];
+      var best = null;
+      sentences.slice(0, 3).forEach(function(sentence, sentenceIdx){
+        var words = sentence.match(/[A-Za-z][A-Za-z-]{3,}/g) || [];
+        words.forEach(function(word, wordIdx){
+          var key = normWord(word);
+          if (stop[word.toLowerCase()] || stop[key] || wordIdx === 0) return;
+          var score = word.length + (headingWords[key] ? 100 : 0) - sentenceIdx * 3;
+          if (!best || score > best.score) best = { sentence:sentence.trim(), answer:word, score:score };
+        });
+      });
+      if (!best) return null;
+      var escaped = best.answer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      best.masked = best.sentence.replace(new RegExp("\\b" + escaped + "\\b"), "________");
+      return best.masked === best.sentence ? null : best;
+    }
+    function fillBlankSetButtons(){
+      var has = fillBlankIdx >= 0 && !!CHUNKS[fillBlankIdx] && !!fillBlankAnswer;
+      if ($("fillBlankCheckBtn")) $("fillBlankCheckBtn").disabled = !has || fillBlankDone;
+      if ($("fillBlankRevealBtn")) $("fillBlankRevealBtn").disabled = !has || fillBlankDone;
+      if ($("fillBlankAskBtn")) $("fillBlankAskBtn").disabled = !has;
+      if ($("fillBlankBox")) $("fillBlankBox").disabled = !has || fillBlankDone;
+    }
+    function startFillBlank(){
+      var body = $("fillBlankBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 fill-blank line abhi nahi aa sakti.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== fillBlankIdx; });
+      var made = null;
+      while (pool.length && !made){
+        fillBlankIdx = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        made = makeFillBlank(CHUNKS[fillBlankIdx]);
+      }
+      if (!made){
+        fillBlankIdx = -1; fillBlankAnswer = ""; fillBlankSentence = ""; fillBlankDone = false;
+        body.innerHTML = '<p class="dash-empty">In notes se fill-blank line nahi ban payi.</p>';
+        fillBlankSetButtons();
+        return;
+      }
+      fillBlankAnswer = made.answer;
+      fillBlankSentence = made.sentence;
+      fillBlankDone = false;
+      var c = CHUNKS[fillBlankIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(made.masked) + '</p>' +
+        '<p class="term-src">' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + '</p>';
+      var hint = $("fillBlankHint");
+      if (hint) hint.textContent = "Hint: shabd " + fillBlankAnswer.charAt(0).toUpperCase() + " se shuru, " + fillBlankAnswer.length + " akshar";
+      var box = $("fillBlankBox"); if (box){ box.value = ""; box.disabled = false; box.focus(); }
+      var st = $("fillBlankStatus"); if (st) st.textContent = "Chhupa hua key shabd likho, phir jawab check karo.";
+      fillBlankSetButtons();
+    }
+    function finishFillBlank(correct, gaveUp){
+      var c = CHUNKS[fillBlankIdx]; if (!c || fillBlankDone) return;
+      fillBlankDone = true;
+      var v = fillBlankState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), answer:fillBlankAnswer, result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorFillBlank", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("fillBlankBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(fillBlankSentence) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + (c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p>';
+      renderFillBlankCount(); fillBlankSetButtons();
+      var st = $("fillBlankStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 jawab " + fillBlankAnswer + " hai. Nayi line lao." :
+        (gaveUp ? "Jawab " + fillBlankAnswer + " tha. Poori line padh kar nayi line try karo." :
+        "Galat ho gaya \u2014 sahi jawab " + fillBlankAnswer + " hai. Poori line padh kar nayi line try karo.");
+    }
+    function checkFillBlank(){
+      var box = $("fillBlankBox"); if (!box || fillBlankDone) return;
+      if (!box.value.trim()){
+        var st = $("fillBlankStatus"); if (st) st.textContent = "Pehle chhupa hua shabd likho.";
+        box.focus();
+        return;
+      }
+      finishFillBlank(fillBlankNormalize(box.value) === fillBlankNormalize(fillBlankAnswer), false);
+    }
+    if ($("fillBlankStartBtn")) $("fillBlankStartBtn").addEventListener("click", startFillBlank);
+    if ($("fillBlankCheckBtn")) $("fillBlankCheckBtn").addEventListener("click", checkFillBlank);
+    if ($("fillBlankRevealBtn")) $("fillBlankRevealBtn").addEventListener("click", function(){ finishFillBlank(false, true); });
+    if ($("fillBlankBox")) $("fillBlankBox").addEventListener("keydown", function(e){ if (e.key === "Enter") checkFillBlank(); });
+    if ($("fillBlankAskBtn")) $("fillBlankAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[fillBlankIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderFillBlankCount();
+
+
+    /* ---------- true/false challenge: notes line ya badla key shabd (offline) ---------- */
+    var trueFalseIdx = -1, trueFalseIsTrue = true, trueFalseOriginal = "", trueFalseShown = "", trueFalseDone = false;
+    function trueFalseState(){
+      try { var v = JSON.parse(localStorage.getItem("professorTrueFalse") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderTrueFalseCount(){
+      var chip = $("trueFalseCount"); if (!chip) return;
+      var v = trueFalseState();
+      chip.textContent = "True/False attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function trueFalseSetButtons(){
+      var has = trueFalseIdx >= 0 && !!CHUNKS[trueFalseIdx] && !!trueFalseShown;
+      if ($("trueFalseTrueBtn")) $("trueFalseTrueBtn").disabled = !has || trueFalseDone;
+      if ($("trueFalseFalseBtn")) $("trueFalseFalseBtn").disabled = !has || trueFalseDone;
+      if ($("trueFalseAskBtn")) $("trueFalseAskBtn").disabled = !has;
+    }
+    function makeTrueFalse(c, idx){
+      var made = makeFillBlank(c);
+      if (!made) return null;
+      var replacements = [];
+      CHUNKS.forEach(function(other, otherIdx){
+        if (otherIdx === idx) return;
+        (String(other.heading || "").match(/[A-Za-z][A-Za-z-]{3,}/g) || []).forEach(function(word){
+          if (word.toLowerCase() !== made.answer.toLowerCase() && replacements.indexOf(word) < 0) replacements.push(word);
+        });
+      });
+      if (!replacements.length) return null;
+      var isTrue = Math.random() < 0.5;
+      var shown = made.sentence;
+      if (!isTrue){
+        var replacement = replacements[Math.floor(Math.random() * replacements.length)];
+        var escaped = made.answer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        shown = made.sentence.replace(new RegExp("\\b" + escaped + "\\b"), replacement);
+        if (shown === made.sentence) return null;
+      }
+      return { shown:shown, original:made.sentence, isTrue:isTrue };
+    }
+    function startTrueFalse(){
+      var body = $("trueFalseBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 statement abhi nahi aa sakta.</p>'; return; }
+      var pool = CHUNKS.map(function(c, i){ return i; }).filter(function(i){ return i !== trueFalseIdx; });
+      var made = null;
+      while (pool.length && !made){
+        trueFalseIdx = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        made = makeTrueFalse(CHUNKS[trueFalseIdx], trueFalseIdx);
+      }
+      if (!made){
+        trueFalseIdx = -1; trueFalseShown = ""; trueFalseOriginal = ""; trueFalseDone = false;
+        body.innerHTML = '<p class="dash-empty">In notes se True/False statement nahi ban paya.</p>';
+        trueFalseSetButtons();
+        return;
+      }
+      trueFalseShown = made.shown;
+      trueFalseOriginal = made.original;
+      trueFalseIsTrue = made.isTrue;
+      trueFalseDone = false;
+      var c = CHUNKS[trueFalseIdx];
+      body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(trueFalseShown) + '</p>';
+      var topic = $("trueFalseTopic");
+      if (topic) topic.textContent = "Topic: " + String(c.heading || "");
+      var st = $("trueFalseStatus"); if (st) st.textContent = "Statement padho aur chuno: sahi hai ya galat?";
+      trueFalseSetButtons();
+    }
+    function answerTrueFalse(choice){
+      var c = CHUNKS[trueFalseIdx]; if (!c || trueFalseDone) return;
+      trueFalseDone = true;
+      var correct = choice === trueFalseIsTrue;
+      var v = trueFalseState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), statement:trueFalseShown, answer:trueFalseIsTrue ? "true" : "false", result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorTrueFalse", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("trueFalseBody");
+      if (body) body.innerHTML = '<p class="term-word">' + escapeHTML(String(c.heading || "")) + '</p>' +
+        '<p class="term-def">' + escapeHTML(trueFalseOriginal) + '</p>' +
+        '<p class="term-src">Source: ' + escapeHTML(String(c.unit || "")) + (c.page ? " \u00b7 page " + c.page : "") + (c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p>';
+      renderTrueFalseCount(); trueFalseSetButtons();
+      var st = $("trueFalseStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi pehchana. Agla statement lao." :
+        "Galat ho gaya \u2014 statement " + (trueFalseIsTrue ? "sahi" : "galat") + " tha. Asli notes line padh kar agla try karo.";
+    }
+    if ($("trueFalseStartBtn")) $("trueFalseStartBtn").addEventListener("click", startTrueFalse);
+    if ($("trueFalseTrueBtn")) $("trueFalseTrueBtn").addEventListener("click", function(){ answerTrueFalse(true); });
+    if ($("trueFalseFalseBtn")) $("trueFalseFalseBtn").addEventListener("click", function(){ answerTrueFalse(false); });
+    if ($("trueFalseAskBtn")) $("trueFalseAskBtn").addEventListener("click", function(){
+      var c = CHUNKS[trueFalseIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderTrueFalseCount();
+
+
+    /* ---------- odd one out challenge: 3 topic ek unit, 1 alag unit (offline) ---------- */
+    var oddOneOptions = [], oddOneAnswer = -1, oddOneDone = false, oddOneUnit = "";
+    function oddOneState(){
+      try { var v = JSON.parse(localStorage.getItem("professorOddOne") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderOddOneCount(){
+      var chip = $("oddOneCount"); if (!chip) return;
+      var v = oddOneState();
+      chip.textContent = "Odd-one attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function oddOneShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function makeOddOne(){
+      var byUnit = {};
+      CHUNKS.forEach(function(c, i){
+        var unit = String(c.unit || c.subject || "Notes");
+        if (!byUnit[unit]) byUnit[unit] = [];
+        byUnit[unit].push(i);
+      });
+      var units = Object.keys(byUnit).filter(function(u){
+        var seen = {};
+        byUnit[u].forEach(function(i){ seen[String(CHUNKS[i].heading || "")] = 1; });
+        return Object.keys(seen).length >= 3;
+      });
+      if (!units.length) return null;
+      for (var attempt = 0; attempt < units.length; attempt++){
+        var unit = units[Math.floor(Math.random() * units.length)];
+        var same = [], seenH = {};
+        oddOneShuffle(byUnit[unit]).forEach(function(i){
+          var h = String(CHUNKS[i].heading || "");
+          if (h && !seenH[h] && same.length < 3){ seenH[h] = 1; same.push(i); }
+        });
+        if (same.length < 3) continue;
+        var others = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+          var h = String(CHUNKS[i].heading || "");
+          return String(CHUNKS[i].unit || CHUNKS[i].subject || "Notes") !== unit && h && !seenH[h];
+        });
+        if (!others.length) continue;
+        var oddIdx = others[Math.floor(Math.random() * others.length)];
+        var options = oddOneShuffle(same.concat([oddIdx]));
+        return { unit:unit, options:options, answer:options.indexOf(oddIdx) };
+      }
+      return null;
+    }
+    function startOddOne(){
+      var body = $("oddOneBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 topics abhi nahi aa sakte.</p>'; return; }
+      var made = makeOddOne();
+      if (!made){
+        oddOneOptions = []; oddOneAnswer = -1; oddOneDone = false; oddOneUnit = "";
+        body.innerHTML = '<p class="dash-empty">In notes se Odd One Out nahi ban paya \u2014 kisi unit mein kam se kam 3 topics chahiye.</p>';
+        if ($("oddOneAskBtn")) $("oddOneAskBtn").disabled = true;
+        return;
+      }
+      oddOneOptions = made.options; oddOneAnswer = made.answer; oddOneUnit = made.unit; oddOneDone = false;
+      var html = '<p class="term-word">Kaun sa topic alag unit ka hai?</p><div class="quiz-options">';
+      oddOneOptions.forEach(function(idx, pos){
+        html += '<button type="button" class="quiz-option" data-odd="' + pos + '">' + "ABCD"[pos] + ". " + escapeHTML(String(CHUNKS[idx].heading || "")) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ answerOddOne(Number(btn.getAttribute("data-odd"))); });
+      });
+      var hint = $("oddOneHint"); if (hint) hint.textContent = "Hint: teen topics ek hi unit ke hain";
+      var st = $("oddOneStatus"); if (st) st.textContent = "Chaar topics padho aur alag unit wala chuno.";
+      if ($("oddOneAskBtn")) $("oddOneAskBtn").disabled = false;
+    }
+    function answerOddOne(choice){
+      if (oddOneDone || oddOneAnswer < 0 || !oddOneOptions.length) return;
+      oddOneDone = true;
+      var correct = choice === oddOneAnswer;
+      var oddChunk = CHUNKS[oddOneOptions[oddOneAnswer]];
+      var v = oddOneState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(oddChunk.heading || ""), unit:String(oddChunk.unit || ""), mainUnit:oddOneUnit, result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorOddOne", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("oddOneBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(btn, pos){
+          btn.disabled = true;
+          if (pos === oddOneAnswer) btn.classList.add("correct");
+          else if (pos === choice) btn.classList.add("wrong");
+        });
+        var list = '<div class="sheet-list" style="margin-top:14px">';
+        oddOneOptions.forEach(function(idx){
+          var c = CHUNKS[idx];
+          list += '<div class="sheet-item"><b>' + escapeHTML(String(c.heading || "")) + '</b><p>' + escapeHTML(String(c.unit || c.subject || "")) + (c.page ? " \u00b7 page " + c.page : "") + (c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p></div>';
+        });
+        body.insertAdjacentHTML("beforeend", list + '</div>');
+      }
+      renderOddOneCount();
+      var st = $("oddOneStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi pehchana \u2014 alag topic " + String(oddChunk.heading || "") + " tha. Agle topics lao." :
+        "Galat ho gaya \u2014 alag topic " + String(oddChunk.heading || "") + " tha, baaki teen " + oddOneUnit + " ke the. Units padh kar agla try karo.";
+    }
+    if ($("oddOneStartBtn")) $("oddOneStartBtn").addEventListener("click", startOddOne);
+    if ($("oddOneAskBtn")) $("oddOneAskBtn").addEventListener("click", function(){
+      if (oddOneAnswer < 0 || !oddOneOptions.length) return;
+      var c = CHUNKS[oddOneOptions[oddOneAnswer]]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderOddOneCount();
+
+
+    /* ---------- match the line challenge: notes line se sahi heading (offline) ---------- */
+    var matchLineOptions = [], matchLineAnswer = -1, matchLineDone = false, matchLineIdx = -1;
+    function matchLineState(){
+      try { var v = JSON.parse(localStorage.getItem("professorMatchLine") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderMatchLineCount(){
+      var chip = $("matchLineCount"); if (!chip) return;
+      var v = matchLineState();
+      chip.textContent = "Match attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function matchLineShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function makeMatchLine(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && sheetFirstLine(CHUNKS[i]).length >= 30;
+      });
+      if (usable.length < 4) return null;
+      var idx = usable[Math.floor(Math.random() * usable.length)];
+      var target = CHUNKS[idx], seen = {};
+      seen[String(target.heading || "")] = 1;
+      var sameUnit = [], others = [];
+      matchLineShuffle(usable).forEach(function(i){
+        var h = String(CHUNKS[i].heading || "");
+        if (i === idx || seen[h]) return;
+        seen[h] = 1;
+        if (String(CHUNKS[i].unit || "") === String(target.unit || "")) sameUnit.push(i); else others.push(i);
+      });
+      var distractors = sameUnit.concat(others).slice(0, 3);
+      if (distractors.length < 3) return null;
+      var options = matchLineShuffle([idx].concat(distractors));
+      return { idx:idx, options:options, answer:options.indexOf(idx) };
+    }
+    function startMatchLine(){
+      var body = $("matchLineBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 line abhi nahi aa sakti.</p>'; return; }
+      var made = makeMatchLine();
+      if (!made){
+        matchLineOptions = []; matchLineAnswer = -1; matchLineDone = false; matchLineIdx = -1;
+        body.innerHTML = '<p class="dash-empty">In notes se Match the Line nahi ban paya \u2014 kam se kam 4 topics chahiye.</p>';
+        if ($("matchLineAskBtn")) $("matchLineAskBtn").disabled = true;
+        return;
+      }
+      matchLineOptions = made.options; matchLineAnswer = made.answer; matchLineIdx = made.idx; matchLineDone = false;
+      var html = '<p class="term-word">\u201c' + escapeHTML(sheetFirstLine(CHUNKS[matchLineIdx])) + '\u201d</p><p class="sub">Ye line kis topic ki hai?</p><div class="quiz-options">';
+      matchLineOptions.forEach(function(idx, pos){
+        html += '<button type="button" class="quiz-option" data-match="' + pos + '">' + "ABCD"[pos] + ". " + escapeHTML(String(CHUNKS[idx].heading || "")) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ answerMatchLine(Number(btn.getAttribute("data-match"))); });
+      });
+      var hint = $("matchLineHint"); if (hint) hint.textContent = "Hint: line ke key shabdon par dhyaan do";
+      var st = $("matchLineStatus"); if (st) st.textContent = "Line padho aur sahi topic heading chuno.";
+      if ($("matchLineAskBtn")) $("matchLineAskBtn").disabled = false;
+    }
+    function answerMatchLine(choice){
+      if (matchLineDone || matchLineAnswer < 0 || matchLineIdx < 0) return;
+      matchLineDone = true;
+      var correct = choice === matchLineAnswer;
+      var c = CHUNKS[matchLineIdx];
+      var v = matchLineState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorMatchLine", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("matchLineBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(btn, pos){
+          btn.disabled = true;
+          if (pos === matchLineAnswer) btn.classList.add("correct");
+          else if (pos === choice) btn.classList.add("wrong");
+        });
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>' + escapeHTML(String(c.heading || "")) + '</b><p>' + escapeHTML(String(c.unit || c.subject || "")) + (c.page ? " \u00b7 page " + c.page : "") + (c.file ? " \u00b7 " + escapeHTML(String(c.file)) : "") + '</p></div></div>');
+      }
+      renderMatchLineCount();
+      var st = $("matchLineStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 ye line " + String(c.heading || "") + " ki thi. Agli line lao." :
+        "Galat ho gaya \u2014 ye line " + String(c.heading || "") + " ki thi. Source padh kar agli line try karo.";
+    }
+    if ($("matchLineStartBtn")) $("matchLineStartBtn").addEventListener("click", startMatchLine);
+    if ($("matchLineAskBtn")) $("matchLineAskBtn").addEventListener("click", function(){
+      if (matchLineIdx < 0) return;
+      var c = CHUNKS[matchLineIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderMatchLineCount();
+
+
+    /* ---------- unit pehchano challenge: topic heading se sahi unit (offline) ---------- */
+    var unitGuessOptions = [], unitGuessAnswer = -1, unitGuessDone = false, unitGuessIdx = -1;
+    function unitGuessState(){
+      try { var v = JSON.parse(localStorage.getItem("professorUnitGuess") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderUnitGuessCount(){
+      var chip = $("unitGuessCount"); if (!chip) return;
+      var v = unitGuessState();
+      chip.textContent = "Unit attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function unitGuessShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function makeUnitGuess(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && String(CHUNKS[i].unit || "");
+      });
+      var units = [];
+      usable.forEach(function(i){
+        var u = String(CHUNKS[i].unit || "");
+        if (units.indexOf(u) < 0) units.push(u);
+      });
+      if (usable.length < 4 || units.length < 4) return null;
+      var idx = usable[Math.floor(Math.random() * usable.length)];
+      var targetUnit = String(CHUNKS[idx].unit || "");
+      var distractors = unitGuessShuffle(units.filter(function(u){ return u !== targetUnit; })).slice(0, 3);
+      if (distractors.length < 3) return null;
+      var options = unitGuessShuffle([targetUnit].concat(distractors));
+      return { idx:idx, options:options, answer:options.indexOf(targetUnit) };
+    }
+    function startUnitGuess(){
+      var body = $("unitGuessBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 topic abhi nahi aa sakta.</p>'; return; }
+      var made = makeUnitGuess();
+      if (!made){
+        unitGuessOptions = []; unitGuessAnswer = -1; unitGuessDone = false; unitGuessIdx = -1;
+        body.innerHTML = '<p class="dash-empty">In notes se Unit Pehchano nahi ban paya \u2014 kam se kam 4 alag units chahiye.</p>';
+        if ($("unitGuessAskBtn")) $("unitGuessAskBtn").disabled = true;
+        return;
+      }
+      unitGuessOptions = made.options; unitGuessAnswer = made.answer; unitGuessIdx = made.idx; unitGuessDone = false;
+      var html = '<p class="term-word">' + escapeHTML(String(CHUNKS[unitGuessIdx].heading || "")) + '</p><p class="sub">Ye topic kis unit ka hai?</p><div class="quiz-options">';
+      unitGuessOptions.forEach(function(unit, pos){
+        html += '<button type="button" class="quiz-option" data-unit-guess="' + pos + '">' + "ABCD"[pos] + ". " + escapeHTML(unit) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ answerUnitGuess(Number(btn.getAttribute("data-unit-guess"))); });
+      });
+      var hint = $("unitGuessHint"); if (hint) hint.textContent = "Hint: topic ke key shabd se unit yaad karo";
+      var st = $("unitGuessStatus"); if (st) st.textContent = "Topic padho aur sahi unit chuno.";
+      if ($("unitGuessAskBtn")) $("unitGuessAskBtn").disabled = false;
+    }
+    function answerUnitGuess(choice){
+      if (unitGuessDone || unitGuessAnswer < 0 || unitGuessIdx < 0) return;
+      unitGuessDone = true;
+      var correct = choice === unitGuessAnswer;
+      var c = CHUNKS[unitGuessIdx];
+      var v = unitGuessState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorUnitGuess", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("unitGuessBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(btn, pos){
+          btn.disabled = true;
+          if (pos === unitGuessAnswer) btn.classList.add("correct");
+          else if (pos === choice) btn.classList.add("wrong");
+        });
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>' + escapeHTML(String(c.heading || "")) + ' \u2014 ' + escapeHTML(String(c.unit || c.subject || "")) + '</b><p>' + escapeHTML(sheetFirstLine(c)) + '</p><p>' + (c.page ? "page " + c.page : "") + (c.file ? (c.page ? " \u00b7 " : "") + escapeHTML(String(c.file)) : "") + '</p></div></div>');
+      }
+      renderUnitGuessCount();
+      var st = $("unitGuessStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 " + String(c.heading || "") + " " + String(c.unit || "") + " ka hai. Agla topic lao." :
+        "Galat ho gaya \u2014 " + String(c.heading || "") + " " + String(c.unit || "") + " ka hai. Notes line padh kar agla try karo.";
+    }
+    if ($("unitGuessStartBtn")) $("unitGuessStartBtn").addEventListener("click", startUnitGuess);
+    if ($("unitGuessAskBtn")) $("unitGuessAskBtn").addEventListener("click", function(){
+      if (unitGuessIdx < 0) return;
+      var c = CHUNKS[unitGuessIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderUnitGuessCount();
+
+
+    /* ---------- line pehchano challenge: topic heading se sahi notes line (offline) ---------- */
+    var lineGuessOptions = [], lineGuessAnswer = -1, lineGuessDone = false, lineGuessIdx = -1;
+    function lineGuessState(){
+      try { var v = JSON.parse(localStorage.getItem("professorLineGuess") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderLineGuessCount(){
+      var chip = $("lineGuessCount"); if (!chip) return;
+      var v = lineGuessState();
+      chip.textContent = "Line attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function lineGuessShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function makeLineGuess(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && sheetFirstLine(CHUNKS[i]).length >= 20;
+      });
+      if (usable.length < 4) return null;
+      var idx = usable[Math.floor(Math.random() * usable.length)];
+      var targetLine = sheetFirstLine(CHUNKS[idx]);
+      var sameUnit = usable.filter(function(i){ return i !== idx && CHUNKS[i].unit === CHUNKS[idx].unit && sheetFirstLine(CHUNKS[i]) !== targetLine; });
+      var others = usable.filter(function(i){ return i !== idx && CHUNKS[i].unit !== CHUNKS[idx].unit && sheetFirstLine(CHUNKS[i]) !== targetLine; });
+      var pool = lineGuessShuffle(sameUnit).concat(lineGuessShuffle(others));
+      var distractors = [], seenLines = {};
+      pool.forEach(function(i){
+        var line = sheetFirstLine(CHUNKS[i]);
+        if (distractors.length < 3 && !seenLines[line]){ seenLines[line] = true; distractors.push(i); }
+      });
+      if (distractors.length < 3) return null;
+      var options = lineGuessShuffle([idx].concat(distractors));
+      return { idx:idx, options:options, answer:options.indexOf(idx) };
+    }
+    function startLineGuess(){
+      var body = $("lineGuessBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 topic abhi nahi aa sakta.</p>'; return; }
+      var made = makeLineGuess();
+      if (!made){
+        lineGuessOptions = []; lineGuessAnswer = -1; lineGuessDone = false; lineGuessIdx = -1;
+        body.innerHTML = '<p class="dash-empty">In notes se Line Pehchano nahi ban paya \u2014 kam se kam 4 topics ki alag lines chahiye.</p>';
+        if ($("lineGuessAskBtn")) $("lineGuessAskBtn").disabled = true;
+        return;
+      }
+      lineGuessOptions = made.options; lineGuessAnswer = made.answer; lineGuessIdx = made.idx; lineGuessDone = false;
+      var html = '<p class="term-word">' + escapeHTML(String(CHUNKS[lineGuessIdx].heading || "")) + '</p><p class="sub">Is topic ki sahi notes line kaunsi hai?</p><div class="quiz-options">';
+      lineGuessOptions.forEach(function(idx, pos){
+        html += '<button type="button" class="quiz-option" data-line-guess="' + pos + '">' + "ABCD"[pos] + ". " + escapeHTML(sheetFirstLine(CHUNKS[idx])) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ answerLineGuess(Number(btn.getAttribute("data-line-guess"))); });
+      });
+      var hint = $("lineGuessHint"); if (hint) hint.textContent = "Hint: heading ke key shabd line mein dhoondho";
+      var st = $("lineGuessStatus"); if (st) st.textContent = "Topic padho aur sahi notes line chuno.";
+      if ($("lineGuessAskBtn")) $("lineGuessAskBtn").disabled = false;
+    }
+    function answerLineGuess(choice){
+      if (lineGuessDone || lineGuessAnswer < 0 || lineGuessIdx < 0) return;
+      lineGuessDone = true;
+      var correct = choice === lineGuessAnswer;
+      var c = CHUNKS[lineGuessIdx];
+      var v = lineGuessState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorLineGuess", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("lineGuessBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(btn, pos){
+          btn.disabled = true;
+          if (pos === lineGuessAnswer) btn.classList.add("correct");
+          else if (pos === choice) btn.classList.add("wrong");
+        });
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>' + escapeHTML(String(c.heading || "")) + ' \u2014 ' + escapeHTML(String(c.unit || c.subject || "")) + '</b><p>' + escapeHTML(sheetFirstLine(c)) + '</p><p>' + (c.page ? "page " + c.page : "") + (c.file ? (c.page ? " \u00b7 " : "") + escapeHTML(String(c.file)) : "") + '</p></div></div>');
+      }
+      renderLineGuessCount();
+      var st = $("lineGuessStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 ye line " + String(c.heading || "") + " ki hai. Agla topic lao." :
+        "Galat ho gaya \u2014 sahi line upar hari rang mein hai. Notes line padh kar agla try karo.";
+    }
+    if ($("lineGuessStartBtn")) $("lineGuessStartBtn").addEventListener("click", startLineGuess);
+    if ($("lineGuessAskBtn")) $("lineGuessAskBtn").addEventListener("click", function(){
+      if (lineGuessIdx < 0) return;
+      var c = CHUNKS[lineGuessIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderLineGuessCount();
+
+
+    /* ---------- sequence order challenge: notes lines sahi kram mein (offline) ---------- */
+    var seqOrderLines = [], seqOrderShown = [], seqOrderPicked = [], seqOrderDone = false, seqOrderIdx = -1;
+    function seqOrderState(){
+      try { var v = JSON.parse(localStorage.getItem("professorSeqOrder") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderSeqOrderCount(){
+      var chip = $("seqOrderCount"); if (!chip) return;
+      var v = seqOrderState();
+      chip.textContent = "Sequence attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function seqOrderShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function seqOrderSentences(c){
+      var raw = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [];
+      var out = [], seen = {};
+      raw.forEach(function(x){ var t = x.trim(); if (t.length >= 25 && !seen[t]){ seen[t] = true; out.push(t); } });
+      return out;
+    }
+    function makeSeqOrder(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && seqOrderSentences(CHUNKS[i]).length >= 4;
+      });
+      if (!usable.length) return null;
+      var idx = usable[Math.floor(Math.random() * usable.length)];
+      var all = seqOrderSentences(CHUNKS[idx]);
+      var start = Math.floor(Math.random() * (all.length - 3));
+      var lines = all.slice(start, start + 4);
+      var shown = seqOrderShuffle([0,1,2,3]);
+      if (shown.join(",") === "0,1,2,3") shown = [1,0,3,2];
+      return { idx:idx, lines:lines, shown:shown };
+    }
+    function startSeqOrder(){
+      var body = $("seqOrderBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 lines abhi nahi aa sakti.</p>'; return; }
+      var made = makeSeqOrder();
+      if (!made){
+        seqOrderLines = []; seqOrderShown = []; seqOrderPicked = []; seqOrderDone = false; seqOrderIdx = -1;
+        body.innerHTML = '<p class="dash-empty">In notes se Sequence Order nahi ban paya \u2014 kisi topic mein kam se kam 4 alag lines chahiye.</p>';
+        if ($("seqOrderAskBtn")) $("seqOrderAskBtn").disabled = true;
+        return;
+      }
+      seqOrderLines = made.lines; seqOrderShown = made.shown; seqOrderIdx = made.idx; seqOrderPicked = []; seqOrderDone = false;
+      var html = '<p class="term-word">' + escapeHTML(String(CHUNKS[seqOrderIdx].heading || "")) + '</p><p class="sub">In chaar lines ko notes wale sahi kram mein click karo (1 \u2192 4).</p><div class="quiz-options">';
+      seqOrderShown.forEach(function(lineIdx, pos){
+        html += '<button type="button" class="quiz-option" data-seq-order="' + pos + '">' + escapeHTML(seqOrderLines[lineIdx]) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ pickSeqOrder(Number(btn.getAttribute("data-seq-order")), btn); });
+      });
+      var hint = $("seqOrderHint"); if (hint) hint.textContent = "Hint: pehli line topic ki shuruaat hogi";
+      var st = $("seqOrderStatus"); if (st) st.textContent = "Pehli line chuno — kul 4 lines sahi kram mein lagani hain.";
+      if ($("seqOrderAskBtn")) $("seqOrderAskBtn").disabled = false;
+    }
+    function pickSeqOrder(pos, btn){
+      if (seqOrderDone || seqOrderIdx < 0 || seqOrderPicked.indexOf(pos) >= 0) return;
+      seqOrderPicked.push(pos);
+      if (btn){ btn.disabled = true; btn.textContent = seqOrderPicked.length + ". " + btn.textContent; }
+      var st = $("seqOrderStatus");
+      if (seqOrderPicked.length < 4){
+        if (st) st.textContent = seqOrderPicked.length + " line chuni gayi \u2014 ab " + (seqOrderPicked.length + 1) + " number wali line chuno.";
+        return;
+      }
+      seqOrderDone = true;
+      var correct = seqOrderPicked.every(function(p, i){ return seqOrderShown[p] === i; });
+      var c = CHUNKS[seqOrderIdx];
+      var v = seqOrderState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorSeqOrder", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("seqOrderBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(b, p2){
+          b.disabled = true;
+          if (seqOrderShown[p2] === seqOrderPicked.indexOf(p2)) b.classList.add("correct"); else b.classList.add("wrong");
+        });
+        var items = seqOrderLines.map(function(line, i){ return '<div class="sheet-item"><b>' + (i + 1) + '.</b><p>' + escapeHTML(line) + '</p></div>'; }).join("");
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>Sahi kram \u2014 ' + escapeHTML(String(c.heading || "")) + ' \u2014 ' + escapeHTML(String(c.unit || c.subject || "")) + '</b><p>' + (c.page ? "page " + c.page : "") + (c.file ? (c.page ? " \u00b7 " : "") + escapeHTML(String(c.file)) : "") + '</p></div>' + items + '</div>');
+      }
+      renderSeqOrderCount();
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi kram \u2014 answer ka flow pakad liya. Agli lines lao." :
+        "Kram galat ho gaya \u2014 sahi kram neeche diya hai, padh kar agli try karo.";
+    }
+    if ($("seqOrderStartBtn")) $("seqOrderStartBtn").addEventListener("click", startSeqOrder);
+    if ($("seqOrderAskBtn")) $("seqOrderAskBtn").addEventListener("click", function(){
+      if (seqOrderIdx < 0) return;
+      var c = CHUNKS[seqOrderIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderSeqOrderCount();
+
+
+    /* ---------- agli line challenge: notes line ke baad wali line (offline) ---------- */
+    var nextLineIdx = -1, nextLineCorrect = -1, nextLineDone = false, nextLineAnswer = "";
+    function nextLineState(){
+      try { var v = JSON.parse(localStorage.getItem("professorNextLine") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderNextLineCount(){
+      var chip = $("nextLineCount"); if (!chip) return;
+      var v = nextLineState();
+      chip.textContent = "Agli Line attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function nextLineShuffle(list){
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    function nextLineSentences(c){
+      var raw = String(c.text || "").match(/[^.!?]+[.!?]+/g) || [];
+      var out = [], seen = {};
+      raw.forEach(function(x){ var t = x.trim(); if (t.length >= 25 && !seen[t]){ seen[t] = true; out.push(t); } });
+      return out;
+    }
+    function makeNextLine(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && nextLineSentences(CHUNKS[i]).length >= 2;
+      });
+      if (usable.length < 4) return null;
+      for (var attempt = 0; attempt < 40; attempt++){
+        var idx = usable[Math.floor(Math.random() * usable.length)];
+        var lines = nextLineSentences(CHUNKS[idx]);
+        var pos = Math.floor(Math.random() * (lines.length - 1));
+        var prompt = lines[pos], answer = lines[pos + 1];
+        var pool = [], seen = {};
+        seen[prompt] = true; seen[answer] = true;
+        nextLineShuffle(usable).forEach(function(other){
+          if (other === idx || pool.length >= 3) return;
+          var opts = nextLineSentences(CHUNKS[other]);
+          if (!opts.length) return;
+          var pick = opts[Math.floor(Math.random() * opts.length)];
+          if (!seen[pick]){ seen[pick] = true; pool.push(pick); }
+        });
+        if (pool.length === 3){
+          var options = nextLineShuffle([answer].concat(pool));
+          return { idx:idx, prompt:prompt, answer:answer, options:options, correct:options.indexOf(answer) };
+        }
+      }
+      return null;
+    }
+    function startNextLine(){
+      var body = $("nextLineBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 line abhi nahi aa sakti.</p>'; return; }
+      var made = makeNextLine();
+      if (!made){
+        nextLineIdx = -1; nextLineCorrect = -1; nextLineDone = false; nextLineAnswer = "";
+        body.innerHTML = '<p class="dash-empty">In notes se Agli Line nahi ban paya \u2014 kam se kam 4 topics mein 2-2 alag lines chahiye.</p>';
+        if ($("nextLineAskBtn")) $("nextLineAskBtn").disabled = true;
+        return;
+      }
+      nextLineIdx = made.idx; nextLineCorrect = made.correct; nextLineDone = false; nextLineAnswer = made.answer;
+      var html = '<p class="term-word">' + escapeHTML(String(CHUNKS[nextLineIdx].heading || "")) + '</p>' +
+        '<div class="sheet-list"><div class="sheet-item"><b>Notes line</b><p>' + escapeHTML(made.prompt) + '</p></div></div>' +
+        '<p class="sub">Iske turant baad notes mein kaunsi line aati hai?</p><div class="quiz-options">';
+      made.options.forEach(function(opt, i){
+        html += '<button type="button" class="quiz-option" data-next-line="' + i + '">' + escapeHTML(opt) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ pickNextLine(Number(btn.getAttribute("data-next-line")), btn); });
+      });
+      var hint = $("nextLineHint"); if (hint) hint.textContent = "Hint: topic ka flow socho";
+      var st = $("nextLineStatus"); if (st) st.textContent = "Agli line chuno \u2014 chaar options mein se ek sahi hai.";
+      if ($("nextLineAskBtn")) $("nextLineAskBtn").disabled = false;
+    }
+    function pickNextLine(pos, btn){
+      if (nextLineDone || nextLineIdx < 0) return;
+      nextLineDone = true;
+      var correct = pos === nextLineCorrect;
+      var c = CHUNKS[nextLineIdx];
+      var v = nextLineState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorNextLine", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("nextLineBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(b, i){
+          b.disabled = true;
+          if (i === nextLineCorrect) b.classList.add("correct"); else if (i === pos) b.classList.add("wrong");
+        });
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>Sahi agli line \u2014 ' +
+          escapeHTML(String(c.heading || "")) + ' \u2014 ' + escapeHTML(String(c.unit || c.subject || "")) + '</b><p>' + escapeHTML(nextLineAnswer) + '</p><p>' +
+          (c.page ? "page " + c.page : "") + (c.file ? (c.page ? " \u00b7 " : "") + escapeHTML(String(c.file)) : "") + '</p></div></div>');
+      }
+      renderNextLineCount();
+      var st = $("nextLineStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 line ka flow pakad liya. Agli line lao." :
+        "Ye wali nahi thi \u2014 sahi agli line neeche di hai, padh kar agli try karo.";
+    }
+    if ($("nextLineStartBtn")) $("nextLineStartBtn").addEventListener("click", startNextLine);
+    if ($("nextLineAskBtn")) $("nextLineAskBtn").addEventListener("click", function(){
+      if (nextLineIdx < 0) return;
+      var c = CHUNKS[nextLineIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderNextLineCount();
+
+    /* ---------- voice beta test: asli TTS provider + bina download device readiness ---------- */
+    var voiceBetaBusy = false, voiceBetaObjectUrl = null;
+    function voiceBetaSetStatus(message){
+      var st = $("voiceBetaStatus"); if (st) st.textContent = message;
+    }
+    function renderVoiceBetaInfo(deviceLine){
+      var body = $("voiceBetaBody"); if (!body) return;
+      body.innerHTML = '<div class="sheet-list">' +
+        '<div class="sheet-item"><b>Current voice — MadhurNeural request</b><p>Sample chalane par <span class="mono">X-TTS-Provider</span> header dikhega. Agar provider <span class="mono">edge-madhurneural</span> hai to Madhur awaaz asal mein serve ho rahi hai; <span class="mono">google-fallback</span> aaye to fallback chal raha hai.</p></div>' +
+        '<div class="sheet-item"><b>Kokoro Hindi male — hm_omega / hm_psi</b><p>Browser q8 model lagbhag 90 MB ka hai. Hinglish pronunciation aur mobile performance verify kiye bina ye primary voice nahi banega, aur yahan koi model auto-download nahi hota.</p></div>' +
+        '<div class="sheet-item"><b>Piper Hindi male — hi_IN Pratham / Rohan</b><p>Voice model lagbhag 60 MB ka hai, lekin browser runtime aur Hinglish sample test abhi baaki hai. Isliye ye bhi abhi sirf beta candidate hai.</p></div>' +
+        (deviceLine ? '<div class="sheet-item"><b>Is device ki salah</b><p>' + escapeHTML(deviceLine) + '</p></div>' : '') +
+        '</div>';
+    }
+    function checkVoiceBetaDevice(){
+      var wasm = typeof WebAssembly !== "undefined";
+      var webgpu = !!(navigator && navigator.gpu);
+      var memory = navigator && navigator.deviceMemory ? Number(navigator.deviceMemory) : 0;
+      var cores = navigator && navigator.hardwareConcurrency ? Number(navigator.hardwareConcurrency) : 0;
+      var conn = navigator && (navigator.connection || navigator.mozConnection || navigator.webkitConnection);
+      var network = conn && conn.effectiveType ? String(conn.effectiveType) : "unknown";
+      var saveData = !!(conn && conn.saveData);
+      var chip = $("voiceBetaDevice");
+      if (chip) chip.textContent = "WASM " + (wasm ? "haan" : "nahi") + " · WebGPU " + (webgpu ? "haan" : "nahi") +
+        (memory ? " · RAM ~" + memory + " GB" : "") + (cores ? " · " + cores + " cores" : "") + " · Network " + network + (saveData ? " · Data Saver on" : "");
+      var advice;
+      if (!wasm) advice = "Is browser mein WebAssembly nahi mila, isliye Kokoro/Piper browser beta yahan safe nahi hai. Current voice hi rakho.";
+      else if (saveData || /^(slow-2g|2g|3g)$/.test(network)) advice = "Data Saver ya slow network hai — 60–90 MB wala beta model abhi download mat karo. Current voice bina heavy download ke chalegi.";
+      else if (memory && memory < 4) advice = "Device RAM kam lag rahi hai — heavy voice beta se page slow ya crash ho sakta hai. Pehle current voice use karo.";
+      else advice = "Device Kokoro q8 WASM ke alag opt-in beta test ke liye taiyaar lagta hai, lekin download aur Hinglish pronunciation test ke bina primary voice nahi badlegi.";
+      renderVoiceBetaInfo(advice);
+      voiceBetaSetStatus("Device check ho gaya — koi model download nahi hua.");
+      return advice;
+    }
+    function testCurrentVoice(){
+      if (voiceBetaBusy) return;
+      var btn = $("voiceBetaTestBtn"), chip = $("voiceBetaProvider"), audio = $("voiceBetaAudio");
+      voiceBetaBusy = true;
+      if (btn) btn.disabled = true;
+      if (chip) chip.textContent = "Provider: test chal raha hai…";
+      voiceBetaSetStatus("Chhota Hinglish sample current voice se ban raha hai…");
+      try { stopPlayer(); } catch (e) {}
+      fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: "Namaste doston, aaj hum D B M S mein normalization aasan shabdon mein samjhenge.", voice: "MadhurNeural" })
+      }).then(function(r){
+        if (!r.ok) throw new Error("tts " + r.status);
+        var provider = r.headers.get("X-TTS-Provider") || "header nahi mila";
+        return r.blob().then(function(blob){ return { provider: provider, blob: blob }; });
+      }).then(function(result){
+        if (chip) chip.textContent = "Provider: " + result.provider;
+        if (voiceBetaObjectUrl) URL.revokeObjectURL(voiceBetaObjectUrl);
+        voiceBetaObjectUrl = URL.createObjectURL(result.blob);
+        voiceBetaSetStatus(result.provider === "edge-madhurneural"
+          ? "✓ Asli provider edge-madhurneural hai — Madhur awaaz serve ho rahi hai."
+          : "Provider " + result.provider + " aaya hai — ye Madhur Edge voice nahi hai, fallback chal raha hai.");
+        if (audio){
+          audio.src = voiceBetaObjectUrl;
+          audio.style.display = "block";
+          var played = audio.play();
+          if (played && played.catch) played.catch(function(){
+            voiceBetaSetStatus("Sample taiyaar hai — upar audio player mein play dabao. Provider: " + result.provider + ".");
+          });
+        }
+      }).catch(function(){
+        if (chip) chip.textContent = "Provider: test fail";
+        voiceBetaSetStatus("Voice test abhi nahi ho paya — lesson ki browser fallback voice phir bhi chalegi.");
+      }).then(function(){
+        voiceBetaBusy = false;
+        if (btn) btn.disabled = false;
+      });
+    }
+    if ($("voiceBetaTestBtn")) $("voiceBetaTestBtn").addEventListener("click", testCurrentVoice);
+    if ($("voiceBetaDeviceBtn")) $("voiceBetaDeviceBtn").addEventListener("click", checkVoiceBetaDevice);
+    renderVoiceBetaInfo("");
 
     if ($("surpriseBtn")) $("surpriseBtn").addEventListener("click", pickSurprise);
     if ($("surpriseAskBtn")) $("surpriseAskBtn").addEventListener("click", function(){
