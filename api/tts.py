@@ -140,6 +140,211 @@ def _clean_for_speech(text):
     text = re.sub(r"\bVol\.(?=\s*\d)", "Volume", text)
     text = re.sub(r"\bpp\.(?=\s*\d)", "pages", text)
     text = re.sub(r"\bet al\.", "aur saathi", text, flags=re.I)
+    # Floor/ceiling, xor, composition, dot aur per-mille chinh, aur
+    # mahino ke sankshipt naam bhi poore shabdon mein bolo.
+    text = text.replace("⌊", " floor ").replace("⌋", " ")
+    text = text.replace("⌈", " ceiling ").replace("⌉", " ")
+    text = text.replace("⊕", " xor ").replace("⊗", " tensor ")
+    text = text.replace("∘", " composition ").replace("·", " dot ")
+    text = text.replace("∙", " dot ").replace("‰", " per thousand ")
+    text = text.replace("≪", " bahut chhota hai ").replace("≫", " bahut bada hai ")
+    text = text.replace("∛", " cube root ").replace("∜", " fourth root ")
+    for abbr, word in (("Jan", "January"), ("Feb", "February"),
+                       ("Mar", "March"), ("Apr", "April"),
+                       ("Jun", "June"), ("Jul", "July"),
+                       ("Aug", "August"), ("Sept", "September"),
+                       ("Sep", "September"), ("Oct", "October"),
+                       ("Nov", "November"), ("Dec", "December")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s*\d)", word, text)
+    # Tirchhe teer, aakriti chinh aur bache ganit chinh bhi shabdon
+    # mein, warna professor inhe bina bole aage badh jata tha.
+    text = text.replace("↗", " upar ").replace("↖", " upar ")
+    text = text.replace("↘", " neeche ").replace("↙", " neeche ")
+    text = text.replace("⟶", " se ").replace("⟵", " se ")
+    text = text.replace("⇑", " upar ").replace("⇓", " neeche ")
+    text = text.replace("●", " circle ").replace("○", " circle ")
+    text = text.replace("◆", " diamond ").replace("■", " square ")
+    text = text.replace("□", " square ").replace("△", " triangle ")
+    text = text.replace("≢", " bilkul barabar nahi ")
+    text = text.replace("≦", " chhota ya barabar ")
+    text = text.replace("≧", " bada ya barabar ")
+    text = text.replace("∄", " exists nahi karta ")
+    text = text.replace("∓", " minus plus ").replace("⊖", " minus ")
+    text = text.replace("⊙", " dot ")
+    text = text.replace("⟨", " ").replace("⟩", " ")
+    text = text.replace("⋯", " aur aage ").replace("⋮", " aur aage ")
+    text = text.replace("⋱", " aur aage ")
+    # Ch./Sr./Jr. jaise sankshipt shabd poore shabdon mein bolo.
+    text = re.sub(r"\bCh\.(?=\s*\d)", "Chapter", text)
+    text = re.sub(r"\bSr\.", "Senior", text)
+    text = re.sub(r"\bJr\.", "Junior", text)
+    text = re.sub(r"\bqty\.", "quantity", text, flags=re.I)
+    text = re.sub(r"\bamt\.", "amount", text, flags=re.I)
+    text = re.sub(r"\btemp\.", "temperature", text, flags=re.I)
+    text = re.sub(r"\bmax\.", "maximum", text, flags=re.I)
+    text = re.sub(r"\bmin\.", "minimum", text, flags=re.I)
+    # Ank ke baad wali ikaiyaan poore shabdon mein: notes mein
+    # 10 MB, 5 km, 30 min aam hain aur professor akshar bolta tha.
+    for abbr, word in (("Gbps", "gigabits per second"),
+                       ("Mbps", "megabits per second"),
+                       ("Kbps", "kilobits per second"),
+                       ("PB", "petabyte"), ("TB", "terabyte"),
+                       ("GB", "gigabyte"), ("MB", "megabyte"),
+                       ("KB", "kilobyte"), ("ms", "millisecond"),
+                       ("km", "kilometre"), ("cm", "centimetre"),
+                       ("mm", "millimetre"), ("kg", "kilogram"),
+                       ("mg", "milligram"), ("ml", "millilitre"),
+                       ("hrs", "hours"), ("hr", "hour"),
+                       ("mins", "minutes"), ("min", "minutes"),
+                       ("secs", "seconds"), ("sec", "seconds")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache Greek akshar, a.m./p.m., hafte ke din aur frequency/power
+    # ikaiyaan bhi poore shabdon mein bolo, warna professor inhe
+    # akshar-akshar bolta hai ya chhod deta hai.
+    for symbol, word in (
+        ("τ", "tau"), ("η", "eta"), ("κ", "kappa"), ("ν", "nu"),
+        ("ξ", "xi"), ("ζ", "zeta"), ("ψ", "psi"), ("ω", "omega"),
+        ("Σ", "sigma"), ("Π", "pi"), ("Θ", "theta"), ("Λ", "lambda"),
+        ("Φ", "phi"), ("Ψ", "psi"),
+    ):
+        text = text.replace(symbol, " " + word + " ")
+    text = text.replace("⅛", " ek bata aath ").replace("⅜", " teen bata aath ")
+    text = text.replace("⅝", " paanch bata aath ").replace("⅞", " saat bata aath ")
+    text = text.replace("⅙", " ek bata chhe ").replace("⅚", " paanch bata chhe ")
+    text = re.sub(r"\ba\.m\.", "AM", text, flags=re.I)
+    text = re.sub(r"\bp\.m\.", "PM", text, flags=re.I)
+    for abbr, word in (("Mon", "Monday"), ("Tue", "Tuesday"),
+                       ("Tues", "Tuesday"), ("Wed", "Wednesday"),
+                       ("Thu", "Thursday"), ("Thur", "Thursday"),
+                       ("Thurs", "Thursday"), ("Fri", "Friday"),
+                       ("Sat", "Saturday"), ("Sun", "Sunday")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s|,)", word, text)
+    for abbr, word in (("GHz", "gigahertz"), ("MHz", "megahertz"),
+                       ("kHz", "kilohertz"), ("Hz", "hertz"),
+                       ("MW", "megawatt"), ("kW", "kilowatt"),
+                       ("rpm", "rounds per minute"),
+                       ("fps", "frames per second")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Number sets, bache Greek bade akshar, fractions aur kuch aur
+    # ikaiyaan/sankshipt shabd bhi poore shabdon mein bolo, warna
+    # professor inhe chhod deta hai ya akshar-akshar bolta hai.
+    for symbol, word in (
+        ("ℕ", "natural numbers"), ("ℤ", "integers"),
+        ("ℚ", "rational numbers"), ("ℝ", "real numbers"),
+        ("ℂ", "complex numbers"), ("ℵ", "aleph"),
+        ("Α", "alpha"), ("Β", "beta"), ("Γ", "gamma"),
+        ("Ε", "epsilon"), ("Ζ", "zeta"), ("Η", "eta"),
+        ("Ι", "iota"), ("Κ", "kappa"), ("Μ", "mu"),
+        ("Ν", "nu"), ("Ξ", "xi"), ("Ο", "omicron"),
+        ("Ρ", "rho"), ("Τ", "tau"), ("Υ", "upsilon"),
+        ("Χ", "chi"), ("ℓ", "l"), ("ℏ", "h bar"),
+    ):
+        text = text.replace(symbol, " " + word + " ")
+    text = text.replace("⅖", " do bata paanch ")
+    text = text.replace("⅗", " teen bata paanch ")
+    text = text.replace("⅘", " chaar bata paanch ")
+    text = text.replace("⅐", " ek bata saat ")
+    text = text.replace("⅑", " ek bata nau ")
+    text = text.replace("⅒", " ek bata das ")
+    text = text.replace("∁", " complement ")
+    text = text.replace("⊄", " subset nahi hai ")
+    text = text.replace("⊅", " superset nahi hai ")
+    text = text.replace("⋂", " intersection ").replace("⋃", " union ")
+    text = text.replace("∦", " parallel nahi hai ")
+    for abbr, word in (("GW", "gigawatt"), ("mW", "milliwatt"),
+                       ("kV", "kilovolt"), ("mV", "millivolt"),
+                       ("mA", "milliampere"), ("kPa", "kilopascal"),
+                       ("Pa", "pascal"), ("kcal", "kilocalorie"),
+                       ("cal", "calorie"), ("dB", "decibel")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    text = re.sub(r"\bviz\.", "matlab", text, flags=re.I)
+    text = re.sub(r"\bcf\.", "compare karo", text, flags=re.I)
+    text = re.sub(r"\besp\.", "khaas taur par", text, flags=re.I)
+    text = re.sub(r"\bw\.r\.t\.", "ke hisaab se", text, flags=re.I)
+    # Equilibrium/teer, logic turnstile, paribhasha chinh aur micro
+    # ikaiyaan bhi shabdon mein bolo. Ye µ wale replace se pehle
+    # chale, warna 5 µs "5 micro s" ban kar toot jata hai.
+    text = text.replace("⇌", " barabar aur ulta bhi ")
+    text = text.replace("⇋", " barabar aur ulta bhi ")
+    text = text.replace("↭", " barabar aur ulta bhi ")
+    text = text.replace("↮", " barabar nahi hai ")
+    text = text.replace("⊢", " sabit karta hai ")
+    text = text.replace("⊣", " se sabit hota hai ")
+    text = text.replace("⊨", " santusht karta hai ")
+    text = text.replace("⊤", " hamesha sahi ").replace("⋀", " and ")
+    text = text.replace("⋁", " or ").replace("⋄", " diamond ")
+    text = text.replace("≔", " paribhasha se barabar ")
+    text = text.replace("≜", " paribhasha se barabar ")
+    text = text.replace("⩽", " chhota ya barabar ")
+    text = text.replace("⩾", " bada ya barabar ")
+    text = text.replace("⪯", " pehle ya barabar ")
+    text = text.replace("⪰", " baad ya barabar ")
+    text = text.replace("⊏", " subset ").replace("⊐", " superset ")
+    text = re.sub(r"\bthm\.", "theorem", text, flags=re.I)
+    text = re.sub(r"\blem\.", "lemma", text, flags=re.I)
+    text = re.sub(r"\bcor\.", "corollary", text, flags=re.I)
+    text = re.sub(r"\bdefn\.", "definition", text, flags=re.I)
+    text = re.sub(r"\bsoln\.", "solution", text, flags=re.I)
+    text = re.sub(r"\b[Ss]ec\.(?=\s*\d)", "section", text)
+    text = re.sub(r"\bref\.(?=\s*\d)", "reference", text, flags=re.I)
+    for abbr, word in (("µF", "microfarad"), ("µA", "microampere"),
+                       ("µs", "microsecond"), ("µm", "micrometre"),
+                       ("µL", "microlitre"), ("nF", "nanofarad"),
+                       ("pF", "picofarad")):
+        text = re.sub(r"(\d)\s*" + re.escape(abbr) + r"\b",
+                      r"\1 " + word, text)
+    # Ω upar Greek list mein "omega" ban chuka hai; ank ke baad
+    # k omega matlab kilohm hai, akela omega waisa hi rahe.
+    text = re.sub(r"(\d)\s*k omega\b", r"\1 kilohm", text)
+    # DBMS join chinh, prime, diameter/right-angle aur bache chinh
+    # bhi shabdon mein bolo, warna professor inhe chhod deta hai.
+    text = text.replace("⋈", " join ").replace("⋉", " semi join ")
+    text = text.replace("⋊", " semi join ")
+    text = text.replace("≺", " pehle aata hai ")
+    text = text.replace("≻", " baad mein aata hai ")
+    text = text.replace("≼", " pehle ya barabar ")
+    text = text.replace("≽", " baad ya barabar ")
+    text = text.replace("⊑", " subset ya barabar ")
+    text = text.replace("⊒", " superset ya barabar ")
+    text = text.replace("′", " prime ").replace("″", " double prime ")
+    text = text.replace("‴", " triple prime ")
+    text = text.replace("⌀", " diameter ").replace("∟", " right angle ")
+    text = text.replace("⊿", " triangle ").replace("▭", " rectangle ")
+    text = text.replace("µ", " micro ").replace("Å", " angstrom ")
+    text = text.replace("⅟", " ek bata ")
+    text = re.sub(r"\bN\.B\.", "note karo", text)
+    text = re.sub(r"\bP\.S\.", "postscript", text)
+    text = re.sub(r"\bibid\.", "wahi source", text, flags=re.I)
+    text = re.sub(r"\bq\.v\.", "dekho", text, flags=re.I)
+    text = re.sub(r"\battn\.", "attention", text, flags=re.I)
+    for abbr, word in (("mol", "mole"), ("ha", "hectare"),
+                       ("ft", "feet"), ("yd", "yard"),
+                       ("oz", "ounce"), ("lbs", "pounds"),
+                       ("lb", "pound"), ("gal", "gallon")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache chinh (contains, ratio, dagger, ohm/kelvin) aur ank ke
+    # baad wali kuch aur ikaiyaan/sankshipt shabd bhi shabdon mein.
+    text = text.replace("∋", " contains ").replace("∌", " contains nahi karta ")
+    text = text.replace("≃", " lagbhag barabar ")
+    text = text.replace("≄", " lagbhag barabar nahi ")
+    text = text.replace("∕", " by ").replace("∗", " star ")
+    text = text.replace("⋆", " star ").replace("◦", " composition ")
+    text = text.replace("†", " dagger ").replace("‡", " double dagger ")
+    text = text.replace("∶", " ratio ").replace("∷", " proportion ")
+    text = text.replace("№", " number ").replace("℀", " account ")
+    text = text.replace("Ω", " ohm ").replace("℧", " mho ")
+    text = text.replace("K", " kelvin ").replace("℮", " estimated ")
+    text = re.sub(r"\bavg\.", "average", text, flags=re.I)
+    text = re.sub(r"\bstd\.", "standard", text, flags=re.I)
+    text = re.sub(r"\beq\.(?=\s*\d)", "equation", text, flags=re.I)
+    text = re.sub(r"\bans\.", "answer", text, flags=re.I)
+    text = re.sub(r"\bw by o\b", "without", text, flags=re.I)  # w/o, slash pehle badla
+    for abbr, word in (("kWh", "kilowatt hour"), ("Wh", "watt hour"),
+                       ("mAh", "milliampere hour"), ("Ah", "ampere hour"),
+                       ("nm", "nanometre"), ("pm", "picometre"),
+                       ("atm", "atmosphere"), ("psi", "pounds per square inch"),
+                       ("mph", "miles per hour"), ("L", "litre")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # Smart quotes/dash/ellipsis aam chinhon mein taaki rukna sahi aaye.
     text = text.replace("—", ", ").replace("–", ", ").replace("…", ".")
     text = text.replace("“", '"').replace("”", '"')
@@ -150,7 +355,8 @@ def _clean_for_speech(text):
     text = re.sub(r"₹\s*(\d+(?:,\d+)*(?:\.\d+)?)", r"\1 rupees", text)
     text = text.replace("₹", " rupees ")
     # $100 / €100 / £100 bhi rakam pehle, currency baad mein bolo.
-    for sign, word in (("$", "dollars"), ("€", "euros"), ("£", "pounds")):
+    for sign, word in (("$", "dollars"), ("€", "euros"), ("£", "pounds"),
+                       ("¥", "yen")):
         text = re.sub(re.escape(sign) + r"\s*(\d+(?:,\d+)*(?:\.\d+)?)",
                       r"\1 " + word, text)
         text = text.replace(sign, " " + word + " ")
