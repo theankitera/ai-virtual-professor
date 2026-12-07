@@ -719,6 +719,196 @@ def _clean_for_speech(text):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # µ pehle "micro" ban chuka hota hai, isliye µrem alag pakdo.
     text = re.sub(r"(\d)\s*micro\s*rem\b", r"\1 microrem", text)
+    # Bache teer chinh, pate ke sankshipt shabd aur vikiran ki aur
+    # ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⭀", " teer ").replace("⭁", " teer ")
+    text = text.replace("⭂", " teer ").replace("⭃", " teer ")
+    text = text.replace("⭄", " teer ").replace("⭅", " teer ")
+    text = text.replace("⭆", " teer ").replace("⭇", " teer ")
+    text = text.replace("⭈", " teer ").replace("⭉", " teer ")
+    text = text.replace("⭊", " teer ").replace("⭋", " teer ")
+    text = text.replace("⭌", " teer ").replace("⭍", " teer ")
+    text = text.replace("⭎", " teer ").replace("⭏", " teer ")
+    text = re.sub(r"\bLn\.", "Lane", text)
+    text = re.sub(r"\bMkt\.", "Market", text)
+    text = re.sub(r"\bPkt\.", "Pocket", text)
+    for abbr, word in (("pSv", "picosievert"), ("fSv", "femtosievert"),
+                       ("nBq", "nanobecquerel"), ("pBq", "picobecquerel")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # µ pehle "micro" ban chuka hota hai, isliye µBq alag pakdo.
+    text = re.sub(r"(\d)\s*micro\s*Bq\b", r"\1 microbecquerel", text)
+    # Bache taara/gola/teer chinh, pate ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⭐", " taara ").replace("⭑", " taara ")
+    text = text.replace("⭒", " taara ").replace("⭓", " panchkon ")
+    text = text.replace("⭔", " panchkon ").replace("⭕", " gola ")
+    text = text.replace("⭖", " andakar ").replace("⭗", " gola ")
+    text = text.replace("⭘", " gola ").replace("⭙", " gola ")
+    text = text.replace("⭚", " teer ").replace("⭛", " teer ")
+    text = text.replace("⭜", " teer ").replace("⭝", " teer ")
+    text = text.replace("⭞", " teer ").replace("⭟", " teer ")
+    text = text.replace("⭠", " baayein teer ").replace("⭡", " upar teer ")
+    text = text.replace("⭢", " daayein teer ").replace("⭣", " neeche teer ")
+    text = text.replace("⭤", " baayein daayein teer ")
+    text = text.replace("⭥", " upar neeche teer ")
+    text = text.replace("⭦", " upar baayein teer ")
+    text = text.replace("⭧", " upar daayein teer ")
+    text = text.replace("⭨", " neeche daayein teer ")
+    text = text.replace("⭩", " neeche baayein teer ")
+    text = text.replace("⭪", " baayein teer ").replace("⭫", " upar teer ")
+    text = text.replace("⭬", " daayein teer ").replace("⭭", " neeche teer ")
+    text = text.replace("⭮", " ghadi ki disha mein teer ")
+    text = text.replace("⭯", " ghadi ki ulti disha mein teer ")
+    text = text.replace("⭰", " baayein teer ").replace("⭱", " upar teer ")
+    text = text.replace("⭲", " daayein teer ").replace("⭳", " neeche teer ")
+    text = text.replace("⭶", " upar baayein teer ")
+    text = text.replace("⭷", " upar daayein teer ")
+    text = text.replace("⭸", " neeche daayein teer ")
+    text = text.replace("⭹", " neeche baayein teer ")
+    text = text.replace("⭺", " baayein teer ").replace("⭻", " upar teer ")
+    text = text.replace("⭼", " daayein teer ").replace("⭽", " neeche teer ")
+    text = text.replace("⭾", " tab ").replace("⭿", " tab ")
+    text = re.sub(r"\bApt\.", "Apartment", text)
+    text = re.sub(r"\bSte\.", "Suite", text)
+    text = re.sub(r"\bRm\.", "Room", text)
+    for abbr, word in (("fBq", "femtobecquerel"), ("aBq", "attobecquerel"),
+                       ("aSv", "attosievert"), ("aCi", "attocurie")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache triangle-head teer chinh, pate ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⮀", " baayein daayein teer ")
+    text = text.replace("⮁", " upar neeche teer ")
+    text = text.replace("⮂", " daayein baayein teer ")
+    text = text.replace("⮃", " neeche upar teer ")
+    text = text.replace("⮄", " baayein teer ").replace("⮅", " upar teer ")
+    text = text.replace("⮆", " daayein teer ").replace("⮇", " neeche teer ")
+    text = text.replace("⮈", " baayein teer ").replace("⮉", " upar teer ")
+    text = text.replace("⮊", " daayein teer ").replace("⮋", " neeche teer ")
+    text = text.replace("⮌", " ghadi ki ulti disha mein teer ")
+    text = text.replace("⮍", " ghadi ki ulti disha mein teer ")
+    text = text.replace("⮎", " ghadi ki ulti disha mein teer ")
+    text = text.replace("⮏", " ghadi ki ulti disha mein teer ")
+    text = re.sub(r"\bCtr\.", "Center", text)
+    text = re.sub(r"\bPlz\.", "Plaza", text)
+    text = re.sub(r"\bFwy\.", "Freeway", text)
+    for abbr, word in (("EBq", "exabecquerel"), ("PBq", "petabecquerel"),
+                       ("aGy", "attogray"), ("fGy", "femtogray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache return/triangle teer chinh, sadak ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⮐", " return teer ").replace("⮑", " return teer ")
+    text = text.replace("⮒", " upar teer ").replace("⮓", " neeche teer ")
+    text = text.replace("⮔", " baayein teer ").replace("⮕", " daayein teer ")
+    text = text.replace("⮖", " upar baayein teer ")
+    text = text.replace("⮗", " upar daayein teer ")
+    text = text.replace("⮘", " neeche daayein teer ")
+    text = text.replace("⮙", " neeche baayein teer ")
+    text = text.replace("⮚", " baayein teer ").replace("⮛", " daayein teer ")
+    text = text.replace("⮜", " baayein teer ").replace("⮝", " daayein teer ")
+    text = text.replace("⮞", " baayein teer ").replace("⮟", " daayein teer ")
+    text = re.sub(r"\bExpy\.", "Expressway", text)
+    text = re.sub(r"\bJct\.", "Junction", text)
+    text = re.sub(r"\bPkwy\.", "Parkway", text)
+    for abbr, word in (("ZBq", "zettabecquerel"), ("YBq", "yottabecquerel"),
+                       ("zGy", "zeptogray"), ("yGy", "yoctogray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache lambe-nok aur ghumaavdaar teer chinh, jagah ke sankshipt
+    # shabd aur vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⮠", " neeche baayein teer ")
+    text = text.replace("⮡", " neeche daayein teer ")
+    text = text.replace("⮢", " upar baayein teer ")
+    text = text.replace("⮣", " upar daayein teer ")
+    text = text.replace("⮤", " baayein upar teer ")
+    text = text.replace("⮥", " daayein upar teer ")
+    text = text.replace("⮦", " baayein neeche teer ")
+    text = text.replace("⮧", " daayein neeche teer ")
+    text = text.replace("⮨", " ghumaavdaar neeche baayein teer ")
+    text = text.replace("⮩", " ghumaavdaar neeche daayein teer ")
+    text = text.replace("⮪", " ghumaavdaar upar baayein teer ")
+    text = text.replace("⮫", " ghumaavdaar upar daayein teer ")
+    text = text.replace("⮬", " ghumaavdaar baayein upar teer ")
+    text = text.replace("⮭", " ghumaavdaar daayein upar teer ")
+    text = text.replace("⮮", " ghumaavdaar baayein neeche teer ")
+    text = text.replace("⮯", " ghumaavdaar daayein neeche teer ")
+    text = re.sub(r"\bTwp\.", "Township", text)
+    text = re.sub(r"\bTrl\.", "Trail", text)
+    text = re.sub(r"\bHbr\.", "Harbor", text)
+    for abbr, word in (("zSv", "zeptosievert"), ("ySv", "yoctosievert"),
+                       ("zCi", "zeptocurie"), ("yCi", "yoctocurie")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache ribbon teer aur ballot/circle chinh, sadak ke sankshipt
+    # shabd aur vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⮰", " ribbon neeche baayein teer ")
+    text = text.replace("⮱", " ribbon neeche daayein teer ")
+    text = text.replace("⮲", " ribbon upar baayein teer ")
+    text = text.replace("⮳", " ribbon upar daayein teer ")
+    text = text.replace("⮴", " ribbon baayein upar teer ")
+    text = text.replace("⮵", " ribbon daayein upar teer ")
+    text = text.replace("⮶", " ribbon baayein neeche teer ")
+    text = text.replace("⮷", " ribbon daayein neeche teer ")
+    text = text.replace("⮸", " upar teer ").replace("⮹", " upar teer ")
+    text = text.replace("⮺", " safed varg ").replace("⮻", " safed kaala varg ")
+    text = text.replace("⮼", " kaala varg ").replace("⮽", " ballot box ")
+    text = text.replace("⮾", " gola cross ").replace("⮿", " gola cross ")
+    text = re.sub(r"\bAly\.", "Alley", text)
+    text = re.sub(r"\bXing\.", "Crossing", text)
+    text = re.sub(r"\bCres\.", "Crescent", text)
+    for abbr, word in (("ESv", "exasievert"), ("PSv", "petasievert"),
+                       ("EGy", "exagray"), ("PGy", "petagray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache kaale aakriti chinh, sadak ke sankshipt shabd aur vikiran
+    # ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⯀", " kaala varg ").replace("⯁", " kaala heera ")
+    text = text.replace("⯂", " kaala panchbhuj ").replace("⯃", " kaala ashtabhuj ")
+    text = text.replace("⯄", " kaala ashtabhuj ")
+    text = text.replace("⯅", " kaala upar tribhuj ")
+    text = text.replace("⯆", " kaala neeche tribhuj ")
+    text = text.replace("⯇", " kaala baayein tribhuj ")
+    text = text.replace("⯈", " kaala daayein tribhuj ")
+    text = text.replace("⯉", " Neptune chinh ")
+    text = text.replace("⯊", " upar aadha kaala gola ")
+    text = text.replace("⯋", " neeche aadha kaala gola ")
+    text = text.replace("⯌", " kaala chaar nok chinh ")
+    text = text.replace("⯍", " ghuma kaala chaar nok chinh ")
+    text = text.replace("⯎", " safed chaar nok chinh ")
+    text = text.replace("⯏", " ghuma safed chaar nok chinh ")
+    text = re.sub(r"\bTerr\.", "Terrace", text)
+    text = re.sub(r"\bGdn\.", "Garden", text)
+    text = re.sub(r"\bMnr\.", "Manor", text)
+    for abbr, word in (("RSv", "ronnasievert"), ("QSv", "quettasievert"),
+                       ("RGy", "ronnagray"), ("QGy", "quettagray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache sthiti/grah chinh, sadak ke sankshipt shabd aur vikiran
+    # ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⯐", " varg sthiti chinh ")
+    text = text.replace("⯑", " anishchitta chinh ")
+    text = text.replace("⯒", " samooh chinh ")
+    text = text.replace("⯓", " Pluto chinh ").replace("⯔", " Pluto chinh ")
+    text = text.replace("⯕", " Pluto chinh ").replace("⯖", " Pluto chinh ")
+    text = text.replace("⯗", " Transpluto chinh ")
+    text = text.replace("⯘", " Proserpina chinh ")
+    text = text.replace("⯙", " Astraea chinh ")
+    text = text.replace("⯚", " Hygiea chinh ")
+    text = text.replace("⯛", " Pholus chinh ")
+    text = text.replace("⯜", " Nessus chinh ")
+    text = text.replace("⯝", " safed chaand chinh ")
+    text = text.replace("⯞", " cross par kaala heera ")
+    text = text.replace("⯟", " chaand chinh ")
+    text = re.sub(r"\bCir\.", "Circle", text)
+    text = re.sub(r"\bCswy\.", "Causeway", text)
+    text = re.sub(r"\bSqr\.", "Square", text)
+    for abbr, word in (("RBq", "ronnabecquerel"), ("QBq", "quettabecquerel"),
+                       ("rBq", "rontobecquerel"), ("qBq", "quectobecquerel")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache nakshatra/grah chinh, sadak ke sankshipt shabd aur vikiran
+    # ki aur ikaiyaan bhi poore shabdon mein bolo.
+    for ch in "⯠⯡⯢⯣⯤⯥⯦⯧⯨⯩⯪⯫⯬⯭⯮⯯":
+        text = text.replace(ch, " nakshatra chinh ")
+    text = re.sub(r"\bAlly\.", "Alley", text)
+    text = re.sub(r"\bTrce\.", "Terrace", text)
+    for abbr, word in (("RCi", "ronnacurie"), ("QCi", "quettacurie"),
+                       ("rCi", "rontocurie"), ("qCi", "quectocurie")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # Smart quotes/dash/ellipsis aam chinhon mein taaki rukna sahi aaye.
     text = text.replace("—", ", ").replace("–", ", ").replace("…", ".")
     text = text.replace("“", '"').replace("”", '"')
