@@ -345,6 +345,380 @@ def _clean_for_speech(text):
                        ("atm", "atmosphere"), ("psi", "pounds per square inch"),
                        ("mph", "miles per hour"), ("L", "litre")):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Lambe teer, disha chinh aur bache aakriti chinh bhi shabdon
+    # mein bolo, warna professor inhe bina bole aage badh jata tha.
+    text = text.replace("⟹", " isliye ").replace("⟸", " kyunki ")
+    text = text.replace("⟺", " barabar hai ")
+    text = text.replace("⤴", " upar ").replace("⤵", " neeche ")
+    text = text.replace("↩", " wapas ").replace("↪", " aage ")
+    text = text.replace("⬆", " upar ").replace("⬇", " neeche ")
+    text = text.replace("⬅", " baayein ").replace("➡", " daayein ")
+    text = text.replace("◀", " baayein ").replace("▶", " daayein ")
+    text = text.replace("▲", " upar ").replace("▼", " neeche ")
+    text = text.replace("⊔", " union ").replace("⊓", " intersection ")
+    text = text.replace("⊟", " minus ").replace("⊠", " guna ")
+    text = text.replace("⊡", " dot ").replace("⋔", " join ")
+    text = text.replace("≍", " barabar ").replace("≎", " lagbhag barabar ")
+    text = text.replace("≏", " lagbhag barabar ")
+    text = text.replace("≐", " lagbhag barabar ")
+    text = text.replace("≑", " lagbhag barabar ")
+    text = re.sub(r"\bTab\.(?=\s*\d)", "Table", text)
+    text = re.sub(r"\bPg\.(?=\s*\d)", "Page", text)
+    text = re.sub(r"\bChap\.(?=\s*\d)", "Chapter", text)
+    text = re.sub(r"\bPara\.(?=\s*\d)", "Paragraph", text)
+    text = re.sub(r"\bEx\.(?=\s*\d)", "Example", text)
+    text = re.sub(r"\bQ\.(?=\s*\d)", "Question", text)
+    text = re.sub(r"\bAve\.", "Avenue", text)
+    text = re.sub(r"\bBlvd\.", "Boulevard", text)
+    # Ank ke baad wali bachi ikaiyaan (joule, newton, watt, volt,
+    # ampere, gram, metre, second) bhi poore shabdon mein bolo.
+    for abbr, word in (("kJ", "kilojoule"), ("MJ", "megajoule"),
+                       ("J", "joule"), ("kN", "kilonewton"),
+                       ("N", "newton"), ("W", "watt"),
+                       ("V", "volt"), ("A", "ampere"),
+                       ("F", "farad"), ("H", "henry"),
+                       ("T", "tesla"), ("K", "kelvin"),
+                       ("ns", "nanosecond"), ("ps", "picosecond"),
+                       ("g", "gram"), ("t", "tonne"),
+                       ("m", "metre"), ("s", "second")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # km/h aur m/s mein slash pehle "by" ban chuka hai; raftaar ko
+    # "per hour/per second" bolo, "by h/by s" nahi.
+    text = text.replace("kilometre by h", "kilometres per hour")
+    text = text.replace("metre by s square", "metres per second square")
+    text = text.replace("metre by s", "metres per second")
+    # Keyboard chinh, bache ganit chinh aur do-tarfa teer bhi
+    # shabdon mein bolo, warna professor inhe bina bole aage
+    # badh jata tha.
+    text = text.replace("⌘", " command ").replace("⌥", " option ")
+    text = text.replace("⇧", " shift ").replace("⏎", " enter ")
+    text = text.replace("⌫", " delete ").replace("␣", " space ")
+    text = text.replace("⨁", " xor ").replace("⨂", " tensor ")
+    text = text.replace("≶", " chhota ya bada hai ")
+    text = text.replace("≷", " bada ya chhota hai ")
+    text = text.replace("⋘", " bahut chhota hai ")
+    text = text.replace("⋙", " bahut bada hai ")
+    text = text.replace("≉", " lagbhag barabar nahi ")
+    text = text.replace("≊", " lagbhag barabar ")
+    text = text.replace("≌", " congruent ")
+    text = text.replace("⇆", " aur ulta bhi ").replace("⇅", " upar neeche ")
+    text = text.replace("⬌", " aur ")
+    text = re.sub(r"\bRd\.", "Road", text)
+    text = re.sub(r"\bDist\.", "District", text)
+    text = re.sub(r"\bEst\.(?=\s*\d)", "Established", text)
+    text = re.sub(r"\bPvt\.", "Private", text)
+    text = re.sub(r"\bLtd\.", "Limited", text)
+    text = re.sub(r"\bInc\.", "Incorporated", text)
+    text = re.sub(r"\bCorp\.", "Corporation", text)
+    text = re.sub(r"\bInst\.", "Institute", text)
+    text = re.sub(r"\bBldg\.", "Building", text)
+    # Ank ke baad wali bachi ikaiyaan (electron volt, horsepower,
+    # pixel, dpi) bhi poore shabdon mein bolo.
+    for abbr, word in (("GeV", "giga electron volt"),
+                       ("MeV", "mega electron volt"),
+                       ("keV", "kilo electron volt"),
+                       ("eV", "electron volt"),
+                       ("hp", "horsepower"), ("dpi", "dots per inch"),
+                       ("ppi", "pixels per inch"), ("px", "pixel"),
+                       ("Bq", "becquerel"), ("Gy", "gray"),
+                       ("Sv", "sievert"), ("lm", "lumen"),
+                       ("lx", "lux")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache ganit chinh, upadhi sankshipt shabd aur khagol/prakash
+    # ikaiyaan bhi shabdon mein bolo, warna professor inhe bina
+    # bole aage badh jata tha.
+    text = text.replace("⨯", " guna ").replace("⨰", " guna ")
+    text = text.replace("∺", " proportion ").replace("∻", " lagbhag ")
+    text = text.replace("≬", " beech mein hai ")
+    text = text.replace("⪅", " lagbhag chhota ya barabar ")
+    text = text.replace("⪆", " lagbhag bada ya barabar ")
+    text = text.replace("⟂", " perpendicular ")
+    text = text.replace("⟃", " superset ").replace("⟄", " subset ")
+    text = text.replace("⦀", " teen guna ")
+    text = text.replace("☎", " phone ").replace("✉", " email ")
+    text = text.replace("⌂", " home ").replace("⏰", " samay ")
+    text = re.sub(r"\bSmt\.", "Shrimati", text)
+    text = re.sub(r"\bShri\.", "Shri", text)
+    text = re.sub(r"\bGen\.", "General", text)
+    text = re.sub(r"\bCol\.", "Colonel", text)
+    text = re.sub(r"\bCapt\.", "Captain", text)
+    text = re.sub(r"\bLt\.", "Lieutenant", text)
+    text = re.sub(r"\bRev\.", "Reverend", text)
+    text = re.sub(r"\bHon\.", "Honourable", text)
+    text = re.sub(r"\bAsst\.", "Assistant", text)
+    text = re.sub(r"\bSupt\.", "Superintendent", text)
+    text = re.sub(r"\bSecy\.", "Secretary", text)
+    for abbr, word in (("cd", "candela"), ("sr", "steradian"),
+                       ("rad", "radian"), ("Da", "dalton"),
+                       ("kn", "knot"), ("nmi", "nautical mile"),
+                       ("au", "astronomical unit"), ("pc", "parsec"),
+                       ("ly", "light year")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache chhote Greek akshar, kon/normal-subgroup chinh aur
+    # sangathan wale sankshipt shabd bhi poore shabdon mein bolo.
+    for symbol, word in (
+        ("ι", "iota"), ("ο", "omicron"), ("υ", "upsilon"),
+        ("χ", "chi"), ("ϑ", "theta"), ("ϕ", "phi"), ("ϖ", "pi"),
+    ):
+        text = text.replace(symbol, " " + word + " ")
+    text = text.replace("∡", " measured angle ")
+    text = text.replace("∢", " spherical angle ")
+    text = text.replace("⊾", " right angle ")
+    text = text.replace("⋕", " barabar aur parallel ")
+    text = text.replace("≂", " lagbhag barabar ")
+    text = text.replace("≟", " barabar hai kya ")
+    text = text.replace("⪇", " chhota ya lagbhag barabar ")
+    text = text.replace("⪈", " bada ya lagbhag barabar ")
+    text = text.replace("⊀", " pehle nahi aata ")
+    text = text.replace("⊁", " baad mein nahi aata ")
+    text = text.replace("⋠", " pehle ya barabar nahi ")
+    text = text.replace("⋡", " baad ya barabar nahi ")
+    text = text.replace("⊴", " normal subgroup ")
+    text = text.replace("⊵", " normal supergroup ")
+    text = text.replace("⋪", " normal subgroup nahi ")
+    text = text.replace("⋫", " normal supergroup nahi ")
+    text = re.sub(r"\bBros\.", "Brothers", text)
+    text = re.sub(r"\bCo\.", "Company", text)
+    text = re.sub(r"\bMfg\.", "Manufacturing", text)
+    text = re.sub(r"\bAssn\.", "Association", text)
+    text = re.sub(r"\bSoc\.", "Society", text)
+    text = re.sub(r"\bMt\.(?=\s+[A-Z])", "Mount", text)
+    for abbr, word in (("BTU", "British thermal unit"),
+                       ("cc", "cubic centimetre"),
+                       ("mpg", "miles per gallon")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache logic/set chinh, samay/mousam chinh aur granth wale
+    # sankshipt shabd bhi poore shabdon mein bolo.
+    text = text.replace("⊻", " xor ").replace("⊼", " nand ")
+    text = text.replace("⊽", " nor ")
+    text = text.replace("⋎", " or ").replace("⋏", " and ")
+    text = text.replace("⨃", " union ").replace("⨄", " union ")
+    text = text.replace("∔", " plus ").replace("≭", " barabar nahi hai ")
+    text = text.replace("≮", " chhota nahi hai ")
+    text = text.replace("≯", " bada nahi hai ")
+    text = text.replace("⪉", " lagbhag chhota hai ")
+    text = text.replace("⪊", " lagbhag bada hai ")
+    text = text.replace("⟦", " ").replace("⟧", " ")
+    text = text.replace("⏳", " samay ").replace("⌛", " samay ")
+    text = text.replace("⏱", " samay ").replace("⚡", " bijli ")
+    text = text.replace("✈", " hawai jahaz ").replace("☀", " sooraj ")
+    text = text.replace("☁", " badal ").replace("❄", " barf ")
+    text = re.sub(r"\bEd\.(?=\s*\d)", "Edition", text)
+    text = re.sub(r"\bPt\.(?=\s*\d)", "Part", text)
+    text = re.sub(r"\bBk\.(?=\s*\d)", "Book", text)
+    text = re.sub(r"\bArt\.(?=\s*\d)", "Article", text)
+    text = re.sub(r"\bCl\.(?=\s*\d)", "Clause", text)
+    for abbr, word in (("MWh", "megawatt hour"),
+                       ("GWh", "gigawatt hour"),
+                       ("TWh", "terawatt hour"),
+                       ("kVA", "kilovolt ampere"),
+                       ("VA", "volt ampere"),
+                       ("dBm", "decibel milliwatt"),
+                       ("ppm", "parts per million"),
+                       ("ppb", "parts per billion"),
+                       ("kL", "kilolitre"), ("dL", "decilitre")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache integral/set chinh, pad wale sankshipt shabd aur
+    # frequency/inductance ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⨀", " dot ").replace("⨅", " intersection ")
+    text = text.replace("⨆", " union ").replace("⨉", " guna ")
+    text = text.replace("⨊", " sum integral ")
+    text = text.replace("⨋", " integral ").replace("⨌", " integral ")
+    text = text.replace("⨍", " integral ").replace("⨎", " integral ")
+    text = text.replace("⨏", " integral ").replace("⨐", " integral ")
+    text = text.replace("⪪", " bada hai ").replace("⪫", " chhota hai ")
+    text = text.replace("⪬", " bada ya barabar ")
+    text = text.replace("⪭", " chhota ya barabar ")
+    text = text.replace("⧫", " diamond ").replace("⫽", " parallel ")
+    text = text.replace("⟮", " ").replace("⟯", " ")
+    text = text.replace("⦃", " ").replace("⦄", " ")
+    text = re.sub(r"\bDy\.", "Deputy", text)
+    text = re.sub(r"\bAddl\.", "Additional", text)
+    text = re.sub(r"\bJt\.", "Joint", text)
+    text = re.sub(r"\bAsstt\.", "Assistant", text)
+    text = re.sub(r"\bSupdt\.", "Superintendent", text)
+    text = re.sub(r"\bMessrs\.", "Messieurs", text)
+    for abbr, word in (("THz", "terahertz"), ("PHz", "petahertz"),
+                       ("mH", "millihenry"), ("nH", "nanohenry")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # µ upar "micro" ban chuka hai; ank ke baad micro H matlab
+    # microhenry hai, akela micro waisa hi rahe.
+    text = re.sub(r"(\d)\s*micro H\b", r"\1 microhenry", text)
+    # Bache sambandh chinh, sarkari/sena pad sankshipt shabd aur
+    # data-rate ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⫪", " chhota hai ").replace("⫫", " bada hai ")
+    text = text.replace("⫬", " chhota ya barabar ")
+    text = text.replace("⫭", " bada ya barabar ")
+    text = text.replace("⫮", " chhota nahi hai ")
+    text = text.replace("⫯", " bada nahi hai ")
+    text = text.replace("⫰", " chhota ya barabar nahi ")
+    text = text.replace("⫱", " bada ya barabar nahi ")
+    text = text.replace("⫲", " chhota hai ").replace("⫳", " bada hai ")
+    text = text.replace("⫴", " chhota ya barabar ")
+    text = text.replace("⫵", " bada ya barabar ")
+    text = text.replace("⫶", " chhota nahi hai ")
+    text = text.replace("⫷", " bada nahi hai ")
+    text = text.replace("⫸", " chhota ya barabar nahi ")
+    text = text.replace("⫹", " bada ya barabar nahi ")
+    text = text.replace("⫺", " pehle aata hai ")
+    text = text.replace("⫻", " baad mein aata hai ")
+    text = text.replace("⫼", " barabar nahi hai ")
+    text = text.replace("⫾", " chhota ya barabar ")
+    text = text.replace("⫿", " bada ya barabar ")
+    text = re.sub(r"\bDeptt\.", "Department", text)
+    text = re.sub(r"\bSectt\.", "Secretariat", text)
+    text = re.sub(r"\bAmb\.", "Ambassador", text)
+    text = re.sub(r"\bSgt\.", "Sergeant", text)
+    text = re.sub(r"\bMaj\.", "Major", text)
+    text = re.sub(r"\bBrig\.", "Brigadier", text)
+    text = re.sub(r"\bAdm\.", "Admiral", text)
+    text = re.sub(r"\bCmdr\.", "Commander", text)
+    for abbr, word in (("Tbps", "terabits per second"),
+                       ("GBps", "gigabytes per second"),
+                       ("MBps", "megabytes per second"),
+                       ("rps", "revolutions per second"),
+                       ("cps", "cycles per second")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache subset/superset chinh, police/sena pad sankshipt shabd aur
+    # purani CGS ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⫀", " superset ").replace("⫁", " subset ")
+    text = text.replace("⫂", " superset ").replace("⫃", " subset ya barabar ")
+    text = text.replace("⫄", " superset ya barabar ")
+    text = text.replace("⫅", " subset ya barabar ")
+    text = text.replace("⫆", " superset ya barabar ")
+    text = text.replace("⫇", " subset ").replace("⫈", " superset ")
+    text = text.replace("⫉", " subset ")
+    text = re.sub(r"\bInsp\.", "Inspector", text)
+    text = re.sub(r"\bConst\.", "Constable", text)
+    text = re.sub(r"\bHav\.", "Havildar", text)
+    text = re.sub(r"\bNk\.", "Naik", text)
+    for abbr, word in (("erg", "erg"), ("dyn", "dyne"),
+                       ("Oe", "oersted"), ("Mx", "maxwell"),
+                       ("Gb", "gilbert")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache subset/superset chinh, granth ke bahuvachan sankshipt
+    # shabd aur dabav ki ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⫊", " superset lagbhag barabar ")
+    text = text.replace("⫋", " subset barabar nahi ")
+    text = text.replace("⫌", " superset barabar nahi ")
+    text = text.replace("⫍", " box ").replace("⫎", " box ")
+    text = text.replace("⫏", " closed subset ")
+    text = text.replace("⫐", " closed superset ")
+    text = text.replace("⫑", " closed subset ya barabar ")
+    text = text.replace("⫒", " closed superset ya barabar ")
+    text = re.sub(r"\bFigs\.(?=\s*\d)", "Figures", text)
+    text = re.sub(r"\bEqs\.(?=\s*\d)", "Equations", text)
+    text = re.sub(r"\bRefs\.(?=\s*\d)", "References", text)
+    text = re.sub(r"\bVols\.(?=\s*\d)", "Volumes", text)
+    for abbr, word in (("mmHg", "millimetre of mercury"),
+                       ("inHg", "inch of mercury"),
+                       ("mbar", "millibar"), ("torr", "torr"),
+                       ("bar", "bar")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache box/subset chinh, aam jagah wale sankshipt shabd aur
+    # dabav ki bachi ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⫓", " superset ").replace("⫔", " subset ")
+    text = text.replace("⫕", " subset ").replace("⫖", " superset ")
+    text = text.replace("⫗", " subset ").replace("⫘", " superset ")
+    text = text.replace("⫙", " element ").replace("⫚", " element ")
+    text = text.replace("⫛", " transversal ").replace("⫝̸", " fork ")
+    text = text.replace("⫝", " fork ")
+    text = re.sub(r"\bDistt\.", "District", text)
+    text = re.sub(r"\bP\.O\.", "Post Office", text)
+    text = re.sub(r"\bRly\.", "Railway", text)
+    text = re.sub(r"\bStn\.", "Station", text)
+    for abbr, word in (("hPa", "hectopascal"), ("kbar", "kilobar"),
+                       ("cmHg", "centimetre of mercury"),
+                       ("ftlb", "foot pound")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache tack/turnstile chinh, jagah wale sankshipt shabd aur
+    # dabav/chumbak ki bachi ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⫞", " tack ").replace("⫟", " tack ")
+    text = text.replace("⫠", " tack ").replace("⫡", " perpendicular ")
+    text = text.replace("⫢", " turnstile ").replace("⫣", " turnstile ")
+    text = text.replace("⫤", " turnstile ").replace("⫥", " turnstile ")
+    text = text.replace("⫦", " dash ").replace("⫧", " tack ")
+    text = text.replace("⫨", " tack ").replace("⫩", " tack ")
+    text = re.sub(r"\bTehs\.", "Tehsil", text)
+    text = re.sub(r"\bVill\.", "Village", text)
+    text = re.sub(r"\bCantt\.", "Cantonment", text)
+    for abbr, word in (("GPa", "gigapascal"), ("MPa", "megapascal"),
+                       ("inH2O", "inch of water"),
+                       ("cmH2O", "centimetre of water"),
+                       ("Wb", "weber"), ("dpt", "dioptre")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache supplemental teer chinh, jagah/sangathan wale sankshipt
+    # shabd aur vikiran ki bachi ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⬀", " upar baayein ").replace("⬁", " upar daayein ")
+    text = text.replace("⬂", " neeche daayein ").replace("⬃", " neeche baayein ")
+    text = text.replace("⬄", " baayein daayein ")
+    text = text.replace("⬈", " upar daayein ").replace("⬉", " upar baayein ")
+    text = text.replace("⬊", " neeche baayein ").replace("⬋", " neeche daayein ")
+    text = text.replace("⬍", " upar neeche ")
+    text = re.sub(r"\bSq\.", "Square", text)
+    text = re.sub(r"\bHwy\.", "Highway", text)
+    text = re.sub(r"\bIntl\.", "International", text)
+    text = re.sub(r"\bNatl\.", "National", text)
+    for abbr, word in (("mSv", "millisievert"), ("µSv", "microsievert"),
+                       ("kGy", "kilogray"), ("mGy", "milligray"),
+                       ("kBq", "kilobecquerel"), ("MBq", "megabecquerel")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # µ pehle "micro" ban chuka hota hai, isliye µSv alag se pakdo.
+    text = re.sub(r"(\d)\s*micro\s*Sv\b", r"\1 microsievert", text)
+    # Bache supplemental teer/aakriti chinh, jagah wale sankshipt
+    # shabd aur vikiran ki bachi ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⬎", " upar daayein ").replace("⬏", " upar baayein ")
+    text = text.replace("⬐", " neeche baayein ").replace("⬑", " neeche daayein ")
+    text = text.replace("⬒", " varg ").replace("⬓", " varg ")
+    text = text.replace("⬔", " varg ").replace("⬕", " varg ")
+    text = text.replace("⬖", " heera ").replace("⬗", " heera ")
+    text = text.replace("⬘", " heera ").replace("⬙", " heera ")
+    text = text.replace("⬚", " bindu wala varg ")
+    text = text.replace("⬛", " kala varg ").replace("⬜", " safed varg ")
+    text = re.sub(r"\bMoh\.", "Mohalla", text)
+    text = re.sub(r"\bNgr\.", "Nagar", text)
+    text = re.sub(r"\bExtn\.", "Extension", text)
+    for abbr, word in (("GBq", "gigabecquerel"), ("TBq", "terabecquerel"),
+                       ("mCi", "millicurie"), ("nSv", "nanosievert")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache gole/heera aakriti chinh, pate ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⬤", " kala gola ").replace("⬥", " heera ")
+    text = text.replace("⬦", " safed heera ").replace("⬧", " heera ")
+    text = text.replace("⬨", " heera ").replace("⬩", " heera ")
+    text = text.replace("⬪", " chhota varg ").replace("⬫", " chhota varg ")
+    text = text.replace("⬬", " aayat ").replace("⬭", " andakar ")
+    text = text.replace("⬮", " andakar ").replace("⬯", " gola ")
+    text = re.sub(r"\bBlk\.", "Block", text)
+    # No. ank se pehle upar "Number" ban chuka hota hai.
+    text = re.sub(r"\bH\.(?:No\.|Number)\b", "House Number", text)
+    text = re.sub(r"\bFlr\.", "Floor", text)
+    for abbr, word in (("pCi", "picocurie"), ("mrem", "millirem"),
+                       ("nGy", "nanogray"), ("pGy", "picogray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # µ pehle "micro" ban chuka hota hai, isliye µCi/µGy alag pakdo.
+    text = re.sub(r"(\d)\s*micro\s*Ci\b", r"\1 microcurie", text)
+    text = re.sub(r"(\d)\s*micro\s*Gy\b", r"\1 microgray", text)
+    # Bache aakriti/teer chinh, sampark ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    text = text.replace("⬰", " gola ").replace("⬱", " gola ")
+    text = text.replace("⬲", " varg ").replace("⬳", " varg ")
+    text = text.replace("⬴", " heera ").replace("⬵", " heera ")
+    text = text.replace("⬶", " taara ").replace("⬷", " taara ")
+    text = text.replace("⬸", " taara ").replace("⬹", " taara ")
+    text = text.replace("⬺", " gola ").replace("⬻", " gola ")
+    text = text.replace("⬼", " teer ").replace("⬽", " teer ")
+    text = text.replace("⬾", " teer ").replace("⬿", " teer ")
+    text = re.sub(r"\bOpp\.", "Opposite", text)
+    text = re.sub(r"\bNr\.", "Near", text)
+    text = re.sub(r"\bPh\.", "Phone", text)
+    text = re.sub(r"\bMob\.", "Mobile", text)
+    text = re.sub(r"\bTel\.", "Telephone", text)
+    for abbr, word in (("fCi", "femtocurie"), ("nCi", "nanocurie"),
+                       ("µrem", "microrem"), ("nrem", "nanorem")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # µ pehle "micro" ban chuka hota hai, isliye µrem alag pakdo.
+    text = re.sub(r"(\d)\s*micro\s*rem\b", r"\1 microrem", text)
     # Smart quotes/dash/ellipsis aam chinhon mein taaki rukna sahi aaye.
     text = text.replace("—", ", ").replace("–", ", ").replace("…", ".")
     text = text.replace("“", '"').replace("”", '"')
