@@ -117,6 +117,144 @@ def _clean_for_speech(text):
     text = re.sub(r"\bvs\.", "versus", text, flags=re.I)
     text = re.sub(r"\bapprox\.", "lagbhag", text, flags=re.I)
     text = re.sub(r"\bfig\.", "figure", text, flags=re.I)
+    # Serial number wale roop Sr./S./Sl. No. pehle pakdo, warna
+    # neeche Sr. = Senior ban kar "Senior number 5" banta tha.
+    # w.e.f. aur DOB bhi poore shabdon mein bolo.
+    text = re.sub(r"\b(?:Sr|S|Sl)\.\s*No\.(?=\s*\d)",
+                  "Serial Number", text)
+    text = re.sub(r"\bw\.e\.f\.", "with effect from", text, flags=re.I)
+    text = re.sub(r"\bDOB\b", "date of birth", text)
+    # College kagaz wale No. roop poore shabdon mein bolo. Khaas
+    # taur par Adm. No. neeche wale Adm. = Admiral niyam mein
+    # phans kar "Admiral number" ban jata tha.
+    text = re.sub(r"\bRef\.\s*No\.(?=\s*\d)", "Reference Number", text)
+    text = re.sub(r"\bReg\.\s*No\.(?=\s*\d)",
+                  "Registration Number", text)
+    text = re.sub(r"\bAdm\.\s*No\.(?=\s*\d)", "Admission Number", text)
+    text = re.sub(r"\bEnroll\.\s*No\.(?=\s*\d)",
+                  "Enrollment Number", text)
+    text = re.sub(r"\bCert\.\s*No\.(?=\s*\d)",
+                  "Certificate Number", text)
+    text = re.sub(r"\bQ\.\s*No\.(?=\s*\d)", "Question Number", text)
+    text = re.sub(r"\b24\s*x\s*7\b", "24 by 7", text, flags=re.I)
+    # College kagaz/notice wale bache sankshipt shabd poore bolo:
+    # Encl. enclosure, P.T.O. please turn over, contd. continued,
+    # prac. practical, syll. syllabus, wt. weight, dist./teh./
+    # vill. district/tehsil/village. Ank ke baad mo./wk. months/
+    # weeks (1 mo./1 wk. singular), per cent percent, first/
+    # second/third div. division, LHS/RHS akshar-akshar.
+    text = re.sub(r"\bEncl\.", "enclosure", text, flags=re.I)
+    text = re.sub(r"\bP\.T\.O\.", "please turn over", text, flags=re.I)
+    text = re.sub(r"\bcontd\.", "continued", text, flags=re.I)
+    text = re.sub(r"\bprac\.", "practical", text, flags=re.I)
+    text = re.sub(r"\bsyll\.", "syllabus", text, flags=re.I)
+    text = re.sub(r"\bwt\.", "weight", text, flags=re.I)
+    # dist. function mein distribution hai, district nahi.
+    text = re.sub(r"\bdist\.(?=\s+function)", "distribution", text,
+                  flags=re.I)
+    text = re.sub(r"\bdist\.", "district", text, flags=re.I)
+    text = re.sub(r"\bteh\.", "tehsil", text, flags=re.I)
+    text = re.sub(r"\bvill\.", "village", text, flags=re.I)
+    text = re.sub(r"\b1\s*mo\.", "1 month", text, flags=re.I)
+    text = re.sub(r"(\d)\s*mo\.", r"\1 months", text, flags=re.I)
+    text = re.sub(r"\b1\s*wk\.", "1 week", text, flags=re.I)
+    text = re.sub(r"(\d)\s*wk\.", r"\1 weeks", text, flags=re.I)
+    text = re.sub(r"\bper\s+cent\b", "percent", text, flags=re.I)
+    text = re.sub(r"\b(first|second|third)\s+div\.",
+                  r"\1 division", text, flags=re.I)
+    text = re.sub(r"\bLHS\b", "L H S", text)
+    text = re.sub(r"\bRHS\b", "R H S", text)
+    # Notes ke bache sankshipt shabd bhi poore bolo: para./ques.
+    # ank se pehle, asst./assoc. professor se pehle, inst./coll.,
+    # aur figs./refs./exs. jaise bahuvachan roop. Naam se pehle
+    # Prof./Kum./Mohd./Md. bhi poore shabdon mein bolo.
+    text = re.sub(r"\bparas\.?(?=\s*\d)", "paragraphs", text, flags=re.I)
+    text = re.sub(r"\bpara\.(?=\s*\d)", "paragraph", text, flags=re.I)
+    text = re.sub(r"\b(?:ques|quest)\.(?=\s*\d)", "question", text,
+                  flags=re.I)
+    text = re.sub(r"\basst\.(?=\s*prof)", "assistant", text, flags=re.I)
+    text = re.sub(r"\bassoc\.(?=\s*prof)", "associate", text, flags=re.I)
+    text = re.sub(r"\binst\.", "institute", text, flags=re.I)
+    text = re.sub(r"\bcoll\.", "college", text, flags=re.I)
+    for abbr, word in (("figs", "figures"), ("refs", "references"),
+                       ("exs", "examples"), ("probs", "problems"),
+                       ("sols", "solutions"), ("tbls", "tables"),
+                       ("chs", "chapters"), ("pgs", "pages")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s*\d)", word, text,
+                      flags=re.I)
+    text = re.sub(r"\bProf\.(?=\s*[A-Z])", "Professor", text)
+    text = re.sub(r"\bprof\.(?=\s*[A-Z])", "professor", text)
+    text = re.sub(r"\bKum\.(?=\s*[A-Z])", "Kumari", text)
+    text = re.sub(r"\bMohd\.(?=\s*[A-Z])", "Mohammad", text)
+    text = re.sub(r"\bMd\.(?=\s*[A-Z])", "Mohammad", text)
+    # Kanoon/notes ke bahuvachan aur bache sankshipt shabd poore
+    # bolo: secs./arts./cls. ank se pehle, cl. clause, appx.
+    # appendix, annex. annexure, sch. schedule, notif.
+    # notification, dt./dtd. dated, op. cit./loc. cit. wahi
+    # source, eqn./eqns. equation(s), std. dev. standard
+    # deviation, freq. frequency. Slash wale AM/PM, maxima/
+    # minima aur AR/VR ko "by" mat bolo.
+    for abbr, word in (("secs", "sections"), ("arts", "articles"),
+                       ("cls", "clauses"), ("eqns", "equations")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s*\d)", word, text,
+                      flags=re.I)
+    text = re.sub(r"\bcl\.(?=\s*\d)", "clause", text, flags=re.I)
+    text = re.sub(r"\beqn\.(?=\s*\d)", "equation", text, flags=re.I)
+    text = re.sub(r"\bappx\.", "appendix", text, flags=re.I)
+    text = re.sub(r"\bannex\.(?=\s*[\dA-Z])", "annexure", text,
+                  flags=re.I)
+    text = re.sub(r"\bsch\.(?=\s*\d)", "schedule", text, flags=re.I)
+    text = re.sub(r"\bnotif\.", "notification", text, flags=re.I)
+    text = re.sub(r"\b(?:dt|dtd)\.(?=\s*\d)", "dated", text,
+                  flags=re.I)
+    text = re.sub(r"\bop\.\s*cit\.", "wahi source", text, flags=re.I)
+    text = re.sub(r"\bloc\.\s*cit\.", "wahi jagah", text, flags=re.I)
+    text = re.sub(r"\bstd\.\s*dev\.", "standard deviation", text,
+                  flags=re.I)
+    text = re.sub(r"\bfreq\.", "frequency", text, flags=re.I)
+    text = re.sub(r"\bAM\s*/\s*PM\b", "A M or P M", text)
+    text = re.sub(r"\bmaxima\s*/\s*minima\b", "maxima or minima",
+                  text, flags=re.I)
+    text = re.sub(r"\bAR\s*/\s*VR\b", "A R V R", text)
+    # Notes/kagaz ke aur bache sankshipt shabd poore bolo: prop.
+    # ank se pehle proposition, eds. editors, trans. by translated
+    # by, rev. edition revised edition, ank ke baad hrs./mins.
+    # hours/minutes (1 singular), sq./cu. ikai se pehle square/
+    # cubic, diam. diameter, intro. introduction, misc.
+    # miscellaneous, bal. balance, adv. payment advance payment,
+    # obs. ank se pehle observation, lab. laboratory, pract.
+    # practical, abbr. abbreviation, info. information.
+    text = re.sub(r"\bprop\.(?=\s*\d)", "proposition", text,
+                  flags=re.I)
+    text = re.sub(r"\beds\.", "editors", text, flags=re.I)
+    text = re.sub(r"\btrans\.(?=\s+by\b)", "translated", text,
+                  flags=re.I)
+    text = re.sub(r"\brev\.(?=\s+(?:ed\.|edition)\b)", "revised",
+                  text, flags=re.I)
+    text = re.sub(r"\b1\s*(?:hr|hrs)\.", "1 hour", text, flags=re.I)
+    text = re.sub(r"(\d)\s*(?:hr|hrs)\.", r"\1 hours", text,
+                  flags=re.I)
+    text = re.sub(r"\b1\s*(?:min|mins)\.", "1 minute", text,
+                  flags=re.I)
+    text = re.sub(r"(\d)\s*mins\.", r"\1 minutes", text, flags=re.I)
+    for unit, word in (("km", "kilometres"), ("m", "metres"),
+                       ("cm", "centimetres"), ("ft", "feet")):
+        text = re.sub(r"\bsq\.\s*" + unit + r"\b",
+                      "square " + word, text, flags=re.I)
+        text = re.sub(r"\bcu\.\s*" + unit + r"\b",
+                      "cubic " + word, text, flags=re.I)
+    text = re.sub(r"\bdiam\.", "diameter", text, flags=re.I)
+    text = re.sub(r"\bintro\.", "introduction", text, flags=re.I)
+    text = re.sub(r"\bmisc\.", "miscellaneous", text, flags=re.I)
+    text = re.sub(r"\bbal\.", "balance", text, flags=re.I)
+    text = re.sub(r"\badv\.(?=\s+(?:payment|fees?)\b)", "advance",
+                  text, flags=re.I)
+    text = re.sub(r"\bobs\.(?=\s*\d)", "observation", text,
+                  flags=re.I)
+    text = re.sub(r"\blab\.", "laboratory", text, flags=re.I)
+    text = re.sub(r"\bpract\.", "practical", text, flags=re.I)
+    text = re.sub(r"\babbr\.", "abbreviation", text, flags=re.I)
+    text = re.sub(r"\binfo\.", "information", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
@@ -285,6 +423,18 @@ def _clean_for_speech(text):
     text = re.sub(r"\bprob\.(?=\s*\d)", "problem", text, flags=re.I)
     text = re.sub(r"\bsol\.(?=\s*\d)", "solution", text, flags=re.I)
     text = re.sub(r"\btbl\.(?=\s*\d)", "table", text, flags=re.I)
+    # Ordinal ke baad yr/sem bhi poora bolo: 3rd yr, 5th sem,
+    # final yr/sem. Ordinal upar shabd mein badal chuka hota hai
+    # (third/fifth), isliye yahan shabd wala roop pakdo.
+    _ord = (r"(?:first|second|third|fourth|fifth|sixth|seventh|"
+            r"eighth|ninth|tenth|eleventh|twelfth)")
+    text = re.sub(r"\b(" + _ord + r")\s+yr\b", r"\1 year",
+                  text, flags=re.I)
+    text = re.sub(r"\b(" + _ord + r")\s+sem\.?\b",
+                  r"\1 semester", text, flags=re.I)
+    text = re.sub(r"\bfinal\s+yr\b", "final year", text, flags=re.I)
+    text = re.sub(r"\bfinal\s+sem\.?\b", "final semester", text,
+                  flags=re.I)
     text = re.sub(r"(?<!\d)1\s*yr\b", "1 year", text, flags=re.I)
     text = re.sub(r"(\d)\s*yrs?\b", r"\1 years", text, flags=re.I)
     text = re.sub(r"\bAKTU\b", "A K T U", text)
