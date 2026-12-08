@@ -38,6 +38,78 @@ def _clean_for_speech(text):
     text = text.replace("->", " se ").replace("=>", " isliye ")
     # ">=" aur "<=" akela "=" badalne se pehle, warna chinh toot jayega.
     text = text.replace(">=", " bada ya barabar ").replace("<=", " chhota ya barabar ")
+    # Code/ganit ke chinh bhi akela "=" / "+" badalne se pehle, warna
+    # "!=" galat " ! barabar" aur "==" "barabar barabar" ban jata tha.
+    text = text.replace("!==", " barabar nahi hai ").replace("!=", " barabar nahi hai ")
+    text = text.replace("===", " triple equal ").replace("==", " double equal ")
+    text = text.replace("&&", " and ").replace("||", " or ")
+    # Bhashaon ke naam increment se pehle: C++ "C increment" aur
+    # C# sirf "C" ban jata tha. .NET bhi "dot NET" bolo.
+    text = re.sub(r"\bC\+\+", "C plus plus", text)
+    text = re.sub(r"\b([CF])#", r"\1 sharp", text)
+    text = re.sub(r"\.NET\b", "dot NET", text)
+    # SQL ka SELECT * aur code ka guna chinh: * chupchaap gayab ho
+    # jata tha (2 * 3 sirf "2 3" banta tha). Markdown *shabd* aisa
+    # hi rahe, isliye guna sirf do operands ke beech wala * hai.
+    text = re.sub(r"\bSELECT\s+\*", "SELECT star", text, flags=re.I)
+    # Markdown zor (*shabd* / **shabd**) pehle hatao, warna band
+    # wala * agle shabd se guna ban jata hai. Guna wale * ke aas
+    # paas space hota hai, isliye woh ismein nahi phansta.
+    text = re.sub(r"\*\*([^\s*][^*]*[^\s*]|[^\s*])\*\*", r"\1", text)
+    text = re.sub(r"\*([^\s*][^*]*[^\s*]|[^\s*])\*", r"\1", text)
+    text = re.sub(r"([\w\)\]])\s*\*\s*(?=[\w\(])", r"\1 guna ", text)
+    # Modulo wala % percent nahi hai: a % b / 10 % 3 ko "modulo"
+    # bolo. Ank ke baad shabd aaye (50% marks) to percent hi rahe.
+    text = re.sub(r"(\b[a-zA-Z_]\w*|\)|\])\s*%\s*(?=[a-zA-Z_]\w*|\d)",
+                  r"\1 modulo ", text)
+    text = re.sub(r"(\d)\s*%\s*(?=\d)", r"\1 modulo ", text)
+    # camelCase/PascalCase naam tod kar bolo: StudentRecord aur
+    # HTTPRequest professor ek saans mein ajeeb bolta tha.
+    text = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", text)
+    text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
+    text = re.sub(r"\b([a-zA-Z]\w*)\+\+(?=[\s;,.\)]|$)", r"\1 increment", text)
+    text = re.sub(r"\b([a-zA-Z]\w*)--(?=[\s;,.\)]|$)", r"\1 decrement", text)
+    # Factorial sirf ganit wale sandarbh mein: "5! = 120" / "n! factorial".
+    # Aam vaakya ka "!" (bahut badhiya!) aise hi rehta hai.
+    text = re.sub(r"\b(\d+|[a-zA-Z])!\s+factorial\b", r"\1 factorial", text, flags=re.I)
+    text = re.sub(r"\b(\d+|[a-zA-Z])!(?=\s*=)", r"\1 factorial", text)
+    text = re.sub(r"\blog_(\d+)\b", r"log base \1", text, flags=re.I)
+    text = re.sub(r"\blog\s*(2|10)\b", r"log base \1", text, flags=re.I)
+    text = re.sub(r"\bln\s*\(", "natural log (", text)
+    text = re.sub(r"\bsqrt\s*\(", "square root of (", text, flags=re.I)
+    text = re.sub(r"\bcbrt\s*\(", "cube root of (", text, flags=re.I)
+    # Scientific notation: 1.5e-3 ko professor akshar-akshar na bole.
+    text = re.sub(r"\b(\d+(?:\.\d+)?)e([+-]?\d+)\b",
+                  r"\1 guna 10 power \2", text)
+    # Ratio wala colon shabdon mein; samay (10:30) aise hi rehta hai.
+    text = re.sub(r"\b(ratio|anupaat)\s+(\d+)\s*:\s*(\d+)\b",
+                  r"\1 \2 anupaat \3", text, flags=re.I)
+    text = re.sub(r"\b(\d+)\s*:\s*(\d+)\s+(ratio|anupaat)\b",
+                  r"\1 anupaat \2 \3", text, flags=re.I)
+    # Number system literals shabdon mein: 0xFF / 0b1010 / 0o17
+    # professor akshar-akshar bolta tha, aur 0X1A ka A ampere ban
+    # jata tha. Binary/octal ank alag-alag bolo, poora number nahi.
+    text = re.sub(r"\b0[xX]([0-9A-Fa-f]+)\b",
+                  lambda m: "hex " + ", ".join(m.group(1).upper()), text)
+    text = re.sub(r"\b0[bB]([01]+)\b",
+                  lambda m: "binary " + " ".join(m.group(1)), text)
+    text = re.sub(r"\b0[oO]([0-7]+)\b",
+                  lambda m: "octal " + " ".join(m.group(1)), text)
+    # ~ wala lagbhag chupchaap gayab ho jata tha: ~50 / n ~ 100.
+    text = re.sub(r"~\s*(?=\d)", "lagbhag ", text)
+    text = re.sub(r"(?<=\w)\s*~\s*(?=\w)", " lagbhag ", text)
+    # Code ka #include aur beech vaakya ka #shabd hash bolo; line
+    # ki shuruaat wala markdown heading (# Heading) aisa hi rahe.
+    text = re.sub(r"(?m)^#(include|define|pragma|import)\b", r"hash \1", text)
+    text = re.sub(r"(?<=\s)#(?=[A-Za-z])", "hash ", text)
+    # Big-O notation professor "O bracket" na bole: O(n log n) ko
+    # "big O of n log n" bolo. Sirf bade O ke baad bracket ho tabhi.
+    text = re.sub(r"\bO\(\s*", "big O of ", text)
+    # Ank range 10-20 ko "10 se 20" bolo; date (2026-12-07) aur
+    # ghataav (10 - 20, spaces ke saath) aise hi rehte hain.
+    text = re.sub(r"(?<![\d-])(\d+)-(\d+)(?![-\d])", r"\1 se \2", text)
+    # x-axis/y-axis ka hyphen professor na bole.
+    text = re.sub(r"\b([xyzXYZ])-axis\b", r"\1 axis", text)
     text = text.replace("=", " barabar ").replace("+", " plus ")
     text = re.sub(r"\be\.g\.", "for example", text, flags=re.I)
     text = re.sub(r"\bi\.e\.", "matlab", text, flags=re.I)
@@ -45,6 +117,182 @@ def _clean_for_speech(text):
     text = re.sub(r"\bvs\.", "versus", text, flags=re.I)
     text = re.sub(r"\bapprox\.", "lagbhag", text, flags=re.I)
     text = re.sub(r"\bfig\.", "figure", text, flags=re.I)
+    # College degree aur DBMS normal form sahi bolo. Khaas taur par
+    # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
+    # "PhoneD" ban jata tha, isliye degree pehle pakdo.
+    # Bache degree naam bhi akshar-akshar: B.C.A./M.C.A./B.B.A./
+    # M.B.A. (warna beech ka B.A. pehle pakda jata tha), M.Phil.,
+    # B.Pharma/D.Pharma, B.Arch., LL.B. aur M.D.
+    text = re.sub(r"\b([BM])\.?\s*C\.?\s*A\.?(?=$|[\s,;:)\]])",
+                  r"\1 C A", text)
+    text = re.sub(r"\b([BM])\.?\s*B\.?\s*A\.?(?=$|[\s,;:)\]])",
+                  r"\1 B A", text)
+    text = re.sub(r"\bM\.?\s*Phil\.?(?=$|[\s,;:)\]])", "M Phil", text)
+    text = re.sub(r"\b([BD])\.?\s*Pharma\.?(?=$|[\s,;:)\]])",
+                  r"\1 Pharma", text)
+    text = re.sub(r"\bB\.?\s*Arch\.?(?=$|[\s,;:)\]])", "B Arch", text)
+    text = re.sub(r"\bLL\.?\s*B\.?(?=$|[\s,;:)\]])", "L L B", text)
+    text = re.sub(r"\bM\.?\s*D\.?(?=$|[\s,;:)\]])", "M D", text)
+    text = re.sub(r"\bPh\.?\s*D\.?(?=$|[\s,;:)\]])", "P H D", text)
+    text = re.sub(r"\b([BM])\.?\s*Tech\.?(?=$|[\s,;:)\]])",
+                  r"\1 Tech", text)
+    text = re.sub(r"\b([BM])\.?\s*Sc\.?(?=$|[\s,;:)\]])",
+                  r"\1 S C", text)
+    text = re.sub(r"\b([BM])\.?\s*Com\.?(?=$|[\s,;:)\]])",
+                  r"\1 Com", text)
+    text = re.sub(r"\b([BM])\.?\s*E\.?(?=$|[\s,;:)\]])", r"\1 E", text)
+    text = re.sub(r"\b([BM])\.?\s*A\.?(?=$|[\s,;:)\]])", r"\1 A", text)
+    for digit, word in (("1", "first"), ("2", "second"), ("3", "third"),
+                        ("4", "fourth"), ("5", "fifth")):
+        text = re.sub(r"\b" + digit + r"\s*NF\b",
+                      word + " normal form", text)
+    text = re.sub(r"\bBCNF\b", "B C N F", text)
+    # IP address, email, URL aur file naam ke dot professor chhod
+    # deta tha ya vaakya ka full stop samajh leta tha: 192.168.1.1,
+    # student@example.com, https://example.com/page, notes.pdf.
+    text = re.sub(r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b",
+                  r"\1 dot \2 dot \3 dot \4", text)
+    def _speak_link(m):
+        token = m.group(0)
+        trail = ""
+        while token and token[-1] in ".,;:!?)]":
+            trail = token[-1] + trail
+            token = token[:-1]
+        token = re.sub(r"^https?://", "", token)
+        token = token.replace("@", " at ").replace(".", " dot ")
+        token = token.replace("/", " slash ").replace("_", " underscore ")
+        return token + trail
+    text = re.sub(r"https?://\S+|www\.\S+|\S+@\S+", _speak_link, text)
+    text = re.sub(r"\b(\w+)\.(pdf|docx?|xlsx?|pptx?|txt|py|js|html|css|"
+                  r"json|zip|mp4|png|jpe?g)\b", r"\1 dot \2", text,
+                  flags=re.I)
+    # 1st/2nd/3rd professor akshar-akshar bolta tha.
+    for num, word in (("1st", "first"), ("2nd", "second"), ("3rd", "third"),
+                      ("4th", "fourth"), ("5th", "fifth"), ("6th", "sixth"),
+                      ("7th", "seventh"), ("8th", "eighth"),
+                      ("9th", "ninth"), ("10th", "tenth"),
+                      ("11th", "eleventh"), ("12th", "twelfth")):
+        text = re.sub(r"\b" + num + r"\b", word, text, flags=re.I)
+    # 13th-31st ordinal bhi poore shabdon mein (15th August, 21st
+    # century); upar sirf 1st-12th the, baaki akshar-akshar bante the.
+    for num, word in (("13th", "thirteenth"), ("14th", "fourteenth"),
+                      ("15th", "fifteenth"), ("16th", "sixteenth"),
+                      ("17th", "seventeenth"), ("18th", "eighteenth"),
+                      ("19th", "nineteenth"), ("20th", "twentieth"),
+                      ("21st", "twenty first"), ("22nd", "twenty second"),
+                      ("23rd", "twenty third"), ("24th", "twenty fourth"),
+                      ("25th", "twenty fifth"), ("26th", "twenty sixth"),
+                      ("27th", "twenty seventh"), ("28th", "twenty eighth"),
+                      ("29th", "twenty ninth"), ("30th", "thirtieth"),
+                      ("31st", "thirty first"), ("40th", "fortieth"),
+                      ("50th", "fiftieth"), ("100th", "hundredth")):
+        text = re.sub(r"\b" + num + r"\b", word, text, flags=re.I)
+    # Bina dot wala Rs bhi rupees bolo (Rs 500 / 500 Rs); dot wala
+    # Rs. neeche pehle se hai. a/c, c/o, s/o, d/o slash "by" banne
+    # se pehle pakdo, warna "a by c" banta tha.
+    text = re.sub(r"\bRs\s*(\d+(?:,\d+)*(?:\.\d+)?)", r"\1 rupees", text)
+    text = re.sub(r"(\d)\s*Rs\b", r"\1 rupees", text)
+    text = re.sub(r"\ba/c\b", "account", text, flags=re.I)
+    text = re.sub(r"\bc/o\b", "care of", text, flags=re.I)
+    text = re.sub(r"\bs/o\b", "son of", text, flags=re.I)
+    text = re.sub(r"\bd/o\b", "daughter of", text, flags=re.I)
+    # Bina dot wale mahine ank ke saath poore shabdon mein (15 Aug
+    # 2026, Aug 15); bina ank ke Aug/Mar jaise shabd aise hi rahein.
+    for abbr, word in (("Jan", "January"), ("Feb", "February"),
+                       ("Mar", "March"), ("Apr", "April"),
+                       ("Jun", "June"), ("Jul", "July"),
+                       ("Aug", "August"), ("Sept", "September"),
+                       ("Sep", "September"), ("Oct", "October"),
+                       ("Nov", "November"), ("Dec", "December")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+        text = re.sub(r"\b" + abbr + r"\s+(\d)", word + r" \1", text)
+    # Rs.500/- mein dohra rupees banta tha (neeche /- aur Rs. dono
+    # rupees jod dete the), isliye ye roop pehle ek baar pakdo.
+    # resp./lec./tut./No. of aur dinon ke chhote naam (Mon ko,
+    # Tue 10 baje) bhi poore shabdon mein bolo; bina sandarbh ke
+    # Sat jaise shabd aise hi rehte hain.
+    text = re.sub(r"\bRs\.?\s*(\d[\d,]*)\s*/-", r"\1 rupees", text)
+    text = re.sub(r"(\d[\d,]* rupees)\s*/-", r"\1", text)
+    text = re.sub(r"\bresp\.", "respectively", text, flags=re.I)
+    text = re.sub(r"\blec\.(?=\s*\d)", "lecture", text, flags=re.I)
+    text = re.sub(r"\btut\.(?=\s*\d)", "tutorial", text, flags=re.I)
+    text = re.sub(r"\bNo\.\s+of\b", "Number of", text)
+    for abbr, word in (("Mon", "Monday"), ("Tues", "Tuesday"),
+                       ("Tue", "Tuesday"), ("Wed", "Wednesday"),
+                       ("Thurs", "Thursday"), ("Thur", "Thursday"),
+                       ("Thu", "Thursday"), ("Fri", "Friday"),
+                       ("Sat", "Saturday"), ("Sun", "Sunday")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s|$)", word, text)
+        text = re.sub(r"\b" + abbr +
+                      r"(?=\s+(?:ko|baje|subah|shaam|\d))", word, text)
+    # Aam chemical formula akshar-ank tod kar bolo (H2O, CO2,
+    # H2SO4), warna professor inhe ek shabd ki tarah padhta hai.
+    # Sirf jaane-pehchane formula, taaki A4 paper / B12 vitamin
+    # jaise shabd na badlein.
+    def _speak_formula(m):
+        # H ko aitch bolo, warna neeche wala unit niyam ank ke
+        # baad wale H ko henry bana deta hai (C6H12O6).
+        parts = re.findall(r"[A-Za-z]|\d+", m.group(0))
+        return " ".join("aitch" if p == "H" else p for p in parts)
+    # NaCl/HCl/KCl upar wale camelCase niyam se "Na Cl" jaise
+    # toot chuke hote hain, isliye unke toote roop bhi pakdo.
+    text = re.sub(
+        r"\b(?:C6H12O6|H2SO4|CuSO4|CaCO3|Fe2O3|H3PO4|HNO3|"
+        r"Na\s?Cl|NaOH|KOH|H\s?Cl|NH3|CH4|CO2|SO2|NO2|H2S|H2O|"
+        r"K\s?Cl|CaO|MgO|ZnO|O2|H2|N2)\b", _speak_formula, text)
+    # Marks ka fraction "45 by 50" nahi, "45 out of 50" bolo.
+    text = re.sub(r"\b(marks?|score)\s+(\d+)\s*/\s*(\d+)\b",
+                  r"\1 \2 out of \3", text, flags=re.I)
+    # Chhota no. (roll no. 21), Q1 aur vol./ed./art. ank se pehle
+    # poore shabdon mein; bina ank ke ye aise hi rehte hain.
+    text = re.sub(r"\bno\.(?=\s*\d)", "number", text, flags=re.I)
+    text = re.sub(r"\bQ\.?\s*(\d+)\b", r"Question \1", text)
+    text = re.sub(r"\bvol\.(?=\s*\d)", "volume", text, flags=re.I)
+    text = re.sub(r"\bed\.(?=\s*\d)", "edition", text, flags=re.I)
+    text = re.sub(r"\bart\.(?=\s*\d)", "Article", text, flags=re.I)
+    # College/exam ke aam sankshipt shabd sahi bolo: CGPA/SGPA
+    # akshar-akshar, sem 5 semester, Unit-3 ka hyphen gayab,
+    # 500/- ka slash-minus, Ms./Pvt. Ltd./b/w/p.a. poore shabd.
+    # Slash wala niyam neeche hai, isliye b/w aur /- pehle pakdo.
+    text = re.sub(r"\bCGPA\b", "C G P A", text)
+    text = re.sub(r"\bSGPA\b", "S G P A", text)
+    text = re.sub(r"\bGPA\b", "G P A", text)
+    text = re.sub(r"\bsem\.?(?=\s*\d)", "semester", text, flags=re.I)
+    text = re.sub(r"\b(Unit|Chapter|Module|Lecture)-(\d+)\b",
+                  r"\1 \2", text, flags=re.I)
+    text = re.sub(r"(₹\s*\d[\d,]*)\s*/-", r"\1", text)
+    text = re.sub(r"(\d)\s*/-(?=\s*rupees\b)", r"\1", text,
+                  flags=re.I)
+    text = re.sub(r"(\d)\s*/-", r"\1 rupees", text)
+    text = re.sub(r"\bMs\.(?=\s*[A-Z])", "Miss", text)
+    text = re.sub(r"\bpvt\.?\s*ltd\.?(?=$|[\s,;:)\]])",
+                  "Private Limited", text, flags=re.I)
+    text = re.sub(r"\bb/w\b", "between", text, flags=re.I)
+    text = re.sub(r"\bp\.a\.", "per year", text, flags=re.I)
+    text = re.sub(r"\bdept\.", "Department", text, flags=re.I)
+    text = re.sub(r"\buniv\.", "University", text, flags=re.I)
+    text = re.sub(r"\bgovt\.", "Government", text, flags=re.I)
+    text = re.sub(r"\bapprox(?=\s*\d)", "lagbhag", text, flags=re.I)
+    # Notes ke bache sankshipt shabd ank se pehle poore shabdon mein:
+    # ch. 5 chapter, pg. 12 / p. 12 page, ex. 3 example, prob. 4
+    # problem, sol. 5 solution, tbl. 2 table; ank ke baad yr/yrs
+    # years. AKTU/AICTE/UGC aur U.P./U.S.A./U.K. akshar-akshar,
+    # warna professor inhe ek shabd ki tarah padh deta hai.
+    text = re.sub(r"\bch\.(?=\s*\d)", "chapter", text, flags=re.I)
+    text = re.sub(r"\bpg\.(?=\s*\d)", "page", text, flags=re.I)
+    text = re.sub(r"\bp\.(?=\s*\d)", "page", text, flags=re.I)
+    text = re.sub(r"\bex\.(?=\s*\d)", "example", text, flags=re.I)
+    text = re.sub(r"\bprob\.(?=\s*\d)", "problem", text, flags=re.I)
+    text = re.sub(r"\bsol\.(?=\s*\d)", "solution", text, flags=re.I)
+    text = re.sub(r"\btbl\.(?=\s*\d)", "table", text, flags=re.I)
+    text = re.sub(r"(?<!\d)1\s*yr\b", "1 year", text, flags=re.I)
+    text = re.sub(r"(\d)\s*yrs?\b", r"\1 years", text, flags=re.I)
+    text = re.sub(r"\bAKTU\b", "A K T U", text)
+    text = re.sub(r"\bAICTE\b", "A I C T E", text)
+    text = re.sub(r"\bUGC\b", "U G C", text)
+    text = re.sub(r"\bU\.P\.", "U P", text)
+    text = re.sub(r"\bU\.S\.A\.", "U S A", text)
+    text = re.sub(r"\bU\.K\.", "U K", text)
     # Unicode board chinh bhi shabdon mein, warna professor inhe
     # chhod deta hai ya ajeeb bolta hai: barabar nahi, teer, guna,
     # bhaag, degree aur bullet.
@@ -909,6 +1157,84 @@ def _clean_for_speech(text):
     for abbr, word in (("RCi", "ronnacurie"), ("QCi", "quettacurie"),
                        ("rCi", "rontocurie"), ("qCi", "quectocurie")):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache Eris/Sedna/jyotish chinh, sadak ke sankshipt shabd aur
+    # vikiran ki aur ikaiyaan bhi poore shabdon mein bolo.
+    for ch in "⯰⯱⯲⯳⯴⯵⯶⯷⯸⯹⯺⯻⯼⯽⯾⯿":
+        text = text.replace(ch, " jyotish chinh ")
+    text = re.sub(r"\bRdg\.", "Ridge", text)
+    text = re.sub(r"\bHts\.", "Heights", text)
+    for abbr, word in (("TSv", "terasievert"), ("GSv", "gigasievert"),
+                       ("TGy", "teragray"), ("GGy", "gigagray")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bache Glagolitic akshar, sadak ke sankshipt shabd aur vikiran
+    # ki aam ikaiyaan (kSv/MSv/MGy/kCi/Ci aadi) bhi shabdon mein bolo.
+    for ch in "ⰀⰁⰂⰃⰄⰅⰆⰇⰈⰉⰊⰋⰌⰍⰎⰏ":
+        text = text.replace(ch, " Glagolitic akshar ")
+    text = re.sub(r"\bBch\.", "Beach", text)
+    text = re.sub(r"\bCyn\.", "Canyon", text)
+    for abbr, word in (("kSv", "kilosievert"), ("MSv", "megasievert"),
+                       ("rSv", "rontosievert"), ("qSv", "quectosievert"),
+                       ("MGy", "megagray"), ("kCi", "kilocurie"),
+                       ("MCi", "megacurie"), ("Ci", "curie")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # College notes ki aam compound ikaiyaan bhi poore shabdon mein
+    # bolo. Slash upar "by" ban chuka hota hai, isliye kg/m3 jaise
+    # roop yahan unke badle hue shabdon se pakde jaate hain.
+    for pattern, word in (
+        (r"(\d)\s*kmph\b", r"\1 kilometres per hour"),
+        (r"(\d)\s*mps\b", r"\1 metres per second"),
+        (r"(\d)\s*sq\.?\s*ft\.?\b", r"\1 square feet"),
+        (r"(\d)\s*sq\.?\s*m\.?\b", r"\1 square metres"),
+        (r"(\d)\s*sq\.?\s*km\.?\b", r"\1 square kilometres"),
+        (r"(\d)\s*cu\.?\s*ft\.?\b", r"\1 cubic feet"),
+        (r"(\d)\s*cu\.?\s*m\.?\b", r"\1 cubic metres"),
+        (r"(\d)\s*deg\.?\s*C\b", r"\1 degree Celsius"),
+        (r"(\d)\s*deg\.?\s*F\b", r"\1 degree Fahrenheit"),
+        (r"(\d)\s*deg\.?\b", r"\1 degrees"),
+    ):
+        text = re.sub(pattern, word, text, flags=re.I)
+    for old, new in (
+        ("kilogram by m3", "kilograms per cubic metre"),
+        ("gram by cm3", "grams per cubic centimetre"),
+        ("gram by L", "grams per litre"),
+        ("mole by L", "moles per litre"),
+        ("watt by m2", "watts per square metre"),
+        ("watt by kg", "watts per kilogram"),
+        ("newton by m2", "newtons per square metre"),
+        ("newton by kg", "newtons per kilogram"),
+        ("joule by kg", "joules per kilogram"),
+        ("joule by mole", "joules per mole"),
+        ("litre by min", "litres per minute"),
+        ("millilitre by min", "millilitres per minute"),
+        ("feet by s", "feet per second"),
+        ("feet by min", "feet per minute"),
+        ("metres per second2", "metres per second square"),
+        ("metres per second power 2", "metres per second square"),
+    ):
+        text = text.replace(old, new)
+    # 07/12/2026 ko professor "07 by 12 by 2026" na bole; chaar ank
+    # wala saal ho to ye date hai, fraction nahi.
+    text = re.sub(r"\b(\d{1,2}) by (\d{1,2}) by (\d{4})\b",
+                  r"\1 slash \2 slash \3", text)
+    # Bache Glagolitic akshar aur college ke aam sankshipt shabd bhi
+    # poore shabdon mein bolo, warna professor inhe akshar-akshar ya
+    # galat shabd ki tarah padh deta hai.
+    for ch in "ⰐⰑⰒⰓⰔⰕⰖⰗⰘⰙⰚⰛⰜⰝⰞⰟ":
+        text = text.replace(ch, " Glagolitic akshar ")
+    text = re.sub(r"\bHOD\b", "Head of Department", text)
+    text = re.sub(r"\bHoD\b", "Head of Department", text)
+    text = re.sub(r"\bUG\b", "undergraduate", text)
+    text = re.sub(r"\bPG\b", "postgraduate", text)
+    # MCQs/PYQs upar camelCase niyam se MC Qs/PY Qs ban chuke hote hain.
+    text = re.sub(r"\bMC\s+Qs\b", "M C Qs", text)
+    text = re.sub(r"\bMCQ\b", "M C Q", text)
+    text = re.sub(r"\bPY\s+Qs\b", "previous year questions", text)
+    text = re.sub(r"\bPYQ\b", "previous year question", text)
+    text = re.sub(r"\bNOC\b", "N O C", text)
+    text = re.sub(r"\bASAP\b", "A S A P", text, flags=re.I)
+    text = re.sub(r"\bappt\.", "appointment", text, flags=re.I)
+    text = re.sub(r"\bEstd\.", "Established", text)
+    text = re.sub(r"\bRegd\.", "Registered", text)
     # Smart quotes/dash/ellipsis aam chinhon mein taaki rukna sahi aaye.
     text = text.replace("—", ", ").replace("–", ", ").replace("…", ".")
     text = text.replace("“", '"').replace("”", '"')
