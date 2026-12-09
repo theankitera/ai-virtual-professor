@@ -456,6 +456,96 @@ def _clean_for_speech(text):
     text = re.sub(r"\bcollaboratn\.", "collaboration", text, flags=re.I)
     text = re.sub(r"\binnovatn\.", "innovation", text, flags=re.I)
     text = re.sub(r"\breserch\.", "research", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: developmnt. development,
+    # managemnt. management, achievemnt. achievement, performnce.
+    # performance, guidnce. guidance, assistnce. assistance,
+    # maintennce. maintenance, governmnt. government, environmnt.
+    # environment, improvemnt. improvement.
+    text = re.sub(r"\bdevelopmnt\.", "development", text, flags=re.I)
+    text = re.sub(r"\bmanagemnt\.", "management", text, flags=re.I)
+    text = re.sub(r"\bachievemnt\.", "achievement", text, flags=re.I)
+    text = re.sub(r"\bperformnce\.", "performance", text, flags=re.I)
+    text = re.sub(r"\bguidnce\.", "guidance", text, flags=re.I)
+    text = re.sub(r"\bassistnce\.", "assistance", text, flags=re.I)
+    text = re.sub(r"\bmaintennce\.", "maintenance", text, flags=re.I)
+    text = re.sub(r"\bgovernmnt\.", "government", text, flags=re.I)
+    text = re.sub(r"\benvironmnt\.", "environment", text, flags=re.I)
+    text = re.sub(r"\bimprovemnt\.", "improvement", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: employmnt. employment,
+    # recruitmnt. recruitment, opportunty. opportunity, qualificatn.
+    # qualification, responsibilty. responsibility, requiremnt.
+    # requirement, infrastructre. infrastructure, entrepreneurshp.
+    # entrepreneurship, professionl. professional, organizatn.
+    # organization.
+    text = re.sub(r"\bemploymnt\.", "employment", text, flags=re.I)
+    text = re.sub(r"\brecruitmnt\.", "recruitment", text, flags=re.I)
+    text = re.sub(r"\bopportunty\.", "opportunity", text, flags=re.I)
+    text = re.sub(r"\bqualificatn\.", "qualification", text, flags=re.I)
+    text = re.sub(r"\bresponsibilty\.", "responsibility", text, flags=re.I)
+    text = re.sub(r"\brequiremnt\.", "requirement", text, flags=re.I)
+    text = re.sub(r"\binfrastructre\.", "infrastructure", text, flags=re.I)
+    text = re.sub(r"\bentrepreneurshp\.", "entrepreneurship", text, flags=re.I)
+    text = re.sub(r"\bprofessionl\.", "professional", text, flags=re.I)
+    text = re.sub(r"\borganizatn\.", "organization", text, flags=re.I)
+    # Computer vishay ke sankshipt shabd: computr. computer,
+    # softwre. software, hardwre. hardware, databse. database,
+    # netwrk. network, programng. programming, algorthm. algorithm,
+    # technolgy. technology, informtn. information, communictn.
+    # communication.
+    text = re.sub(r"\bcomputr\.", "computer", text, flags=re.I)
+    text = re.sub(r"\bsoftwre\.", "software", text, flags=re.I)
+    text = re.sub(r"\bhardwre\.", "hardware", text, flags=re.I)
+    text = re.sub(r"\bdatabse\.", "database", text, flags=re.I)
+    text = re.sub(r"\bnetwrk\.", "network", text, flags=re.I)
+    text = re.sub(r"\bprogramng\.", "programming", text, flags=re.I)
+    text = re.sub(r"\balgorthm\.", "algorithm", text, flags=re.I)
+    text = re.sub(r"\btechnolgy\.", "technology", text, flags=re.I)
+    text = re.sub(r"\binformtn\.", "information", text, flags=re.I)
+    text = re.sub(r"\bcommunictn\.", "communication", text, flags=re.I)
+    # Science/maths vishay ke sankshipt shabd: calclus. calculus,
+    # geometr. geometry, trigonomtry. trigonometry, statstcs.
+    # statistics, probablty. probability, equatn. equation,
+    # derivatn. derivation, hypothess. hypothesis, experimnt.
+    # experiment, observatn. observation.
+    text = re.sub(r"\bcalclus\.", "calculus", text, flags=re.I)
+    text = re.sub(r"\bgeometr\.", "geometry", text, flags=re.I)
+    text = re.sub(r"\btrigonomtry\.", "trigonometry", text, flags=re.I)
+    text = re.sub(r"\bstatstcs\.", "statistics", text, flags=re.I)
+    text = re.sub(r"\bprobablty\.", "probability", text, flags=re.I)
+    text = re.sub(r"\bequatn\.", "equation", text, flags=re.I)
+    text = re.sub(r"\bderivatn\.", "derivation", text, flags=re.I)
+    text = re.sub(r"\bhypothess\.", "hypothesis", text, flags=re.I)
+    text = re.sub(r"\bexperimnt\.", "experiment", text, flags=re.I)
+    text = re.sub(r"\bobservatn\.", "observation", text, flags=re.I)
+    # Science vishay ke sankshipt shabd: physcs. physics,
+    # chemstry. chemistry, biolgy. biology, botan. botany,
+    # zoolgy. zoology, astronmy. astronomy, geolgy. geology,
+    # psycholgy. psychology, sociolgy. sociology, philosphy. philosophy.
+    text = re.sub(r"\bphyscs\.", "physics", text, flags=re.I)
+    text = re.sub(r"\bchemstry\.", "chemistry", text, flags=re.I)
+    text = re.sub(r"\bbiolgy\.", "biology", text, flags=re.I)
+    text = re.sub(r"\bbotan\.", "botany", text, flags=re.I)
+    text = re.sub(r"\bzoolgy\.", "zoology", text, flags=re.I)
+    text = re.sub(r"\bastronmy\.", "astronomy", text, flags=re.I)
+    text = re.sub(r"\bgeolgy\.", "geology", text, flags=re.I)
+    text = re.sub(r"\bpsycholgy\.", "psychology", text, flags=re.I)
+    text = re.sub(r"\bsociolgy\.", "sociology", text, flags=re.I)
+    text = re.sub(r"\bphilosphy\.", "philosophy", text, flags=re.I)
+    # Humanities/commerce vishay ke sankshipt shabd: histry. history,
+    # geogrphy. geography, economcs. economics, accntng. accounting,
+    # marketng. marketing, litratre. literature, lingustcs.
+    # linguistics, anthroplgy. anthropology, archaeolgy. archaeology,
+    # biotechnolgy. biotechnology.
+    text = re.sub(r"\bhistry\.", "history", text, flags=re.I)
+    text = re.sub(r"\bgeogrphy\.", "geography", text, flags=re.I)
+    text = re.sub(r"\beconomcs\.", "economics", text, flags=re.I)
+    text = re.sub(r"\baccntng\.", "accounting", text, flags=re.I)
+    text = re.sub(r"\bmarketng\.", "marketing", text, flags=re.I)
+    text = re.sub(r"\blitratre\.", "literature", text, flags=re.I)
+    text = re.sub(r"\blingustcs\.", "linguistics", text, flags=re.I)
+    text = re.sub(r"\banthroplgy\.", "anthropology", text, flags=re.I)
+    text = re.sub(r"\barchaeolgy\.", "archaeology", text, flags=re.I)
+    text = re.sub(r"\bbiotechnolgy\.", "biotechnology", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
