@@ -255,6 +255,207 @@ def _clean_for_speech(text):
     text = re.sub(r"\bpract\.", "practical", text, flags=re.I)
     text = re.sub(r"\babbr\.", "abbreviation", text, flags=re.I)
     text = re.sub(r"\binfo\.", "information", text, flags=re.I)
+    # Notes/lab ke aur bache sankshipt shabd poore bolo: coroll.
+    # ank se pehle corollary, coeff. coefficient, org.
+    # organization, est. saal se pehle established, hyp. test se
+    # pehle hypothesis, param. parameter, addr. address, exp.
+    # ank se pehle experiment.
+    text = re.sub(r"\bcoroll\.(?=\s*\d)", "corollary", text,
+                  flags=re.I)
+    text = re.sub(r"\bcoeff\.", "coefficient", text, flags=re.I)
+    text = re.sub(r"\borg\.", "organization", text, flags=re.I)
+    text = re.sub(r"\best\.(?=\s*\d{4}\b)", "established", text,
+                  flags=re.I)
+    text = re.sub(r"\bhyp\.(?=\s+(?:test|statement)\b)",
+                  "hypothesis", text, flags=re.I)
+    text = re.sub(r"\bparam\.", "parameter", text, flags=re.I)
+    text = re.sub(r"\baddr\.", "address", text, flags=re.I)
+    text = re.sub(r"\bexp\.(?=\s*\d)", "experiment", text,
+                  flags=re.I)
+    # Campus/notice ke aur bache sankshipt shabd poore bolo: lib.
+    # library, bldg. building, blk. ank/akshar se pehle block,
+    # subj. subject, mgmt. management, acad. academic, sched.
+    # schedule, recd. received, reqd. required, mfg.
+    # manufacturing, opp. opposite, extn. extension, mob. ank se
+    # pehle mobile.
+    text = re.sub(r"\blib\.", "library", text, flags=re.I)
+    text = re.sub(r"\bbldg\.", "building", text, flags=re.I)
+    text = re.sub(r"\bblk\.(?=\s*[\dA-Z])", "block", text,
+                  flags=re.I)
+    text = re.sub(r"\bsubj\.", "subject", text, flags=re.I)
+    text = re.sub(r"\bmgmt\.", "management", text, flags=re.I)
+    text = re.sub(r"\bacad\.", "academic", text, flags=re.I)
+    text = re.sub(r"\bsched\.", "schedule", text, flags=re.I)
+    text = re.sub(r"\brecd\.", "received", text, flags=re.I)
+    text = re.sub(r"\breqd\.", "required", text, flags=re.I)
+    text = re.sub(r"\bmfg\.", "manufacturing", text, flags=re.I)
+    text = re.sub(r"\bopp\.", "opposite", text, flags=re.I)
+    text = re.sub(r"\bextn\.", "extension", text, flags=re.I)
+    text = re.sub(r"\bmob\.(?=\s*\d)", "mobile", text, flags=re.I)
+    # Notice/form ke aur sankshipt shabd: incl. including, excl.
+    # excluding, avail. available, appln. application, attd.
+    # attendance, admn. admission, regd. registered, secy.
+    # secretary, supdt. superintendent, addl. additional, dy.
+    # deputy, jt. joint.
+    text = re.sub(r"\bincl\.", "including", text, flags=re.I)
+    text = re.sub(r"\bexcl\.", "excluding", text, flags=re.I)
+    text = re.sub(r"\bavail\.", "available", text, flags=re.I)
+    text = re.sub(r"\bappln\.", "application", text, flags=re.I)
+    text = re.sub(r"\battd\.", "attendance", text, flags=re.I)
+    text = re.sub(r"\badmn\.", "admission", text, flags=re.I)
+    text = re.sub(r"\bregd\.", "registered", text, flags=re.I)
+    text = re.sub(r"\bsecy\.", "secretary", text, flags=re.I)
+    text = re.sub(r"\bsupdt\.", "superintendent", text, flags=re.I)
+    text = re.sub(r"\baddl\.", "additional", text, flags=re.I)
+    text = re.sub(r"\bdy\.", "deputy", text, flags=re.I)
+    text = re.sub(r"\bjt\.", "joint", text, flags=re.I)
+    # College notice ke aur sankshipt shabd: apprx. approximately,
+    # nos. ank se pehle numbers, certif. certificate, deptt.
+    # department, affil. affiliated, recogd. recognized, examn.
+    # examination, evaln. evaluation, verificn. verification,
+    # registrn. registration.
+    text = re.sub(r"\bapprx\.", "approximately", text, flags=re.I)
+    text = re.sub(r"\bnos\.(?=\s*\d)", "numbers", text, flags=re.I)
+    text = re.sub(r"\bcertif\.", "certificate", text, flags=re.I)
+    text = re.sub(r"\bdeptt\.", "department", text, flags=re.I)
+    text = re.sub(r"\baffil\.", "affiliated", text, flags=re.I)
+    text = re.sub(r"\brecogd\.", "recognized", text, flags=re.I)
+    text = re.sub(r"\bexamn\.", "examination", text, flags=re.I)
+    text = re.sub(r"\bevaln\.", "evaluation", text, flags=re.I)
+    text = re.sub(r"\bverificn\.", "verification", text, flags=re.I)
+    text = re.sub(r"\bregistrn\.", "registration", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: instt. institute, admissn.
+    # admission, enrolmt. enrollment, notifn. notification,
+    # circulr. circular, ordinanc. ordinance, reguln. regulation,
+    # affiliatn. affiliation, recognitn. recognition, examinatn.
+    # examination.
+    text = re.sub(r"\binstt\.", "institute", text, flags=re.I)
+    text = re.sub(r"\badmissn\.", "admission", text, flags=re.I)
+    text = re.sub(r"\benrolmt\.", "enrollment", text, flags=re.I)
+    text = re.sub(r"\bnotifn\.", "notification", text, flags=re.I)
+    text = re.sub(r"\bcirculr\.", "circular", text, flags=re.I)
+    text = re.sub(r"\bordinanc\.", "ordinance", text, flags=re.I)
+    text = re.sub(r"\breguln\.", "regulation", text, flags=re.I)
+    text = re.sub(r"\baffiliatn\.", "affiliation", text, flags=re.I)
+    text = re.sub(r"\brecognitn\.", "recognition", text, flags=re.I)
+    text = re.sub(r"\bexaminatn\.", "examination", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: assn. association, distt.
+    # district, estd. established, educn. education, instructn.
+    # instruction, fellowshp. fellowship, sanctiond. sanctioned,
+    # dispatchd. dispatched, forwardd. forwarded, submittd.
+    # submitted.
+    text = re.sub(r"\bassn\.", "association", text, flags=re.I)
+    text = re.sub(r"\bdistt\.", "district", text, flags=re.I)
+    text = re.sub(r"\bestd\.", "established", text, flags=re.I)
+    text = re.sub(r"\beducn\.", "education", text, flags=re.I)
+    text = re.sub(r"\binstructn\.", "instruction", text, flags=re.I)
+    text = re.sub(r"\bfellowshp\.", "fellowship", text, flags=re.I)
+    text = re.sub(r"\bsanctiond\.", "sanctioned", text, flags=re.I)
+    text = re.sub(r"\bdispatchd\.", "dispatched", text, flags=re.I)
+    text = re.sub(r"\bforwardd\.", "forwarded", text, flags=re.I)
+    text = re.sub(r"\bsubmittd\.", "submitted", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: principl. principal, librarn.
+    # librarian, scholarshp. scholarship, examinr. examiner,
+    # invigilatr. invigilator, moderatr. moderator, evaluatr.
+    # evaluator, coordinatr. coordinator, directr. director,
+    # registrr. registrar.
+    text = re.sub(r"\bprincipl\.", "principal", text, flags=re.I)
+    text = re.sub(r"\blibrarn\.", "librarian", text, flags=re.I)
+    text = re.sub(r"\bscholarshp\.", "scholarship", text, flags=re.I)
+    text = re.sub(r"\bexaminr\.", "examiner", text, flags=re.I)
+    text = re.sub(r"\binvigilatr\.", "invigilator", text, flags=re.I)
+    text = re.sub(r"\bmoderatr\.", "moderator", text, flags=re.I)
+    text = re.sub(r"\bevaluatr\.", "evaluator", text, flags=re.I)
+    text = re.sub(r"\bcoordinatr\.", "coordinator", text, flags=re.I)
+    text = re.sub(r"\bdirectr\.", "director", text, flags=re.I)
+    text = re.sub(r"\bregistrr\.", "registrar", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: chancellr. chancellor,
+    # treasurr. treasurer, controllr. controller, inspectr.
+    # inspector, supervisr. supervisor, instructr. instructor,
+    # lecturr. lecturer, counsellr. counsellor, wardn. warden,
+    # proctr. proctor.
+    text = re.sub(r"\bchancellr\.", "chancellor", text, flags=re.I)
+    text = re.sub(r"\btreasurr\.", "treasurer", text, flags=re.I)
+    text = re.sub(r"\bcontrollr\.", "controller", text, flags=re.I)
+    text = re.sub(r"\binspectr\.", "inspector", text, flags=re.I)
+    text = re.sub(r"\bsupervisr\.", "supervisor", text, flags=re.I)
+    text = re.sub(r"\binstructr\.", "instructor", text, flags=re.I)
+    text = re.sub(r"\blecturr\.", "lecturer", text, flags=re.I)
+    text = re.sub(r"\bcounsellr\.", "counsellor", text, flags=re.I)
+    text = re.sub(r"\bwardn\.", "warden", text, flags=re.I)
+    text = re.sub(r"\bproctr\.", "proctor", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: faclty. faculty, teachr.
+    # teacher, profsr. professor, studnt. student, reserchr.
+    # researcher, mentr. mentor, tutr. tutor, trainr. trainer,
+    # observr. observer, reportr. reporter.
+    text = re.sub(r"\bfaclty\.", "faculty", text, flags=re.I)
+    text = re.sub(r"\bteachr\.", "teacher", text, flags=re.I)
+    text = re.sub(r"\bprofsr\.", "professor", text, flags=re.I)
+    text = re.sub(r"\bstudnt\.", "student", text, flags=re.I)
+    text = re.sub(r"\breserchr\.", "researcher", text, flags=re.I)
+    text = re.sub(r"\bmentr\.", "mentor", text, flags=re.I)
+    text = re.sub(r"\btutr\.", "tutor", text, flags=re.I)
+    text = re.sub(r"\btrainr\.", "trainer", text, flags=re.I)
+    text = re.sub(r"\bobservr\.", "observer", text, flags=re.I)
+    text = re.sub(r"\breportr\.", "reporter", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: candidt. candidate, applicnt.
+    # applicant, scholr. scholar, hostl. hostel, classrm. classroom,
+    # laboratry. laboratory, seminr. seminar, lectre. lecture,
+    # assignmt. assignment, presentatn. presentation.
+    text = re.sub(r"\bcandidt\.", "candidate", text, flags=re.I)
+    text = re.sub(r"\bapplicnt\.", "applicant", text, flags=re.I)
+    text = re.sub(r"\bscholr\.", "scholar", text, flags=re.I)
+    text = re.sub(r"\bhostl\.", "hostel", text, flags=re.I)
+    text = re.sub(r"\bclassrm\.", "classroom", text, flags=re.I)
+    text = re.sub(r"\blaboratry\.", "laboratory", text, flags=re.I)
+    text = re.sub(r"\bseminr\.", "seminar", text, flags=re.I)
+    text = re.sub(r"\blectre\.", "lecture", text, flags=re.I)
+    text = re.sub(r"\bassignmt\.", "assignment", text, flags=re.I)
+    text = re.sub(r"\bpresentatn\.", "presentation", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: curriculm. curriculum, timetabl.
+    # timetable, workshp. workshop, tutrial. tutorial, practicl.
+    # practical, theortical. theoretical, semestr. semester, calendr.
+    # calendar, syllabs. syllabus, academc. academic.
+    text = re.sub(r"\bcurriculm\.", "curriculum", text, flags=re.I)
+    text = re.sub(r"\btimetabl\.", "timetable", text, flags=re.I)
+    text = re.sub(r"\bworkshp\.", "workshop", text, flags=re.I)
+    text = re.sub(r"\btutrial\.", "tutorial", text, flags=re.I)
+    text = re.sub(r"\bpracticl\.", "practical", text, flags=re.I)
+    text = re.sub(r"\btheortical\.", "theoretical", text, flags=re.I)
+    text = re.sub(r"\bsemestr\.", "semester", text, flags=re.I)
+    text = re.sub(r"\bcalendr\.", "calendar", text, flags=re.I)
+    text = re.sub(r"\bsyllabs\.", "syllabus", text, flags=re.I)
+    text = re.sub(r"\bacademc\.", "academic", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: attendnce. attendance,
+    # announcemnt. announcement, orientatn. orientation, inductn.
+    # induction, convocatn. convocation, graduatn. graduation,
+    # placemnt. placement, internshp. internship, dissertatn.
+    # dissertation, registratn. registration.
+    text = re.sub(r"\battendnce\.", "attendance", text, flags=re.I)
+    text = re.sub(r"\bannouncemnt\.", "announcement", text, flags=re.I)
+    text = re.sub(r"\borientatn\.", "orientation", text, flags=re.I)
+    text = re.sub(r"\binductn\.", "induction", text, flags=re.I)
+    text = re.sub(r"\bconvocatn\.", "convocation", text, flags=re.I)
+    text = re.sub(r"\bgraduatn\.", "graduation", text, flags=re.I)
+    text = re.sub(r"\bplacemnt\.", "placement", text, flags=re.I)
+    text = re.sub(r"\binternshp\.", "internship", text, flags=re.I)
+    text = re.sub(r"\bdissertatn\.", "dissertation", text, flags=re.I)
+    text = re.sub(r"\bregistratn\.", "registration", text, flags=re.I)
+    # Notice ke aur sankshipt shabd: assessmnt. assessment,
+    # evaluatn. evaluation, submissn. submission, eligiblty.
+    # eligibility, applicatn. application, documentatn.
+    # documentation, participatn. participation, collaboratn.
+    # collaboration, innovatn. innovation, reserch. research.
+    text = re.sub(r"\bassessmnt\.", "assessment", text, flags=re.I)
+    text = re.sub(r"\bevaluatn\.", "evaluation", text, flags=re.I)
+    text = re.sub(r"\bsubmissn\.", "submission", text, flags=re.I)
+    text = re.sub(r"\beligiblty\.", "eligibility", text, flags=re.I)
+    text = re.sub(r"\bapplicatn\.", "application", text, flags=re.I)
+    text = re.sub(r"\bdocumentatn\.", "documentation", text, flags=re.I)
+    text = re.sub(r"\bparticipatn\.", "participation", text, flags=re.I)
+    text = re.sub(r"\bcollaboratn\.", "collaboration", text, flags=re.I)
+    text = re.sub(r"\binnovatn\.", "innovation", text, flags=re.I)
+    text = re.sub(r"\breserch\.", "research", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
