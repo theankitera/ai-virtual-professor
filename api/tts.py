@@ -546,6 +546,50 @@ def _clean_for_speech(text):
     text = re.sub(r"\banthroplgy\.", "anthropology", text, flags=re.I)
     text = re.sub(r"\barchaeolgy\.", "archaeology", text, flags=re.I)
     text = re.sub(r"\bbiotechnolgy\.", "biotechnology", text, flags=re.I)
+    # Engineering vishay ke sankshipt shabd: mechancl. mechanical,
+    # electrcl. electrical, electrncs. electronics, thermodynamcs.
+    # thermodynamics, structrl. structural, robotcs. robotics,
+    # aerospce. aerospace, chemcal. chemical, environmntl.
+    # environmental, manufacturng. manufacturing.
+    text = re.sub(r"\bmechancl\.", "mechanical", text, flags=re.I)
+    text = re.sub(r"\belectrcl\.", "electrical", text, flags=re.I)
+    text = re.sub(r"\belectrncs\.", "electronics", text, flags=re.I)
+    text = re.sub(r"\bthermodynamcs\.", "thermodynamics", text, flags=re.I)
+    text = re.sub(r"\bstructrl\.", "structural", text, flags=re.I)
+    text = re.sub(r"\brobotcs\.", "robotics", text, flags=re.I)
+    text = re.sub(r"\baerospce\.", "aerospace", text, flags=re.I)
+    text = re.sub(r"\bchemcal\.", "chemical", text, flags=re.I)
+    text = re.sub(r"\benvironmntl\.", "environmental", text, flags=re.I)
+    text = re.sub(r"\bmanufacturng\.", "manufacturing", text, flags=re.I)
+    # Aur engineering vishay: civl. civil, automoble. automobile,
+    # petrolm. petroleum, geotechncl. geotechnical, transportatn.
+    # transportation, hydraulcs. hydraulics, pneumatcs. pneumatics,
+    # metallrgy. metallurgy, textle. textile, minng. mining.
+    text = re.sub(r"\bcivl\.", "civil", text, flags=re.I)
+    text = re.sub(r"\bautomoble\.", "automobile", text, flags=re.I)
+    text = re.sub(r"\bpetrolm\.", "petroleum", text, flags=re.I)
+    text = re.sub(r"\bgeotechncl\.", "geotechnical", text, flags=re.I)
+    text = re.sub(r"\btransportatn\.", "transportation", text, flags=re.I)
+    text = re.sub(r"\bhydraulcs\.", "hydraulics", text, flags=re.I)
+    text = re.sub(r"\bpneumatcs\.", "pneumatics", text, flags=re.I)
+    text = re.sub(r"\bmetallrgy\.", "metallurgy", text, flags=re.I)
+    text = re.sub(r"\btextle\.", "textile", text, flags=re.I)
+    text = re.sub(r"\bminng\.", "mining", text, flags=re.I)
+    # Aur vishay/shaakhaayein: aeronautcl. aeronautical, biomedcl.
+    # biomedical, mechatroncs. mechatronics, instrumntatn.
+    # instrumentation, industrl. industrial, productn. production,
+    # qualty. quality, agricultre. agriculture, pharmacolgy.
+    # pharmacology, nutritn. nutrition.
+    text = re.sub(r"\baeronautcl\.", "aeronautical", text, flags=re.I)
+    text = re.sub(r"\bbiomedcl\.", "biomedical", text, flags=re.I)
+    text = re.sub(r"\bmechatroncs\.", "mechatronics", text, flags=re.I)
+    text = re.sub(r"\binstrumntatn\.", "instrumentation", text, flags=re.I)
+    text = re.sub(r"\bindustrl\.", "industrial", text, flags=re.I)
+    text = re.sub(r"\bproductn\.", "production", text, flags=re.I)
+    text = re.sub(r"\bqualty\.", "quality", text, flags=re.I)
+    text = re.sub(r"\bagricultre\.", "agriculture", text, flags=re.I)
+    text = re.sub(r"\bpharmacolgy\.", "pharmacology", text, flags=re.I)
+    text = re.sub(r"\bnutritn\.", "nutrition", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
