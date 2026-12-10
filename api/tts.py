@@ -590,6 +590,319 @@ def _clean_for_speech(text):
     text = re.sub(r"\bagricultre\.", "agriculture", text, flags=re.I)
     text = re.sub(r"\bpharmacolgy\.", "pharmacology", text, flags=re.I)
     text = re.sub(r"\bnutritn\.", "nutrition", text, flags=re.I)
+    # Aur vishay/shaakhaayein: biochemstry. biochemistry,
+    # microbiolgy. microbiology, immunolgy. immunology,
+    # epidemiolgy. epidemiology, physiolgy. physiology,
+    # patholgy. pathology, radiolgy. radiology, cardiolgy.
+    # cardiology, neurolgy. neurology, oncolgy. oncology.
+    text = re.sub(r"\bbiochemstry\.", "biochemistry", text, flags=re.I)
+    text = re.sub(r"\bmicrobiolgy\.", "microbiology", text, flags=re.I)
+    text = re.sub(r"\bimmunolgy\.", "immunology", text, flags=re.I)
+    text = re.sub(r"\bepidemiolgy\.", "epidemiology", text, flags=re.I)
+    text = re.sub(r"\bphysiolgy\.", "physiology", text, flags=re.I)
+    text = re.sub(r"\bpatholgy\.", "pathology", text, flags=re.I)
+    text = re.sub(r"\bradiolgy\.", "radiology", text, flags=re.I)
+    text = re.sub(r"\bcardiolgy\.", "cardiology", text, flags=re.I)
+    text = re.sub(r"\bneurolgy\.", "neurology", text, flags=re.I)
+    text = re.sub(r"\boncolgy\.", "oncology", text, flags=re.I)
+    # Aur vishay/shaakhaayein: gynecolgy. gynecology,
+    # dermatolgy. dermatology, ophthalmolgy. ophthalmology,
+    # anaesthesiolgy. anaesthesiology, orthopedcs. orthopedics,
+    # pediatrcs. pediatrics, geriatrcs. geriatrics,
+    # hematolgy. hematology, nephrolgy. nephrology,
+    # gastroenterolgy. gastroenterology.
+    text = re.sub(r"\bgynecolgy\.", "gynecology", text, flags=re.I)
+    text = re.sub(r"\bdermatolgy\.", "dermatology", text, flags=re.I)
+    text = re.sub(r"\bophthalmolgy\.", "ophthalmology", text, flags=re.I)
+    text = re.sub(r"\banaesthesiolgy\.", "anaesthesiology", text, flags=re.I)
+    text = re.sub(r"\borthopedcs\.", "orthopedics", text, flags=re.I)
+    text = re.sub(r"\bpediatrcs\.", "pediatrics", text, flags=re.I)
+    text = re.sub(r"\bgeriatrcs\.", "geriatrics", text, flags=re.I)
+    text = re.sub(r"\bhematolgy\.", "hematology", text, flags=re.I)
+    text = re.sub(r"\bnephrolgy\.", "nephrology", text, flags=re.I)
+    text = re.sub(r"\bgastroenterolgy\.", "gastroenterology", text, flags=re.I)
+    # Aur vishay/shaakhaayein: endocrinolgy. endocrinology,
+    # pulmonolgy. pulmonology, rheumatolgy. rheumatology,
+    # urolgy. urology, otolaryngolgy. otolaryngology,
+    # hepatolgy. hepatology, androlgy. andrology,
+    # proctolgy. proctology, psychiatr. psychiatry,
+    # obstetrcs. obstetrics.
+    text = re.sub(r"\bendocrinolgy\.", "endocrinology", text, flags=re.I)
+    text = re.sub(r"\bpulmonolgy\.", "pulmonology", text, flags=re.I)
+    text = re.sub(r"\brheumatolgy\.", "rheumatology", text, flags=re.I)
+    text = re.sub(r"\burolgy\.", "urology", text, flags=re.I)
+    text = re.sub(r"\botolaryngolgy\.", "otolaryngology", text, flags=re.I)
+    text = re.sub(r"\bhepatolgy\.", "hepatology", text, flags=re.I)
+    text = re.sub(r"\bandrolgy\.", "andrology", text, flags=re.I)
+    text = re.sub(r"\bproctolgy\.", "proctology", text, flags=re.I)
+    text = re.sub(r"\bpsychiatr\.", "psychiatry", text, flags=re.I)
+    text = re.sub(r"\bobstetrcs\.", "obstetrics", text, flags=re.I)
+    # Aur vishay/shaakhaayein: neonatolgy. neonatology,
+    # gerontolgy. gerontology, toxiclgy. toxicology,
+    # forensc. forensic, dentstry. dentistry,
+    # optomtry. optometry, physiotherpy. physiotherapy,
+    # occupatnl. occupational, nursng. nursing,
+    # midwifry. midwifery.
+    text = re.sub(r"\bneonatolgy\.", "neonatology", text, flags=re.I)
+    text = re.sub(r"\bgerontolgy\.", "gerontology", text, flags=re.I)
+    text = re.sub(r"\btoxiclgy\.", "toxicology", text, flags=re.I)
+    text = re.sub(r"\bforensc\.", "forensic", text, flags=re.I)
+    text = re.sub(r"\bdentstry\.", "dentistry", text, flags=re.I)
+    text = re.sub(r"\boptomtry\.", "optometry", text, flags=re.I)
+    text = re.sub(r"\bphysiotherpy\.", "physiotherapy", text, flags=re.I)
+    text = re.sub(r"\boccupatnl\.", "occupational", text, flags=re.I)
+    text = re.sub(r"\bnursng\.", "nursing", text, flags=re.I)
+    text = re.sub(r"\bmidwifry\.", "midwifery", text, flags=re.I)
+    # Aur vishay/shaakhaayein: homoeopthy. homoeopathy,
+    # ayurvedc. ayurvedic, veterinry. veterinary,
+    # surgcl. surgical, medicl. medical, clinicl. clinical,
+    # diagnostc. diagnostic, therapeutc. therapeutic,
+    # preventv. preventive, rehabilitatn. rehabilitation.
+    text = re.sub(r"\bhomoeopthy\.", "homoeopathy", text, flags=re.I)
+    text = re.sub(r"\bayurvedc\.", "ayurvedic", text, flags=re.I)
+    text = re.sub(r"\bveterinry\.", "veterinary", text, flags=re.I)
+    text = re.sub(r"\bsurgcl\.", "surgical", text, flags=re.I)
+    text = re.sub(r"\bmedicl\.", "medical", text, flags=re.I)
+    text = re.sub(r"\bclinicl\.", "clinical", text, flags=re.I)
+    text = re.sub(r"\bdiagnostc\.", "diagnostic", text, flags=re.I)
+    text = re.sub(r"\btherapeutc\.", "therapeutic", text, flags=re.I)
+    text = re.sub(r"\bpreventv\.", "preventive", text, flags=re.I)
+    text = re.sub(r"\brehabilitatn\.", "rehabilitation", text, flags=re.I)
+    # Aur vishay/shaakhaayein: criminolgy. criminology,
+    # jurisprudnce. jurisprudence, constitutnl. constitutional,
+    # administrtn. administration, legislatn. legislation,
+    # judiciry. judiciary, advoccy. advocacy,
+    # arbitratn. arbitration, litigatn. litigation,
+    # prosecutn. prosecution.
+    text = re.sub(r"\bcriminolgy\.", "criminology", text, flags=re.I)
+    text = re.sub(r"\bjurisprudnce\.", "jurisprudence", text, flags=re.I)
+    text = re.sub(r"\bconstitutnl\.", "constitutional", text, flags=re.I)
+    text = re.sub(r"\badministrtn\.", "administration", text, flags=re.I)
+    text = re.sub(r"\blegislatn\.", "legislation", text, flags=re.I)
+    text = re.sub(r"\bjudiciry\.", "judiciary", text, flags=re.I)
+    text = re.sub(r"\badvoccy\.", "advocacy", text, flags=re.I)
+    text = re.sub(r"\barbitratn\.", "arbitration", text, flags=re.I)
+    text = re.sub(r"\blitigatn\.", "litigation", text, flags=re.I)
+    text = re.sub(r"\bprosecutn\.", "prosecution", text, flags=re.I)
+    # Aur vishay/shaakhaayein: jrnalism. journalism,
+    # advertisng. advertising, broadcastng. broadcasting,
+    # publishng. publishing, editoral. editorial,
+    # photogrphy. photography, cinematogrphy. cinematography,
+    # animatn. animation, illustratn. illustration,
+    # typogrphy. typography.
+    text = re.sub(r"\bjrnalism\.", "journalism", text, flags=re.I)
+    text = re.sub(r"\badvertisng\.", "advertising", text, flags=re.I)
+    text = re.sub(r"\bbroadcastng\.", "broadcasting", text, flags=re.I)
+    text = re.sub(r"\bpublishng\.", "publishing", text, flags=re.I)
+    text = re.sub(r"\beditoral\.", "editorial", text, flags=re.I)
+    text = re.sub(r"\bphotogrphy\.", "photography", text, flags=re.I)
+    text = re.sub(r"\bcinematogrphy\.", "cinematography", text, flags=re.I)
+    text = re.sub(r"\banimatn\.", "animation", text, flags=re.I)
+    text = re.sub(r"\billustratn\.", "illustration", text, flags=re.I)
+    text = re.sub(r"\btypogrphy\.", "typography", text, flags=re.I)
+    # Kala/performing arts: sculptre. sculpture,
+    # paintng. painting, dancng. dancing,
+    # theatrcal. theatrical, choreogrphy. choreography,
+    # calligrphy. calligraphy, printmakng. printmaking,
+    # instrumntal. instrumental, vocalst. vocalist,
+    # rehearsl. rehearsal.
+    text = re.sub(r"\bsculptre\.", "sculpture", text, flags=re.I)
+    text = re.sub(r"\bpaintng\.", "painting", text, flags=re.I)
+    text = re.sub(r"\bdancng\.", "dancing", text, flags=re.I)
+    text = re.sub(r"\btheatrcal\.", "theatrical", text, flags=re.I)
+    text = re.sub(r"\bchoreogrphy\.", "choreography", text, flags=re.I)
+    text = re.sub(r"\bcalligrphy\.", "calligraphy", text, flags=re.I)
+    text = re.sub(r"\bprintmakng\.", "printmaking", text, flags=re.I)
+    text = re.sub(r"\binstrumntal\.", "instrumental", text, flags=re.I)
+    text = re.sub(r"\bvocalst\.", "vocalist", text, flags=re.I)
+    text = re.sub(r"\brehearsl\.", "rehearsal", text, flags=re.I)
+    # Khel: athletcs. athletics, gymnastcs. gymnastics,
+    # wrestlng. wrestling, boxng. boxing, swimmng. swimming,
+    # marathn. marathon, tournamnt. tournament,
+    # championshp. championship, olympcs. olympics,
+    # stadim. stadium.
+    text = re.sub(r"\bathletcs\.", "athletics", text, flags=re.I)
+    text = re.sub(r"\bgymnastcs\.", "gymnastics", text, flags=re.I)
+    text = re.sub(r"\bwrestlng\.", "wrestling", text, flags=re.I)
+    text = re.sub(r"\bboxng\.", "boxing", text, flags=re.I)
+    text = re.sub(r"\bswimmng\.", "swimming", text, flags=re.I)
+    text = re.sub(r"\bmarathn\.", "marathon", text, flags=re.I)
+    text = re.sub(r"\btournamnt\.", "tournament", text, flags=re.I)
+    text = re.sub(r"\bchampionshp\.", "championship", text, flags=re.I)
+    text = re.sub(r"\bolympcs\.", "olympics", text, flags=re.I)
+    text = re.sub(r"\bstadim\.", "stadium", text, flags=re.I)
+    # Paryavaran: ecolgy. ecology, climatolgy. climatology,
+    # meteorolgy. meteorology, hydrolgy. hydrology,
+    # forstry. forestry, horticultre. horticulture,
+    # fishries. fisheries, irrigatn. irrigation,
+    # conservatn. conservation, sustainablty. sustainability.
+    text = re.sub(r"\becolgy\.", "ecology", text, flags=re.I)
+    text = re.sub(r"\bclimatolgy\.", "climatology", text, flags=re.I)
+    text = re.sub(r"\bmeteorolgy\.", "meteorology", text, flags=re.I)
+    text = re.sub(r"\bhydrolgy\.", "hydrology", text, flags=re.I)
+    text = re.sub(r"\bforstry\.", "forestry", text, flags=re.I)
+    text = re.sub(r"\bhorticultre\.", "horticulture", text, flags=re.I)
+    text = re.sub(r"\bfishries\.", "fisheries", text, flags=re.I)
+    text = re.sub(r"\birrigatn\.", "irrigation", text, flags=re.I)
+    text = re.sub(r"\bconservatn\.", "conservation", text, flags=re.I)
+    text = re.sub(r"\bsustainablty\.", "sustainability", text, flags=re.I)
+    # Vanijya-vitt: bankng. banking, financal. financial,
+    # investmnt. investment, insuranc. insurance,
+    # taxatn. taxation, auditng. auditing, budgetng. budgeting,
+    # entreprenrship. entrepreneurship, commercal. commercial,
+    # retailng. retailing.
+    text = re.sub(r"\bbankng\.", "banking", text, flags=re.I)
+    text = re.sub(r"\bfinancal\.", "financial", text, flags=re.I)
+    text = re.sub(r"\binvestmnt\.", "investment", text, flags=re.I)
+    text = re.sub(r"\binsuranc\.", "insurance", text, flags=re.I)
+    text = re.sub(r"\btaxatn\.", "taxation", text, flags=re.I)
+    text = re.sub(r"\bauditng\.", "auditing", text, flags=re.I)
+    text = re.sub(r"\bbudgetng\.", "budgeting", text, flags=re.I)
+    text = re.sub(r"\bentreprenrship\.", "entrepreneurship", text, flags=re.I)
+    text = re.sub(r"\bcommercal\.", "commercial", text, flags=re.I)
+    text = re.sub(r"\bretailng\.", "retailing", text, flags=re.I)
+    # Logistics-supply: transprt. transport, logistcs. logistics,
+    # warehousng. warehousing, shippng. shipping, delivry. delivery,
+    # inventry. inventory, distributn. distribution,
+    # manufactrng. manufacturing, productivty. productivity,
+    # efficiancy. efficiency.
+    text = re.sub(r"\btransprt\.", "transport", text, flags=re.I)
+    text = re.sub(r"\blogistcs\.", "logistics", text, flags=re.I)
+    text = re.sub(r"\bwarehousng\.", "warehousing", text, flags=re.I)
+    text = re.sub(r"\bshippng\.", "shipping", text, flags=re.I)
+    text = re.sub(r"\bdelivry\.", "delivery", text, flags=re.I)
+    text = re.sub(r"\binventry\.", "inventory", text, flags=re.I)
+    text = re.sub(r"\bdistributn\.", "distribution", text, flags=re.I)
+    text = re.sub(r"\bmanufactrng\.", "manufacturing", text, flags=re.I)
+    text = re.sub(r"\bproductivty\.", "productivity", text, flags=re.I)
+    text = re.sub(r"\befficiancy\.", "efficiency", text, flags=re.I)
+    # HR-management: trainng. training, leadershp. leadership,
+    # motivatn. motivation, appraisel. appraisal,
+    # compensatn. compensation, promotn. promotion,
+    # resignatn. resignation, terminatn. termination,
+    # onboardng. onboarding, departmnt. department.
+    text = re.sub(r"\btrainng\.", "training", text, flags=re.I)
+    text = re.sub(r"\bleadershp\.", "leadership", text, flags=re.I)
+    text = re.sub(r"\bmotivatn\.", "motivation", text, flags=re.I)
+    text = re.sub(r"\bappraisel\.", "appraisal", text, flags=re.I)
+    text = re.sub(r"\bcompensatn\.", "compensation", text, flags=re.I)
+    text = re.sub(r"\bpromotn\.", "promotion", text, flags=re.I)
+    text = re.sub(r"\bresignatn\.", "resignation", text, flags=re.I)
+    text = re.sub(r"\bterminatn\.", "termination", text, flags=re.I)
+    text = re.sub(r"\bonboardng\.", "onboarding", text, flags=re.I)
+    text = re.sub(r"\bdepartmnt\.", "department", text, flags=re.I)
+    # Civics-polity: democrcy. democracy, parlimnt. parliament,
+    # constitutn. constitution, citiznshp. citizenship,
+    # fedralism. federalism, republc. republic,
+    # legislatur. legislature, executve. executive,
+    # amendmnt. amendment, soverignty. sovereignty.
+    text = re.sub(r"\bdemocrcy\.", "democracy", text, flags=re.I)
+    text = re.sub(r"\bparlimnt\.", "parliament", text, flags=re.I)
+    text = re.sub(r"\bconstitutn\.", "constitution", text, flags=re.I)
+    text = re.sub(r"\bcitiznshp\.", "citizenship", text, flags=re.I)
+    text = re.sub(r"\bfedralism\.", "federalism", text, flags=re.I)
+    text = re.sub(r"\brepublc\.", "republic", text, flags=re.I)
+    text = re.sub(r"\blegislatur\.", "legislature", text, flags=re.I)
+    text = re.sub(r"\bexecutve\.", "executive", text, flags=re.I)
+    text = re.sub(r"\bamendmnt\.", "amendment", text, flags=re.I)
+    text = re.sub(r"\bsoverignty\.", "sovereignty", text, flags=re.I)
+    # History-society: civiliztn. civilization, revolutn. revolution,
+    # independnce. independence, coloniztn. colonization,
+    # migratn. migration, urbaniztn. urbanization,
+    # industrializtn. industrialization, globaliztn. globalization,
+    # moderniztn. modernization, secularism. secularism.
+    text = re.sub(r"\bciviliztn\.", "civilization", text, flags=re.I)
+    text = re.sub(r"\brevolutn\.", "revolution", text, flags=re.I)
+    text = re.sub(r"\bindependnce\.", "independence", text, flags=re.I)
+    text = re.sub(r"\bcoloniztn\.", "colonization", text, flags=re.I)
+    text = re.sub(r"\bmigratn\.", "migration", text, flags=re.I)
+    text = re.sub(r"\burbaniztn\.", "urbanization", text, flags=re.I)
+    text = re.sub(r"\bindustrializtn\.", "industrialization", text, flags=re.I)
+    text = re.sub(r"\bglobaliztn\.", "globalization", text, flags=re.I)
+    text = re.sub(r"\bmoderniztn\.", "modernization", text, flags=re.I)
+    text = re.sub(r"\bsecularism\.", "secularism", text, flags=re.I)
+    # Agriculture: cultivtn. cultivation, harvestng. harvesting,
+    # fertilizr. fertilizer, pesticde. pesticide, livestck. livestock,
+    # plantatn. plantation, seedlng. seedling, greenhous. greenhouse,
+    # monsoon. monsoon, fisheris. fisheries.
+    text = re.sub(r"\bcultivtn\.", "cultivation", text, flags=re.I)
+    text = re.sub(r"\bharvestng\.", "harvesting", text, flags=re.I)
+    text = re.sub(r"\bfertilizr\.", "fertilizer", text, flags=re.I)
+    text = re.sub(r"\bpesticde\.", "pesticide", text, flags=re.I)
+    text = re.sub(r"\blivestck\.", "livestock", text, flags=re.I)
+    text = re.sub(r"\bplantatn\.", "plantation", text, flags=re.I)
+    text = re.sub(r"\bseedlng\.", "seedling", text, flags=re.I)
+    text = re.sub(r"\bgreenhous\.", "greenhouse", text, flags=re.I)
+    text = re.sub(r"\bmonsoon\.", "monsoon", text, flags=re.I)
+    text = re.sub(r"\bfisheris\.", "fisheries", text, flags=re.I)
+    # Energy: renewabl. renewable, geotherml. geothermal,
+    # hydroelectrc. hydroelectric, petrolum. petroleum,
+    # generatr. generator, electricty. electricity, voltge. voltage,
+    # batteris. batteries, chargng. charging, transmissn. transmission.
+    text = re.sub(r"\brenewabl\.", "renewable", text, flags=re.I)
+    text = re.sub(r"\bgeotherml\.", "geothermal", text, flags=re.I)
+    text = re.sub(r"\bhydroelectrc\.", "hydroelectric", text, flags=re.I)
+    text = re.sub(r"\bpetrolum\.", "petroleum", text, flags=re.I)
+    text = re.sub(r"\bgeneratr\.", "generator", text, flags=re.I)
+    text = re.sub(r"\belectricty\.", "electricity", text, flags=re.I)
+    text = re.sub(r"\bvoltge\.", "voltage", text, flags=re.I)
+    text = re.sub(r"\bbatteris\.", "batteries", text, flags=re.I)
+    text = re.sub(r"\bchargng\.", "charging", text, flags=re.I)
+    text = re.sub(r"\btransmissn\.", "transmission", text, flags=re.I)
+    # Space: telescop. telescope, satellit. satellite,
+    # astronau. astronaut, galaxi. galaxy, univers. universe,
+    # constellatn. constellation, asterod. asteroid, meteor. meteor,
+    # eclips. eclipse, orbitl. orbital.
+    text = re.sub(r"\btelescop\.", "telescope", text, flags=re.I)
+    text = re.sub(r"\bsatellit\.", "satellite", text, flags=re.I)
+    text = re.sub(r"\bastronau\.", "astronaut", text, flags=re.I)
+    text = re.sub(r"\bgalaxi\.", "galaxy", text, flags=re.I)
+    text = re.sub(r"\bunivers\.", "universe", text, flags=re.I)
+    text = re.sub(r"\bconstellatn\.", "constellation", text, flags=re.I)
+    text = re.sub(r"\basterod\.", "asteroid", text, flags=re.I)
+    text = re.sub(r"\bmeteor\.", "meteor", text, flags=re.I)
+    text = re.sub(r"\beclips\.", "eclipse", text, flags=re.I)
+    text = re.sub(r"\borbitl\.", "orbital", text, flags=re.I)
+    # Geography: latitud. latitude, longitud. longitude,
+    # hemispher. hemisphere, continen. continent, peninsul. peninsula,
+    # archipel. archipelago, glacier. glacier, volcan. volcano,
+    # earthquak. earthquake, tsunam. tsunami.
+    text = re.sub(r"\blatitud\.", "latitude", text, flags=re.I)
+    text = re.sub(r"\blongitud\.", "longitude", text, flags=re.I)
+    text = re.sub(r"\bhemispher\.", "hemisphere", text, flags=re.I)
+    text = re.sub(r"\bcontinen\.", "continent", text, flags=re.I)
+    text = re.sub(r"\bpeninsul\.", "peninsula", text, flags=re.I)
+    text = re.sub(r"\barchipel\.", "archipelago", text, flags=re.I)
+    text = re.sub(r"\bglacier\.", "glacier", text, flags=re.I)
+    text = re.sub(r"\bvolcan\.", "volcano", text, flags=re.I)
+    text = re.sub(r"\bearthquak\.", "earthquake", text, flags=re.I)
+    text = re.sub(r"\btsunam\.", "tsunami", text, flags=re.I)
+    # Coast: ocean. ocean, coastl. coastal, harbr. harbour,
+    # estuary. estuary, lagoon. lagoon, reef. reef, tidl. tidal,
+    # seabed. seabed, shorelne. shoreline, cliff. cliff.
+    text = re.sub(r"\bocean\.", "ocean", text, flags=re.I)
+    text = re.sub(r"\bcoastl\.", "coastal", text, flags=re.I)
+    text = re.sub(r"\bharbr\.", "harbour", text, flags=re.I)
+    text = re.sub(r"\bestuary\.", "estuary", text, flags=re.I)
+    text = re.sub(r"\blagoon\.", "lagoon", text, flags=re.I)
+    text = re.sub(r"\breef\.", "reef", text, flags=re.I)
+    text = re.sub(r"\btidl\.", "tidal", text, flags=re.I)
+    text = re.sub(r"\bseabed\.", "seabed", text, flags=re.I)
+    text = re.sub(r"\bshorelne\.", "shoreline", text, flags=re.I)
+    text = re.sub(r"\bcliff\.", "cliff", text, flags=re.I)
+    # Weather: rainfall. rainfall, humidty. humidity, forcast. forecast,
+    # drought. drought, floodng. flooding, storm. storm, breez. breeze,
+    # sunshne. sunshine, cloud. cloud, pressur. pressure.
+    text = re.sub(r"\brainfall\.", "rainfall", text, flags=re.I)
+    text = re.sub(r"\bhumidty\.", "humidity", text, flags=re.I)
+    text = re.sub(r"\bforcast\.", "forecast", text, flags=re.I)
+    text = re.sub(r"\bdrought\.", "drought", text, flags=re.I)
+    text = re.sub(r"\bfloodng\.", "flooding", text, flags=re.I)
+    text = re.sub(r"\bstorm\.", "storm", text, flags=re.I)
+    text = re.sub(r"\bbreez\.", "breeze", text, flags=re.I)
+    text = re.sub(r"\bsunshne\.", "sunshine", text, flags=re.I)
+    text = re.sub(r"\bcloud\.", "cloud", text, flags=re.I)
+    text = re.sub(r"\bpressur\.", "pressure", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
@@ -1721,6 +2034,9 @@ def _clean_for_speech(text):
     text = re.sub(r"\bEstd\.", "Established", text)
     text = re.sub(r"\bRegd\.", "Registered", text)
     # Smart quotes/dash/ellipsis aam chinhon mein taaki rukna sahi aaye.
+    # Ank-range wala en/em dash pehle "se" bane (Chapter 5–7 -> 5 se 7),
+    # warna comma ban kar range ka matlab kho jata tha.
+    text = re.sub(r"(\d)\s*[–—]\s*(\d)", r"\1 se \2", text)
     text = text.replace("—", ", ").replace("–", ", ").replace("…", ".")
     text = text.replace("“", '"').replace("”", '"')
     text = text.replace("‘", "'").replace("’", "'").replace("\\", " ")
