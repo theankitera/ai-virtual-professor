@@ -903,6 +903,214 @@ def _clean_for_speech(text):
     text = re.sub(r"\bsunshne\.", "sunshine", text, flags=re.I)
     text = re.sub(r"\bcloud\.", "cloud", text, flags=re.I)
     text = re.sub(r"\bpressur\.", "pressure", text, flags=re.I)
+    # Seasons: winter. winter, summer. summer, autumn. autumn,
+    # seasonl. seasonal, temprature. temperature, thunder. thunder,
+    # lightning. lightning, hailstorm. hailstorm, foggy. foggy,
+    # misty. misty.
+    text = re.sub(r"\bwinter\.", "winter", text, flags=re.I)
+    text = re.sub(r"\bsummer\.", "summer", text, flags=re.I)
+    text = re.sub(r"\bautumn\.", "autumn", text, flags=re.I)
+    text = re.sub(r"\bseasonl\.", "seasonal", text, flags=re.I)
+    text = re.sub(r"\btemprature\.", "temperature", text, flags=re.I)
+    text = re.sub(r"\bthunder\.", "thunder", text, flags=re.I)
+    text = re.sub(r"\blightning\.", "lightning", text, flags=re.I)
+    text = re.sub(r"\bhailstorm\.", "hailstorm", text, flags=re.I)
+    text = re.sub(r"\bfoggy\.", "foggy", text, flags=re.I)
+    text = re.sub(r"\bmisty\.", "misty", text, flags=re.I)
+    # Landforms: river. river, mountan. mountain, vally. valley,
+    # desert. desert, forest. forest, grasslnd. grassland,
+    # wetlnd. wetland, waterfal. waterfall, canyon. canyon,
+    # plateau. plateau.
+    text = re.sub(r"\briver\.", "river", text, flags=re.I)
+    text = re.sub(r"\bmountan\.", "mountain", text, flags=re.I)
+    text = re.sub(r"\bvally\.", "valley", text, flags=re.I)
+    text = re.sub(r"\bdesert\.", "desert", text, flags=re.I)
+    text = re.sub(r"\bforest\.", "forest", text, flags=re.I)
+    text = re.sub(r"\bgrasslnd\.", "grassland", text, flags=re.I)
+    text = re.sub(r"\bwetlnd\.", "wetland", text, flags=re.I)
+    text = re.sub(r"\bwaterfal\.", "waterfall", text, flags=re.I)
+    text = re.sub(r"\bcanyon\.", "canyon", text, flags=re.I)
+    text = re.sub(r"\bplateau\.", "plateau", text, flags=re.I)
+    # Plant biology: leaf. leaf, branch. branch, flower. flower,
+    # fruit. fruit, photosynthsis. photosynthesis,
+    # chlorophyl. chlorophyll, pollinatn. pollination,
+    # germinatn. germination, fertilisatn. fertilisation,
+    # transpiratn. transpiration.
+    text = re.sub(r"\bleaf\.", "leaf", text, flags=re.I)
+    text = re.sub(r"\bbranch\.", "branch", text, flags=re.I)
+    text = re.sub(r"\bflower\.", "flower", text, flags=re.I)
+    text = re.sub(r"\bfruit\.", "fruit", text, flags=re.I)
+    text = re.sub(r"\bphotosynthsis\.", "photosynthesis", text, flags=re.I)
+    text = re.sub(r"\bchlorophyl\.", "chlorophyll", text, flags=re.I)
+    text = re.sub(r"\bpollinatn\.", "pollination", text, flags=re.I)
+    text = re.sub(r"\bgerminatn\.", "germination", text, flags=re.I)
+    text = re.sub(r"\bfertilisatn\.", "fertilisation", text, flags=re.I)
+    text = re.sub(r"\btranspiratn\.", "transpiration", text, flags=re.I)
+    # Animal biology: animal. animal, mammal. mammal,
+    # reptile. reptile, amphibn. amphibian,
+    # vertebrte. vertebrate, invertebrte. invertebrate,
+    # predatr. predator, herbivre. herbivore,
+    # carnivre. carnivore, habitat. habitat.
+    text = re.sub(r"\banimal\.", "animal", text, flags=re.I)
+    text = re.sub(r"\bmammal\.", "mammal", text, flags=re.I)
+    text = re.sub(r"\breptile\.", "reptile", text, flags=re.I)
+    text = re.sub(r"\bamphibn\.", "amphibian", text, flags=re.I)
+    text = re.sub(r"\bvertebrte\.", "vertebrate", text, flags=re.I)
+    text = re.sub(r"\binvertebrte\.", "invertebrate", text, flags=re.I)
+    text = re.sub(r"\bpredatr\.", "predator", text, flags=re.I)
+    text = re.sub(r"\bherbivre\.", "herbivore", text, flags=re.I)
+    text = re.sub(r"\bcarnivre\.", "carnivore", text, flags=re.I)
+    text = re.sub(r"\bhabitat\.", "habitat", text, flags=re.I)
+    # Human body/health: skeleton. skeleton, muscl. muscle,
+    # nerv. nerve, digestn. digestion,
+    # respiratn. respiration, circulatn. circulation,
+    # vaccn. vaccine, antibod. antibody,
+    # infectn. infection, hormon. hormone.
+    text = re.sub(r"\bskeleton\.", "skeleton", text, flags=re.I)
+    text = re.sub(r"\bmuscl\.", "muscle", text, flags=re.I)
+    text = re.sub(r"\bnerv\.", "nerve", text, flags=re.I)
+    text = re.sub(r"\bdigestn\.", "digestion", text, flags=re.I)
+    text = re.sub(r"\brespiratn\.", "respiration", text, flags=re.I)
+    text = re.sub(r"\bcirculatn\.", "circulation", text, flags=re.I)
+    text = re.sub(r"\bvaccn\.", "vaccine", text, flags=re.I)
+    text = re.sub(r"\bantibod\.", "antibody", text, flags=re.I)
+    text = re.sub(r"\binfectn\.", "infection", text, flags=re.I)
+    text = re.sub(r"\bhormon\.", "hormone", text, flags=re.I)
+    # Chemistry: atom. atom, molecul. molecule,
+    # reactn. reaction, oxidatn. oxidation,
+    # acid. acid, alkal. alkali,
+    # catalst. catalyst, compound. compound,
+    # elemnt. element, solutn. solution.
+    text = re.sub(r"\batom\.", "atom", text, flags=re.I)
+    text = re.sub(r"\bmolecul\.", "molecule", text, flags=re.I)
+    text = re.sub(r"\breactn\.", "reaction", text, flags=re.I)
+    text = re.sub(r"\boxidatn\.", "oxidation", text, flags=re.I)
+    text = re.sub(r"\bacid\.", "acid", text, flags=re.I)
+    text = re.sub(r"\balkal\.", "alkali", text, flags=re.I)
+    text = re.sub(r"\bcatalst\.", "catalyst", text, flags=re.I)
+    text = re.sub(r"\bcompound\.", "compound", text, flags=re.I)
+    text = re.sub(r"\belemnt\.", "element", text, flags=re.I)
+    text = re.sub(r"\bsolutn\.", "solution", text, flags=re.I)
+    # Physics: veloc. velocity, acceleratn. acceleration,
+    # gravit. gravity, frictn. friction,
+    # momentm. momentum, kinetc. kinetic,
+    # potental. potential, wavelength. wavelength,
+    # frequenc. frequency, amplitud. amplitude.
+    text = re.sub(r"\bveloc\.", "velocity", text, flags=re.I)
+    text = re.sub(r"\bacceleratn\.", "acceleration", text, flags=re.I)
+    text = re.sub(r"\bgravit\.", "gravity", text, flags=re.I)
+    text = re.sub(r"\bfrictn\.", "friction", text, flags=re.I)
+    text = re.sub(r"\bmomentm\.", "momentum", text, flags=re.I)
+    text = re.sub(r"\bkinetc\.", "kinetic", text, flags=re.I)
+    text = re.sub(r"\bpotental\.", "potential", text, flags=re.I)
+    text = re.sub(r"\bwavelength\.", "wavelength", text, flags=re.I)
+    text = re.sub(r"\bfrequenc\.", "frequency", text, flags=re.I)
+    text = re.sub(r"\bamplitud\.", "amplitude", text, flags=re.I)
+    # Optics/electric: refractn. refraction, reflectn. reflection,
+    # diffractn. diffraction, interferenc. interference,
+    # polarisatn. polarisation, circuit. circuit,
+    # resistanc. resistance, capacitanc. capacitance,
+    # magnetc. magnetic, conductr. conductor.
+    text = re.sub(r"\brefractn\.", "refraction", text, flags=re.I)
+    text = re.sub(r"\breflectn\.", "reflection", text, flags=re.I)
+    text = re.sub(r"\bdiffractn\.", "diffraction", text, flags=re.I)
+    text = re.sub(r"\binterferenc\.", "interference", text, flags=re.I)
+    text = re.sub(r"\bpolarisatn\.", "polarisation", text, flags=re.I)
+    text = re.sub(r"\bcircuit\.", "circuit", text, flags=re.I)
+    text = re.sub(r"\bresistanc\.", "resistance", text, flags=re.I)
+    text = re.sub(r"\bcapacitanc\.", "capacitance", text, flags=re.I)
+    text = re.sub(r"\bmagnetc\.", "magnetic", text, flags=re.I)
+    text = re.sub(r"\bconductr\.", "conductor", text, flags=re.I)
+    # Electric/heat: insulatr. insulator, semiconductr. semiconductor,
+    # transistr. transistor, oscillatn. oscillation,
+    # resonanc. resonance, entrop. entropy,
+    # enthalp. enthalpy, adiabatc. adiabatic,
+    # conductn. conduction, convectn. convection.
+    text = re.sub(r"\binsulatr\.", "insulator", text, flags=re.I)
+    text = re.sub(r"\bsemiconductr\.", "semiconductor", text, flags=re.I)
+    text = re.sub(r"\btransistr\.", "transistor", text, flags=re.I)
+    text = re.sub(r"\boscillatn\.", "oscillation", text, flags=re.I)
+    text = re.sub(r"\bresonanc\.", "resonance", text, flags=re.I)
+    text = re.sub(r"\bentrop\.", "entropy", text, flags=re.I)
+    text = re.sub(r"\benthalp\.", "enthalpy", text, flags=re.I)
+    text = re.sub(r"\badiabatc\.", "adiabatic", text, flags=re.I)
+    text = re.sub(r"\bconductn\.", "conduction", text, flags=re.I)
+    text = re.sub(r"\bconvectn\.", "convection", text, flags=re.I)
+    # Heat/fluid: radiatn. radiation, diffusn. diffusion,
+    # viscos. viscosity, laminar. laminar,
+    # turbulnt. turbulent, isotherml. isothermal,
+    # isobaric. isobaric, volumetrc. volumetric,
+    # densit. density, porosit. porosity.
+    text = re.sub(r"\bradiatn\.", "radiation", text, flags=re.I)
+    text = re.sub(r"\bdiffusn\.", "diffusion", text, flags=re.I)
+    text = re.sub(r"\bviscos\.", "viscosity", text, flags=re.I)
+    text = re.sub(r"\blaminar\.", "laminar", text, flags=re.I)
+    text = re.sub(r"\bturbulnt\.", "turbulent", text, flags=re.I)
+    text = re.sub(r"\bisotherml\.", "isothermal", text, flags=re.I)
+    text = re.sub(r"\bisobaric\.", "isobaric", text, flags=re.I)
+    text = re.sub(r"\bvolumetrc\.", "volumetric", text, flags=re.I)
+    text = re.sub(r"\bdensit\.", "density", text, flags=re.I)
+    text = re.sub(r"\bporosit\.", "porosity", text, flags=re.I)
+    # Materials/mechanics: permeab. permeability, compressib. compressibility,
+    # elastic. elastic, plastic. plastic,
+    # ductil. ductility, tensil. tensile,
+    # shear. shear, torsion. torsion,
+    # bending. bending, buckling. buckling.
+    text = re.sub(r"\bpermeab\.", "permeability", text, flags=re.I)
+    text = re.sub(r"\bcompressib\.", "compressibility", text, flags=re.I)
+    text = re.sub(r"\belastic\.", "elastic", text, flags=re.I)
+    text = re.sub(r"\bplastic\.", "plastic", text, flags=re.I)
+    text = re.sub(r"\bductil\.", "ductility", text, flags=re.I)
+    text = re.sub(r"\btensil\.", "tensile", text, flags=re.I)
+    text = re.sub(r"\bshear\.", "shear", text, flags=re.I)
+    text = re.sub(r"\btorsion\.", "torsion", text, flags=re.I)
+    text = re.sub(r"\bbending\.", "bending", text, flags=re.I)
+    text = re.sub(r"\bbuckling\.", "buckling", text, flags=re.I)
+    # Materials/mechanics: torque. torque, deflectn. deflection,
+    # strain. strain, stress. stress,
+    # fatigue. fatigue, creep. creep,
+    # hardnes. hardness, toughnes. toughness,
+    # brittle. brittle, malleab. malleability.
+    text = re.sub(r"\btorque\.", "torque", text, flags=re.I)
+    text = re.sub(r"\bdeflectn\.", "deflection", text, flags=re.I)
+    text = re.sub(r"\bstrain\.", "strain", text, flags=re.I)
+    text = re.sub(r"\bstress\.", "stress", text, flags=re.I)
+    text = re.sub(r"\bfatigue\.", "fatigue", text, flags=re.I)
+    text = re.sub(r"\bcreep\.", "creep", text, flags=re.I)
+    text = re.sub(r"\bhardnes\.", "hardness", text, flags=re.I)
+    text = re.sub(r"\btoughnes\.", "toughness", text, flags=re.I)
+    text = re.sub(r"\bbrittle\.", "brittle", text, flags=re.I)
+    text = re.sub(r"\bmalleab\.", "malleability", text, flags=re.I)
+    # Civil: cement. cement, concrete. concrete,
+    # aggreg. aggregate, mortar. mortar,
+    # reinforc. reinforcement, foundatn. foundation,
+    # column. column, beam. beam,
+    # slab. slab, footing. footing.
+    text = re.sub(r"\bcement\.", "cement", text, flags=re.I)
+    text = re.sub(r"\bconcrete\.", "concrete", text, flags=re.I)
+    text = re.sub(r"\baggreg\.", "aggregate", text, flags=re.I)
+    text = re.sub(r"\bmortar\.", "mortar", text, flags=re.I)
+    text = re.sub(r"\breinforc\.", "reinforcement", text, flags=re.I)
+    text = re.sub(r"\bfoundatn\.", "foundation", text, flags=re.I)
+    text = re.sub(r"\bcolumn\.", "column", text, flags=re.I)
+    text = re.sub(r"\bbeam\.", "beam", text, flags=re.I)
+    text = re.sub(r"\bslab\.", "slab", text, flags=re.I)
+    text = re.sub(r"\bfooting\.", "footing", text, flags=re.I)
+    # Civil aage: truss. truss, girder. girder,
+    # pile. pile, retain. retaining wall,
+    # embank. embankment, pavemnt. pavement,
+    # bitumen. bitumen, asphalt. asphalt,
+    # survey. surveying, levell. levelling.
+    text = re.sub(r"\btruss\.", "truss", text, flags=re.I)
+    text = re.sub(r"\bgirder\.", "girder", text, flags=re.I)
+    text = re.sub(r"\bpile\.", "pile", text, flags=re.I)
+    text = re.sub(r"\bretain\.", "retaining wall", text, flags=re.I)
+    text = re.sub(r"\bembank\.", "embankment", text, flags=re.I)
+    text = re.sub(r"\bpavemnt\.", "pavement", text, flags=re.I)
+    text = re.sub(r"\bbitumen\.", "bitumen", text, flags=re.I)
+    text = re.sub(r"\basphalt\.", "asphalt", text, flags=re.I)
+    text = re.sub(r"\bsurvey\.", "surveying", text, flags=re.I)
+    text = re.sub(r"\blevell\.", "levelling", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
