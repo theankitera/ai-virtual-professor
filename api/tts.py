@@ -63,6 +63,55 @@ def _clean_for_speech(text):
     text = re.sub(r"(\b[a-zA-Z_]\w*|\)|\])\s*%\s*(?=[a-zA-Z_]\w*|\d)",
                   r"\1 modulo ", text)
     text = re.sub(r"(\d)\s*%\s*(?=\d)", r"\1 modulo ", text)
+    # Frequency/data-rate ikaiyaan camelCase todne se PEHLE poore
+    # shabdon mein: warna GHz "G Hz", THz "tesla Hz" aur GBps
+    # "G Bps" ban jata tha aur neeche wale ikai-niyam kabhi lagte
+    # hi nahi the. Sirf ank ke baad wali ikai badlo.
+    for abbr, word in (("GHz", "gigahertz"), ("MHz", "megahertz"),
+                       ("kHz", "kilohertz"), ("THz", "terahertz"),
+                       ("PHz", "petahertz"),
+                       ("GBps", "gigabytes per second"),
+                       ("MBps", "megabytes per second"),
+                       ("KBps", "kilobytes per second"),
+                       ("TBps", "terabytes per second"),
+                       ("mAh", "milliampere hour"),
+                       ("kWh", "kilowatt hour"),
+                       ("MWh", "megawatt hour"),
+                       # dBm camelCase se "d Bm" banta tha; baaki
+                       # ikaiyon ka koi niyam hi nahi tha, professor
+                       # akshar-akshar bolta tha (uF/uA/um ASCII
+                       # roop hain, µ wale neeche pehle se hain).
+                       ("dBm", "decibel milliwatt"),
+                       ("uF", "microfarad"),
+                       ("uA", "microampere"),
+                       ("um", "micrometre"),
+                       ("MV", "megavolt"),
+                       ("mL", "millilitre"),
+                       ("Nm", "newton metre"),
+                       ("mT", "millitesla"),
+                       # Dabav wali ikaiyaan bhi camelCase se
+                       # "k Pa"/"M Pa"/"millimetre Hg" ban jati
+                       # thi, neeche wale niyam kabhi lagte nahi
+                       # the. MVA/uV/uH/mmol ka niyam hi nahi tha.
+                       ("kPa", "kilopascal"),
+                       ("MPa", "megapascal"),
+                       ("GPa", "gigapascal"),
+                       ("hPa", "hectopascal"),
+                       ("mmHg", "millimetre of mercury"),
+                       ("MVA", "megavolt ampere"),
+                       ("uV", "microvolt"),
+                       ("uH", "microhenry"),
+                       ("mmol", "millimole"),
+                       # MN/us ka niyam hi nahi tha (akshar-akshar
+                       # bolta tha); MΩ "M omega" aur mΩ "metre
+                       # omega" banta tha, kΩ pehle se theek tha.
+                       ("MN", "meganewton"),
+                       ("us", "microsecond"),
+                       ("MΩ", "megaohm"),
+                       ("mΩ", "milliohm")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # IPv4/IPv6 bhi camelCase se pehle: warna "I Pv4" banta tha.
+    text = re.sub(r"\bIPv(4|6)\b", r"I P version \1", text)
     # camelCase/PascalCase naam tod kar bolo: StudentRecord aur
     # HTTPRequest professor ek saans mein ajeeb bolta tha.
     text = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", text)
@@ -1385,6 +1434,50 @@ def _clean_for_speech(text):
     text = re.sub(r"\bbrokerage\.", "brokerage", text, flags=re.I)
     text = re.sub(r"\bcommission\.", "commission", text, flags=re.I)
     text = re.sub(r"\bdiscount\.", "discount", text, flags=re.I)
+    # branding. branding, packaging. packaging, customer. customer, consumer. consumer, supplier. supplier, manufacturer. manufacturer, producer. producer, partnership. partnership, corporation. corporation, cooperative. cooperative.
+    text = re.sub(r"\bbranding\.", "branding", text, flags=re.I)
+    text = re.sub(r"\bpackaging\.", "packaging", text, flags=re.I)
+    text = re.sub(r"\bcustomer\.", "customer", text, flags=re.I)
+    text = re.sub(r"\bconsumer\.", "consumer", text, flags=re.I)
+    text = re.sub(r"\bsupplier\.", "supplier", text, flags=re.I)
+    text = re.sub(r"\bmanufacturer\.", "manufacturer", text, flags=re.I)
+    text = re.sub(r"\bproducer\.", "producer", text, flags=re.I)
+    text = re.sub(r"\bpartnership\.", "partnership", text, flags=re.I)
+    text = re.sub(r"\bcorporation\.", "corporation", text, flags=re.I)
+    text = re.sub(r"\bcooperative\.", "cooperative", text, flags=re.I)
+    # entrepreneurship. entrepreneurship, entrepreneur. entrepreneur, startup. startup, venture. venture, investor. investor, stakeholder. stakeholder, director. director, manager. manager, employee. employee, employer. employer.
+    text = re.sub(r"\bentrepreneurship\.", "entrepreneurship", text, flags=re.I)
+    text = re.sub(r"\bentrepreneur\.", "entrepreneur", text, flags=re.I)
+    text = re.sub(r"\bstartup\.", "startup", text, flags=re.I)
+    text = re.sub(r"\bventure\.", "venture", text, flags=re.I)
+    text = re.sub(r"\binvestor\.", "investor", text, flags=re.I)
+    text = re.sub(r"\bstakeholder\.", "stakeholder", text, flags=re.I)
+    text = re.sub(r"\bdirector\.", "director", text, flags=re.I)
+    text = re.sub(r"\bmanager\.", "manager", text, flags=re.I)
+    text = re.sub(r"\bemployee\.", "employee", text, flags=re.I)
+    text = re.sub(r"\bemployer\.", "employer", text, flags=re.I)
+    # recruitment. recruitment, promotion. promotion, motivation. motivation, leadership. leadership, delegation. delegation, supervision. supervision, coordination. coordination, staffing. staffing, appraisal. appraisal, training. training.
+    text = re.sub(r"\brecruitment\.", "recruitment", text, flags=re.I)
+    text = re.sub(r"\bpromotion\.", "promotion", text, flags=re.I)
+    text = re.sub(r"\bmotivation\.", "motivation", text, flags=re.I)
+    text = re.sub(r"\bleadership\.", "leadership", text, flags=re.I)
+    text = re.sub(r"\bdelegation\.", "delegation", text, flags=re.I)
+    text = re.sub(r"\bsupervision\.", "supervision", text, flags=re.I)
+    text = re.sub(r"\bcoordination\.", "coordination", text, flags=re.I)
+    text = re.sub(r"\bstaffing\.", "staffing", text, flags=re.I)
+    text = re.sub(r"\bappraisal\.", "appraisal", text, flags=re.I)
+    text = re.sub(r"\btraining\.", "training", text, flags=re.I)
+    # planning. planning, organizing. organizing, controlling. controlling, directing. directing, communication. communication, decision. decision, strategy. strategy, policy. policy, objective. objective, goal. goal.
+    text = re.sub(r"\bplanning\.", "planning", text, flags=re.I)
+    text = re.sub(r"\borganizing\.", "organizing", text, flags=re.I)
+    text = re.sub(r"\bcontrolling\.", "controlling", text, flags=re.I)
+    text = re.sub(r"\bdirecting\.", "directing", text, flags=re.I)
+    text = re.sub(r"\bcommunication\.", "communication", text, flags=re.I)
+    text = re.sub(r"\bdecision\.", "decision", text, flags=re.I)
+    text = re.sub(r"\bstrategy\.", "strategy", text, flags=re.I)
+    text = re.sub(r"\bpolicy\.", "policy", text, flags=re.I)
+    text = re.sub(r"\bobjective\.", "objective", text, flags=re.I)
+    text = re.sub(r"\bgoal\.", "goal", text, flags=re.I)
     # College degree aur DBMS normal form sahi bolo. Khaas taur par
     # Ph.D. neeche wale aam Ph. = Phone niyam mein phans kar
     # "PhoneD" ban jata tha, isliye degree pehle pakdo.
