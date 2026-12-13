@@ -28,11 +28,51 @@ _audio_cache = {}
 _rate_buckets = {}
 
 
+_GENERIC_PRIMITIVES = {
+    "int", "char", "float", "double", "long", "short", "bool",
+    "boolean", "byte", "void", "string", "unsigned", "size_t",
+}
+
+
+def _generic_repl(match):
+    # Generics ke andar wala hissa asal type hi ho tabhi badlo:
+    # har comma-hissa Capitalized type, primitive, ek-akshar type
+    # parameter (T/K/V) ya nested badlav ka "X of Y" roop ho.
+    # Warna aam tulna (Foo<bar>) vaise ki vaisi chhod do.
+    inner = match.group(2).strip()
+    for part in inner.split(","):
+        part = part.strip().rstrip("*&").removesuffix("[]").strip()
+        if part.startswith("?"):
+            part = part[1:].strip()
+        if not part:
+            return match.group(0)
+        for token in part.split():
+            token = token.rstrip("*&").removesuffix("[]")
+            if token in ("of", "extends", "super", "const"):
+                continue
+            if token[0].isupper() or token in _GENERIC_PRIMITIVES:
+                continue
+            return match.group(0)
+    return match.group(1) + " of " + inner
+
+
 def _clean_for_speech(text):
     # Board par dikhne wale markdown chinh professor bol na de:
     # **bold**, # heading, `code`, [link](url) aur chinhon ko
     # bolne layak shabdon mein badlo. Asli shabd nahi badalte.
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    # Code comment ka niyam hi nahi tha: "// comment hai" professor
+    # "by by comment hai" aur "/* block */" "by block by" bolta
+    # tha. Block comment kahin bhi ho, marker hata kar "comment"
+    # bolo; line comment sirf line ki shuruaat ya ; { } ke baad
+    # wala pakdo taaki a//b / a // b floor division aur https://
+    # wala roop na phanse.
+    text = re.sub(r"/\*+\s*(.*?)\s*\*+/", r" comment \1 ", text,
+                  flags=re.S)
+    text = re.sub(r"(^|[;{}]\s*)//\s*(?=comment\b)", r"\1", text,
+                  flags=re.M | re.I)
+    text = re.sub(r"(^|[;{}]\s*)//\s*", r"\1comment ", text,
+                  flags=re.M)
     # Logical assignment ka niyam hi nahi tha: a ||= b "a ya bitwise
     # or barabar b", a &&= b "a and bitwise and barabar b" aur
     # a ??= b "a ?? barabar b" banta tha, kyunki neeche wale |= / &=
@@ -72,6 +112,36 @@ def _clean_for_speech(text):
     text = text.replace("|>", " pipe operator ")
     text = text.replace("<->", " dono taraf ").replace("<-->", " dono taraf ")
     text = text.replace("-->", " se ").replace("<--", " se ")
+    # C/C++ pointer chinh galat bolte the: ptr->data "ptr se data",
+    # int *p "int guna p", *p ka star gayab, p = &x "and x" banta
+    # tha. Bina-space wala identifier->identifier arrow operator
+    # hai (spaced Delhi -> Mumbai aur x->0 / n->infinity limit
+    # wala roop "se" hi rahe); type ke baad *p pointer ghoshna,
+    # = ( , ; ke baad *p deref "star p" aur &x "address of x" hai.
+    # Guna a * b / a *b, markdown *shabd* aur Ram & Shyam wala
+    # and nahi phansta kyunki wahan ye code-roop nahi hota.
+    for _ in range(3):
+        text = re.sub(r"\b([A-Za-z_]\w*)->(?!(?:infinity|inf)\b)"
+                      r"([A-Za-z_]\w*)", r"\1 arrow \2", text)
+    text = re.sub(r"\b(int|char|float|double|void|long|short|"
+                  r"unsigned|bool|byte)\s*\*\s*([A-Za-z_]\w*)",
+                  r"\1 pointer \2", text)
+    text = re.sub(r"(^|[=(:,;]\s*|\breturn\s+)\*([A-Za-z_]\w*)(?![\w*])",
+                  r"\1star \2", text)
+    text = re.sub(r"([=(:,;]\s*|\breturn\s+)&([A-Za-z_]\w*)",
+                  r"\1address of \2", text)
+    # Python function signature ke chinh galat bolte the:
+    # def f() -> int: mein "se int" aur **kwargs ka double-star
+    # bilkul gayab (bold wala niyam kha jata tha), jabki *args
+    # "star args" sahi tha. Return annotation sirf tab pakdo
+    # jab ) ke baad -> type aur phir : aaye, taaki Delhi ->
+    # Mumbai aur f(x) -> y mapping "se" hi rahe. **kwargs sirf
+    # ( ya , ke baad wala pakdo aur band ** wala bold roop
+    # (**important**) na phanse; 2 ** 10 power vaise hi rahe.
+    text = re.sub(r"\)\s*->\s*([A-Za-z_][\w\[\], ]*?)\s*:(?=\s|$)",
+                  r") returns \1:", text)
+    text = re.sub(r"([(,\[]\s*)\*\*([A-Za-z_]\w*)(?!\w*\*\*)",
+                  r"\1double star \2", text)
     text = text.replace("->", " se ").replace("=>", " isliye ")
     # Compound assignment sabse pehle: b -= 3 "- barabar", c *= 2
     # sirf "barabar" (* gayab) aur d /= 4 "by barabar" banta tha.
@@ -94,6 +164,29 @@ def _clean_for_speech(text):
     # !== aur != ek jaise bolte the, jabki ===/== alag hain;
     # strict wala bhi alag bolo.
     text = text.replace("!==", " triple barabar nahi ").replace("!=", " barabar nahi hai ")
+    # Generics ka niyam hi nahi tha: List<String> "List chhota hai
+    # String bada hai", Map<String, Integer> aur vector<int> bhi
+    # vaise hi, aur diamond new ArrayList<>() "barabar nahi hai"
+    # banta tha. Sirf bina-space chipka <Type> wala roop badlo
+    # (Capitalized class ya jaana-maana container), nested ke liye
+    # andar se bahar teen baar; aam tulna a < b / a<b>c nahi phansta.
+    _generic_left = (r"([A-Z][A-Za-z0-9_]+|vector|list|map|set|queue|"
+                     r"stack|deque|pair|optional|unordered_map|"
+                     r"unordered_set|priority_queue|array|tuple|"
+                     r"shared_ptr|unique_ptr|weak_ptr|atomic|future|"
+                     r"function|span|dictionary|hashmap|hashset)")
+    text = re.sub(r"\b" + _generic_left + r"<>", r"\1", text)
+    for _ in range(3):
+        text = re.sub(
+            r"\b" + _generic_left +
+            r"<\s*(\??\s*[A-Za-z_][\w\s,\[\]*&]*?)\s*>",
+            _generic_repl, text)
+    # SQL ka <> bhi barabar-nahi hai; bina niyam ke woh
+    # "chhota hai bada hai" banta tha. |x| / |-5| / |a-b| mod
+    # hai, "ya x ya" nahi; bina-space wala roop hi pakdo taaki
+    # bitwise a | b aur table wali | Name | line na phanse.
+    text = text.replace("<>", " barabar nahi hai ")
+    text = re.sub(r"\|(-?[\w.]+(?:[-+*/][\w.]+)*)\|", r" mod \1 ", text)
     text = text.replace("===", " triple equal ").replace("==", " double equal ")
     text = text.replace("&&", " and ").replace("||", " or ")
     # Markdown bold (**shabd**) power wale ** se pehle hatao,
@@ -384,6 +477,12 @@ def _clean_for_speech(text):
     # HTTPRequest professor ek saans mein ajeeb bolta tha.
     text = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
+    # #include <bits/stdc++.h> increment wale niyam se pehle pakdo,
+    # warna stdc++ "stdc increment" ban kar header toot jata tha.
+    text = re.sub(r"#include\s*[<\"]([\w./+-]+)[>\"]",
+                  lambda m: "hash include " + m.group(1)
+                  .replace(".", " dot ").replace("/", " slash ")
+                  .replace("+", " plus "), text)
     text = re.sub(r"\b([a-zA-Z]\w*)\+\+(?=[\s;,.\)]|$)", r"\1 increment", text)
     text = re.sub(r"\b([a-zA-Z]\w*)--(?=[\s;,.\)]|$)", r"\1 decrement", text)
     # Factorial sirf ganit wale sandarbh mein: "5! = 120" / "n! factorial".
@@ -449,15 +548,25 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<=\w)\s*~\s*(?=\w)", " lagbhag ", text)
     # Code ka #include aur beech vaakya ka #shabd hash bolo; line
     # ki shuruaat wala markdown heading (# Heading) aisa hi rahe.
-    text = re.sub(r"(?m)^#(include|define|pragma|import)\b", r"hash \1", text)
+    text = re.sub(r"(?m)^#(include|define|pragma|import|ifdef|ifndef|"
+                  r"endif|elif|else|undef|error|warning|line)\b",
+                  r"hash \1", text)
     text = re.sub(r"(?<=\s)#(?=[A-Za-z])", "hash ", text)
+    # #include <stdio.h> / "myheader.h" ke bracket professor
+    # "chhota hai ... bada hai" bolta tha; header ka naam hi bolo,
+    # dot aur slash shabdon mein (bits/stdc++.h bhi).
+    text = re.sub(r"\bhash include\s*[<\"]([\w./+-]+)[>\"]",
+                  lambda m: "hash include " + m.group(1)
+                  .replace(".", " dot ").replace("/", " slash "), text)
     # Big-O notation professor "O bracket" na bole: O(n log n) ko
     # "big O of n log n" bolo. Sirf bade O ke baad bracket ho tabhi.
     text = re.sub(r"\bO\(\s*([^()]*?)\s*\)", r"big O of \1", text)
     text = re.sub(r"\bO\(\s*", "big O of ", text)
     # Ank range 10-20 ko "10 se 20" bolo; date (2026-12-07) aur
     # ghataav (10 - 20, spaces ke saath) aise hi rehte hain.
-    text = re.sub(r"(?<![\d-])(\d+)-(\d+)(?![-\d])", r"\1 se \2", text)
+    # Barabar se pehle wala 10-3=7 range nahi, ghataav hai.
+    text = re.sub(r"(?<![\d-])(\d+)-(\d+)(?![-\d])(?!\s*=)",
+                  r"\1 se \2", text)
     # x-axis/y-axis ka hyphen professor na bole.
     text = re.sub(r"\b([xyzXYZ])-axis\b", r"\1 axis", text)
     text = text.replace("=", " barabar ").replace("+", " plus ")
@@ -1981,6 +2090,20 @@ def _clean_for_speech(text):
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
     text = text.replace("@", " at ")
+    # Minus chinh shabdon mein: plus/barabar/guna pehle se shabdon
+    # mein hain, par "-" vaise hi reh jata tha (x - y, x = -5,
+    # temp -10 degree). Spaces wala ghataav, shuruaat/operator ke
+    # baad wala negative, aur ek-akshar variable wala x-1/a-b
+    # pakdo; well-known/e-mail/COVID-19/date ke hyphen nahi.
+    text = re.sub(r"(?<=[\w)\]]) - (?=-?[\w(\[])", " minus ", text)
+    text = re.sub(r"(?<=[\w)\]]) -(?=[\d(\[])", " minus ", text)
+    text = re.sub(r"(?<![A-Za-z])([a-zA-Z])-(\d)", r"\1 minus \2",
+                  text)
+    text = re.sub(r"(?<![A-Za-z])([a-z])-([a-z])(?![a-z])",
+                  r"\1 minus \2", text)
+    text = re.sub(r"(\d)-(\d)(?=\s+barabar\b)", r"\1 minus \2", text)
+    text = re.sub(r"(^|[\s(\[,;:])-(?=[\dA-Za-z(])", r"\1minus ",
+                  text, flags=re.M)
     # Ganit/board chinh: power, square root, plus-minus, infinity aur
     # Greek akshar (relational algebra ke sigma/pi, theta join) shabdon
     # mein, warna professor inhe chhod deta hai.
