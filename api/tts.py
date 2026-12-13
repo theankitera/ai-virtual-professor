@@ -33,29 +33,106 @@ def _clean_for_speech(text):
     # **bold**, # heading, `code`, [link](url) aur chinhon ko
     # bolne layak shabdon mein badlo. Asli shabd nahi badalte.
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    # Logical assignment ka niyam hi nahi tha: a ||= b "a ya bitwise
+    # or barabar b", a &&= b "a and bitwise and barabar b" aur
+    # a ??= b "a ?? barabar b" banta tha, kyunki neeche wale |= / &=
+    # pehle pakde jate the. Ye compound assignment se pehle badlo.
+    # Spread/rest ...arr vaise ka vaisa bachta tha (professor bolta
+    # hi nahi tha); sirf shabd se chipka ... badlo taaki vaakya ka
+    # "socho... phir" wala ellipsis na phanse. Python walrus x := 5
+    # "x : barabar 5" banta tha.
+    text = text.replace("||=", " logical or barabar ")
+    text = text.replace("&&=", " logical and barabar ")
+    text = text.replace("??=", " nullish barabar ")
+    text = re.sub(r"(?<![\w.])\.\.\.(?=[A-Za-z_])", "spread ", text)
+    text = text.replace(":=", " walrus assignment ")
+    # Ternary operator ka niyam hi nahi tha: a > b ? a : b mein
+    # "?" aur ":" vaise ke vaise bachte the (professor bolta hi
+    # nahi tha). Condition ke baad ? ... : ... wala roop hi
+    # badlo; ?. (optional chain), ?? (nullish) aur vaakya wala
+    # sawal "kya hua? batao" nahi phansta kyunki wahan aage
+    # colon wala hissa nahi hota. Nested ternary ke liye do baar.
+    for _ in range(2):
+        text = re.sub(
+            r"(?<=[\w\)\]])\s*\?(?![.?=])\s*"
+            r"([\w\"'\(\[][\w\s.()\[\]'\"+\-*/%<>=!&|]{0,40}?)\s*"
+            r":(?![=:])\s*(?=[\w\"'\(\[])",
+            r" ho to \1 varna ", text)
     # Board ke chinh bolne layak shabdon mein: teer, barabar, plus
     # aur aam sankshipt shabd professor akshar-akshar na bole.
+    # Spaceship <=> "chhota hai isliye" aur regex match =~ sirf
+    # "barabar" / !~ mein "!" vaise ka vaisa banta tha; ye teeno
+    # ->/=>/<=/!= se pehle pakdo warna chinh toot jayega.
+    text = text.replace("<=>", " spaceship comparison ")
+    text = text.replace("=~", " regex match ").replace("!~", " regex match nahi ")
+    # Pipe |> "ya bada hai", dono-taraf teer <-> "chhota hai se"
+    # aur lambe teer -->/<-- mein ek "-" bachta tha; ye ->/=> aur
+    # chhota/bada wale niyamon se pehle pakdo. => vaise hi rakho:
+    # tark mein iska matlab "isliye" hi hai.
+    text = text.replace("|>", " pipe operator ")
+    text = text.replace("<->", " dono taraf ").replace("<-->", " dono taraf ")
+    text = text.replace("-->", " se ").replace("<--", " se ")
     text = text.replace("->", " se ").replace("=>", " isliye ")
+    # Compound assignment sabse pehle: b -= 3 "- barabar", c *= 2
+    # sirf "barabar" (* gayab) aur d /= 4 "by barabar" banta tha.
+    # Lambe roop (**=, //=, <<=, >>=) chhote se pehle, warna
+    # >>= ka ">=" pehle pakda jayega.
+    for op, word in (("**=", "power barabar"), ("//=", "floor division barabar"),
+                     ("<<=", "left shift barabar"),
+                     (">>=", "right shift barabar"),
+                     ("+=", "plus barabar"), ("-=", "minus barabar"),
+                     ("*=", "guna barabar"), ("/=", "bhaag barabar"),
+                     ("%=", "modulo barabar"),
+                     ("&=", "bitwise and barabar"),
+                     ("|=", "bitwise or barabar"),
+                     ("^=", "bitwise xor barabar")):
+        text = text.replace(op, " " + word + " ")
     # ">=" aur "<=" akela "=" badalne se pehle, warna chinh toot jayega.
     text = text.replace(">=", " bada ya barabar ").replace("<=", " chhota ya barabar ")
     # Code/ganit ke chinh bhi akela "=" / "+" badalne se pehle, warna
     # "!=" galat " ! barabar" aur "==" "barabar barabar" ban jata tha.
-    text = text.replace("!==", " barabar nahi hai ").replace("!=", " barabar nahi hai ")
+    # !== aur != ek jaise bolte the, jabki ===/== alag hain;
+    # strict wala bhi alag bolo.
+    text = text.replace("!==", " triple barabar nahi ").replace("!=", " barabar nahi hai ")
     text = text.replace("===", " triple equal ").replace("==", " double equal ")
     text = text.replace("&&", " and ").replace("||", " or ")
+    # Markdown bold (**shabd**) power wale ** se pehle hatao,
+    # warna band wala ** "power" ban jata hai.
+    text = re.sub(r"\*\*([^\s*][^*]*[^\s*]|[^\s*])\*\*", r"\1", text)
+    # Baaki code operatoron ka niyam hi nahi tha: x**2 sirf "x 2",
+    # a//b "a by by b", x << 2 "chhota hai chhota hai" aur prefix
+    # ++i "plus plus i" / --i vaise ka vaisa banta tha (postfix
+    # i++ pehle se "i increment" tha). ** markdown bold se pehle
+    # pakdo, lekin sirf operand ke turant baad wala (space wala
+    # sirf ank-ank ke beech) taaki **shabd** bold hi rahe; //
+    # mein https:// wala nahi phansta kyunki beech mein : hai.
+    text = text.replace(">>>", " unsigned right shift ")
+    text = text.replace("<<", " left shift ").replace(">>", " right shift ")
+    text = re.sub(r"([\w\)\]])\*\*\s*(?=[\w\(])", r"\1 power ", text)
+    text = re.sub(r"(\d)\s+\*\*\s+(?=\d)", r"\1 power ", text)
+    text = re.sub(r"([\w\)\]])\s*//\s*(?=[\w\(])", r"\1 floor division ", text)
+    text = re.sub(r"(^|[\s=(:,;])\+\+([a-zA-Z_]\w*)",
+                  r"\1pre increment \2", text)
+    text = re.sub(r"(^|[\s=(:,;])--([a-zA-Z_]\w*)",
+                  r"\1pre decrement \2", text)
     # Bhashaon ke naam increment se pehle: C++ "C increment" aur
     # C# sirf "C" ban jata tha. .NET bhi "dot NET" bolo.
-    text = re.sub(r"\bC\+\+", "C plus plus", text)
+    # C++17 mein version chipak jata tha ("plus plus17"), isliye
+    # peeche space rakho; aam "C++ hai" mein dohra space ant mein
+    # saaf ho jata hai.
+    text = re.sub(r"\bC\+\+", "C plus plus ", text)
     text = re.sub(r"\b([CF])#", r"\1 sharp", text)
     text = re.sub(r"\.NET\b", "dot NET", text)
     # SQL ka SELECT * aur code ka guna chinh: * chupchaap gayab ho
     # jata tha (2 * 3 sirf "2 3" banta tha). Markdown *shabd* aisa
     # hi rahe, isliye guna sirf do operands ke beech wala * hai.
     text = re.sub(r"\bSELECT\s+\*", "SELECT star", text, flags=re.I)
-    # Markdown zor (*shabd* / **shabd**) pehle hatao, warna band
+    # COUNT(*) ka star bhi gayab ho jata tha ("COUNT( )" banta tha).
+    text = re.sub(r"\b(COUNT)\s*\(\s*\*\s*\)", r"\1 star", text, flags=re.I)
+    # Markdown zor (*shabd*) guna se pehle hatao, warna band
     # wala * agle shabd se guna ban jata hai. Guna wale * ke aas
     # paas space hota hai, isliye woh ismein nahi phansta.
-    text = re.sub(r"\*\*([^\s*][^*]*[^\s*]|[^\s*])\*\*", r"\1", text)
+    # (**shabd** upar power wale niyam se pehle hat chuka hai.)
     text = re.sub(r"\*([^\s*][^*]*[^\s*]|[^\s*])\*", r"\1", text)
     text = re.sub(r"([\w\)\]])\s*\*\s*(?=[\w\(])", r"\1 guna ", text)
     # Modulo wala % percent nahi hai: a % b / 10 % 3 ko "modulo"
@@ -108,7 +185,198 @@ def _clean_for_speech(text):
                        ("MN", "meganewton"),
                        ("us", "microsecond"),
                        ("MΩ", "megaohm"),
-                       ("mΩ", "milliohm")):
+                       ("mΩ", "milliohm"),
+                       # GJ/TJ/TW/GVA/uC/nC/pC/uT ka niyam hi nahi
+                       # tha; uWb "u Wb", mSv "metre Sv" aur kBq
+                       # "k Bq" banta tha.
+                       ("GJ", "gigajoule"),
+                       ("TJ", "terajoule"),
+                       ("TW", "terawatt"),
+                       ("GVA", "gigavolt ampere"),
+                       ("uC", "microcoulomb"),
+                       ("nC", "nanocoulomb"),
+                       ("pC", "picocoulomb"),
+                       ("uWb", "microweber"),
+                       ("uT", "microtesla"),
+                       ("mSv", "millisievert"),
+                       ("kBq", "kilobecquerel"),
+                       # mJ/uJ/nJ/mS/uS/kS/Torr/AU/kat/nT/pT/mC/kC
+                       # ka niyam hi nahi tha; mTorr "metre Torr",
+                       # uSv "u Sv", MBq "M Bq", mGy "metre Gy" aur
+                       # mWb "metre Wb" banta tha.
+                       ("mJ", "millijoule"),
+                       ("uJ", "microjoule"),
+                       ("nJ", "nanojoule"),
+                       ("mS", "millisiemens"),
+                       ("uS", "microsiemens"),
+                       ("kS", "kilosiemens"),
+                       ("mTorr", "millitorr"),
+                       ("Torr", "torr"),
+                       ("AU", "astronomical unit"),
+                       ("kat", "katal"),
+                       ("Mpc", "megaparsec"),
+                       ("kpc", "kiloparsec"),
+                       ("Gpc", "gigaparsec"),
+                       ("uSv", "microsievert"),
+                       ("nSv", "nanosievert"),
+                       ("MBq", "megabecquerel"),
+                       ("GBq", "gigabecquerel"),
+                       ("mGy", "milligray"),
+                       ("uGy", "microgray"),
+                       ("kGy", "kilogray"),
+                       ("mWb", "milliweber"),
+                       ("kWb", "kiloweber"),
+                       ("nT", "nanotesla"),
+                       ("pT", "picotesla"),
+                       ("mC", "millicoulomb"),
+                       ("kC", "kilocoulomb"),
+                       # uW/nW/pW/fs/dBW/nA/pA/nS/aF/kmol/umol/
+                       # nmol/pmol/IU/cP/KiB aadi ka niyam hi nahi
+                       # tha; GΩ "G omega", TΩ "tesla omega",
+                       # dBi "d Bi" aur mEq "metre Eq" banta tha.
+                       ("uW", "microwatt"),
+                       ("nW", "nanowatt"),
+                       ("pW", "picowatt"),
+                       ("fs", "femtosecond"),
+                       ("dBW", "decibel watt"),
+                       ("dBi", "decibel isotropic"),
+                       ("S", "siemens"),
+                       ("nA", "nanoampere"),
+                       ("pA", "picoampere"),
+                       ("GΩ", "gigaohm"),
+                       ("TΩ", "teraohm"),
+                       ("uΩ", "microohm"),
+                       ("nS", "nanosiemens"),
+                       ("aF", "attofarad"),
+                       ("kmol", "kilomole"),
+                       ("umol", "micromole"),
+                       ("nmol", "nanomole"),
+                       ("pmol", "picomole"),
+                       ("IU", "international unit"),
+                       ("mEq", "milliequivalent"),
+                       ("cP", "centipoise"),
+                       ("KiB", "kibibyte"),
+                       ("MiB", "mebibyte"),
+                       ("GiB", "gibibyte"),
+                       ("TiB", "tebibyte"),
+                       # mN/uN/kA/mF/kF/uL/ug/ng/bps/kbps/kvar/
+                       # Mvar/tsp/tbsp/mM/uM/nM/pM/fM ka niyam hi
+                       # nahi tha; kDa "k Da", mCi "metre Ci",
+                       # cSt "c St", kVAr "kilovolt Ar" aur inHg
+                       # "in Hg" banta tha.
+                       ("mN", "millinewton"),
+                       ("uN", "micronewton"),
+                       ("kA", "kiloampere"),
+                       ("mF", "millifarad"),
+                       ("kF", "kilofarad"),
+                       ("uL", "microlitre"),
+                       ("ug", "microgram"),
+                       ("ng", "nanogram"),
+                       ("bps", "bits per second"),
+                       ("kbps", "kilobits per second"),
+                       ("kvar", "kilovolt ampere reactive"),
+                       ("Mvar", "megavolt ampere reactive"),
+                       ("kVAr", "kilovolt ampere reactive"),
+                       ("inHg", "inches of mercury"),
+                       ("mH2O", "metres of water"),
+                       ("tsp", "teaspoon"),
+                       ("tbsp", "tablespoon"),
+                       ("mM", "millimolar"),
+                       ("uM", "micromolar"),
+                       ("nM", "nanomolar"),
+                       ("pM", "picomolar"),
+                       ("fM", "femtomolar"),
+                       ("kDa", "kilodalton"),
+                       ("MDa", "megadalton"),
+                       ("mCi", "millicurie"),
+                       ("uCi", "microcurie"),
+                       ("cSt", "centistoke"),
+                       ("mG", "milligauss"),
+                       ("uG", "microgauss"),
+                       ("kgf", "kilogram force"),
+                       ("lbf", "pound force"),
+                       # mPa "metre Pa", mHz "metre Hz", uPa/nPa/
+                       # uHz "u Pa" aadi bante the; GV/GN/pN/fN/
+                       # GS/MS/hL/cL/ML/GL/pg/cg/dg/hg/dag/TeV/
+                       # dBA/dBV/ksi/nCi/pCi/mBq/uBq/nBq/mkat/
+                       # ukat/nkat ka niyam hi nahi tha, professor
+                       # akshar-akshar bolta tha.
+                       ("mPa", "millipascal"),
+                       ("uPa", "micropascal"),
+                       ("nPa", "nanopascal"),
+                       ("mHz", "millihertz"),
+                       ("uHz", "microhertz"),
+                       ("GV", "gigavolt"),
+                       ("GN", "giganewton"),
+                       ("pN", "piconewton"),
+                       ("fN", "femtonewton"),
+                       ("GS", "gigasiemens"),
+                       ("MS", "megasiemens"),
+                       ("hL", "hectolitre"),
+                       ("cL", "centilitre"),
+                       ("ML", "megalitre"),
+                       ("GL", "gigalitre"),
+                       ("pg", "picogram"),
+                       ("cg", "centigram"),
+                       ("dg", "decigram"),
+                       ("hg", "hectogram"),
+                       ("dag", "decagram"),
+                       ("MWb", "megaweber"),
+                       ("TeV", "tera electron volt"),
+                       ("PeV", "peta electron volt"),
+                       ("dBA", "decibel A weighted"),
+                       ("dBV", "decibel volt"),
+                       ("ksi", "kilo pounds per square inch"),
+                       ("nCi", "nanocurie"),
+                       ("pCi", "picocurie"),
+                       ("mBq", "millibecquerel"),
+                       ("uBq", "microbecquerel"),
+                       ("nBq", "nanobecquerel"),
+                       ("mkat", "millikatal"),
+                       ("ukat", "microkatal"),
+                       ("nkat", "nanokatal"),
+                       # nV/pV/MA/GA/PW/EW/kH/kT/MT/fm/dm/dam/hm/
+                       # nL/pL/daL/kt/Mt/pJ/klx/PiB/mK/uK/mrad/
+                       # urad/km2/m2/cm2/mm2/km3/m3/cm3/mm3 ka
+                       # niyam hi nahi tha, professor akshar-
+                       # akshar bolta tha; kSv "k Sv", kCi "k Ci",
+                       # MCi "M Ci" banta tha.
+                       ("nV", "nanovolt"),
+                       ("pV", "picovolt"),
+                       ("MA", "megaampere"),
+                       ("GA", "gigaampere"),
+                       ("PW", "petawatt"),
+                       ("EW", "exawatt"),
+                       ("kH", "kilohenry"),
+                       ("kT", "kilotesla"),
+                       ("MT", "megatesla"),
+                       ("kSv", "kilosievert"),
+                       ("kCi", "kilocurie"),
+                       ("MCi", "megacurie"),
+                       ("fm", "femtometre"),
+                       ("dm", "decimetre"),
+                       ("dam", "decametre"),
+                       ("hm", "hectometre"),
+                       ("nL", "nanolitre"),
+                       ("pL", "picolitre"),
+                       ("daL", "decalitre"),
+                       ("kt", "kilotonne"),
+                       ("Mt", "megatonne"),
+                       ("pJ", "picojoule"),
+                       ("klx", "kilolux"),
+                       ("PiB", "pebibyte"),
+                       ("mK", "millikelvin"),
+                       ("uK", "microkelvin"),
+                       ("mrad", "milliradian"),
+                       ("urad", "microradian"),
+                       ("km2", "square kilometre"),
+                       ("m2", "square metre"),
+                       ("cm2", "square centimetre"),
+                       ("mm2", "square millimetre"),
+                       ("km3", "cubic kilometre"),
+                       ("m3", "cubic metre"),
+                       ("cm3", "cubic centimetre"),
+                       ("mm3", "cubic millimetre")):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # IPv4/IPv6 bhi camelCase se pehle: warna "I Pv4" banta tha.
     text = re.sub(r"\bIPv(4|6)\b", r"I P version \1", text)
@@ -122,11 +390,43 @@ def _clean_for_speech(text):
     # Aam vaakya ka "!" (bahut badhiya!) aise hi rehta hai.
     text = re.sub(r"\b(\d+|[a-zA-Z])!\s+factorial\b", r"\1 factorial", text, flags=re.I)
     text = re.sub(r"\b(\d+|[a-zA-Z])!(?=\s*=)", r"\1 factorial", text)
+    # Logical NOT: !flag / !(a>b) ka "!" vaise ka vaisa bachta tha,
+    # professor use bolta hi nahi tha. "!=" upar pehle hi hat chuka
+    # hai; factorial/exclamation mein "!" ke baad shabd chipka nahi
+    # hota, isliye sirf shabd/bracket se chipka "!" not banta hai.
+    text = re.sub(r"(?<![\w!])!(?=[A-Za-z(])", "not ", text)
+    # C++ scope resolution: std::cout / Math::sqrt ka "::" vaise ka
+    # vaisa bachta tha. Samay (10:30) aur ratio wala ek colon alag
+    # hai, ye niyam sirf double colon par lagta hai.
+    text = re.sub(r"(?<=\w)::(?=\w)", " scope ", text)
+    text = re.sub(r"(?<![\w:])::(?=\w)", "scope ", text)
+    # JS optional chaining / nullish aur bitwise NOT ka niyam hi nahi
+    # tha: user?.name aur value ?? 0 vaise ke vaise bachte the, ~x ka
+    # "~" chup-chaap gayab ho jata tha. "??" sirf code wale roop mein
+    # (dono taraf chipka, ya dono taraf space) badlo taaki vaakya ka
+    # "kya hua?? batao" na phanse; "~5" lagbhag wala pehle hat chuka
+    # hai, isliye "~" ke baad shabd/bracket ho tabhi bitwise not.
+    text = re.sub(r"(?<=[\w)\]])\?\.(?=[A-Za-z_(\[])", " optional chain ", text)
+    text = re.sub(r"(?<=\w)\?\?(?=\w)", " nullish coalescing ", text)
+    text = re.sub(r"(?<=[\w)\]]) \?\? (?=[\w(\[\"'])",
+                  " nullish coalescing ", text)
+    text = re.sub(r"(?<![\w~])~(?=[A-Za-z(])", "bitwise not ", text)
     text = re.sub(r"\blog_(\d+)\b", r"log base \1", text, flags=re.I)
     text = re.sub(r"\blog\s*(2|10)\b", r"log base \1", text, flags=re.I)
-    text = re.sub(r"\bln\s*\(", "natural log (", text)
-    text = re.sub(r"\bsqrt\s*\(", "square root of (", text, flags=re.I)
-    text = re.sub(r"\bcbrt\s*\(", "cube root of (", text, flags=re.I)
+    # Function ke bracket professor na bole: sqrt(16) "square root
+    # of (16)" banta tha, band bracket bhi bachta tha. Saada arg
+    # (bina nested bracket) ho to dono bracket hatao; nested ho to
+    # purana khula-bracket wala roop fallback rahe.
+    text = re.sub(r"\bln\s*\(([^()]*)\)", r"natural log of \1", text)
+    text = re.sub(r"\bln\s*\(", "natural log of ", text)
+    text = re.sub(r"\bsqrt\s*\(([^()]*)\)", r"square root of \1",
+                  text, flags=re.I)
+    text = re.sub(r"\bsqrt\s*\(", "square root of ", text, flags=re.I)
+    text = re.sub(r"\bcbrt\s*\(([^()]*)\)", r"cube root of \1",
+                  text, flags=re.I)
+    text = re.sub(r"\bcbrt\s*\(", "cube root of ", text, flags=re.I)
+    # and/or ko slash wala niyam "and by or" bana deta tha.
+    text = re.sub(r"\band\s*/\s*or\b", "and or", text, flags=re.I)
     # Scientific notation: 1.5e-3 ko professor akshar-akshar na bole.
     text = re.sub(r"\b(\d+(?:\.\d+)?)e([+-]?\d+)\b",
                   r"\1 guna 10 power \2", text)
@@ -153,6 +453,7 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<=\s)#(?=[A-Za-z])", "hash ", text)
     # Big-O notation professor "O bracket" na bole: O(n log n) ko
     # "big O of n log n" bolo. Sirf bade O ke baad bracket ho tabhi.
+    text = re.sub(r"\bO\(\s*([^()]*?)\s*\)", r"big O of \1", text)
     text = re.sub(r"\bO\(\s*", "big O of ", text)
     # Ank range 10-20 ko "10 se 20" bolo; date (2026-12-07) aur
     # ghataav (10 - 20, spaces ke saath) aise hi rehte hain.
