@@ -8,6 +8,7 @@ Response header X-TTS-Provider batata hai asli awaaz kahan se aayi.
 """
 
 import asyncio
+import html
 import json
 import re
 import time
@@ -60,7 +61,90 @@ def _clean_for_speech(text):
     # Board par dikhne wale markdown chinh professor bol na de:
     # **bold**, # heading, `code`, [link](url) aur chinhon ko
     # bolne layak shabdon mein badlo. Asli shabd nahi badalte.
+    # Markup safai sabse pehle: HTML entity (&amp; "and amp;",
+    # &lt; "address of lt;" banta tha), tasveer ![alt](url) ka
+    # "!" "not" banta tha, markdown table ki har pipe "ya" aur
+    # separator "---" bolta tha, aur <b>bold</b> jaise tag
+    # "chhota hai b bada hai" bante the. Entity sirf semicolon
+    # wali pakdo (AT&T, Ram & Shyam nahi phanste), tag sirf
+    # jaane-maane naam wale (List<String>, a < b nahi phanste),
+    # table sirf woh line jo pipe se shuru/khatm ho aur jisme
+    # kam se kam do pipe hon (a | b, P(A|B), ||v|| nahi phanste).
+    text = re.sub(r"&(?:#\d{1,7}|#[xX][0-9A-Fa-f]{1,6}|"
+                  r"[A-Za-z][A-Za-z0-9]{1,31});",
+                  lambda m: html.unescape(m.group(0)), text)
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    def _table_line(line):
+        stripped = line.strip()
+        if stripped.count("|") < 2:
+            return line
+        if stripped.startswith("||") or stripped.endswith("||"):
+            return line
+        if not (stripped.startswith("| ") or stripped.endswith("|")):
+            return line
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if len(cells) < 2:
+            return line
+        if cells and all(re.fullmatch(r":?-{1,}:?", c) for c in cells):
+            return ""
+        if any(re.fullmatch(r"[+\-*/=<>]+", c) for c in cells if c):
+            return line
+        return ", ".join(c for c in cells if c)
+    text = "\n".join(_table_line(line) for line in text.split("\n"))
+    text = re.sub(r"</?(?:b|i|u|s|strong|em|br|p|div|span|ul|ol|li|"
+                  r"h[1-6]|code|pre|a|table|thead|tbody|tr|td|th|"
+                  r"sub|sup|small|mark|blockquote|hr)"
+                  r"(?:\s[^>]*)?/?>",
+                  " ", text, flags=re.I)
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    # Ank wali tareekh galat bolti thi: 2026-12-14 aur
+    # 14-12-2026 vaise ke vaise bachte the (hyphen minus jaisa
+    # sunta tha) aur 14/12/2026 "14 slash 12 slash 2026"
+    # banta tha. Sirf poori tareekh (din, mahina, saal) pakdo
+    # aur mahina shabdon mein bolo; Bharatiya kram din/mahina
+    # hai, par doosra ank 12 se bada ho to mahina/din samjho
+    # (12/14/2026). Din mahine ke hisaab se jaancho (31/02
+    # tareekh nahi). Range 10-20, chapter 3-5, version 2.5.1,
+    # IP 192.168.1.1, ratio 3:2, samay 10:30 aur bina-saal
+    # 14/12 (bhinna ho sakta hai) nahi phanste.
+    _month_name = ["", "January", "February", "March", "April",
+                   "May", "June", "July", "August", "September",
+                   "October", "November", "December"]
+    def _date_word(day, month, year):
+        day, month, year = int(day), int(month), int(year)
+        if year < 100:
+            year += 2000
+        leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+        last = [31, 29 if leap else 28, 31, 30, 31, 30,
+                31, 31, 30, 31, 30, 31][month - 1]
+        if day > last:
+            return None
+        return "%d %s %d" % (day, _month_name[month], year)
+    def _iso_date(match):
+        word = _date_word(match.group(4), match.group(3),
+                          match.group(1))
+        return word if word else match.group(0)
+    text = re.sub(r"(?<![\d.])((?:19|20)\d\d)([-/])"
+                  r"(0?[1-9]|1[0-2])\2(0?[1-9]|[12]\d|3[01])"
+                  r"(?!\d)(?!\.\d)",
+                  _iso_date, text)
+    def _dmy_date(match):
+        first, second = int(match.group(1)), int(match.group(3))
+        if first <= 12 < second:
+            day, month = second, first
+        else:
+            day, month = first, second
+        if month > 12:
+            return match.group(0)
+        word = _date_word(day, month, match.group(4))
+        return word if word else match.group(0)
+    text = re.sub(r"(?<![\d.])(0?[1-9]|[12]\d|3[01])([-/.])"
+                  r"(0?[1-9]|[12]\d|3[01])\2((?:19|20)\d\d)"
+                  r"(?!\d)(?!\.\d)",
+                  _dmy_date, text)
+    text = re.sub(r"(?<![\d.])(0?[1-9]|[12]\d|3[01])([-/])"
+                  r"(0?[1-9]|[12]\d|3[01])\2(\d\d)(?!\d)",
+                  _dmy_date, text)
     # Calculus notation galat bolta tha: d2y/dx2 "d2y by dx2",
     # d^2y/dx^2 "d power 2y by dx power 2", ∫₀¹ / ∫_0^1
     # "integral 0 power 1" aur Σ_{i=1}^{n} "sigma i barabar 1
@@ -166,6 +250,88 @@ def _clean_for_speech(text):
                   r"(-?(?:infinity|∞|[0-9]+(?:\.[0-9]+)?|[A-Za-z])"
                   r"[+-]?)\s*\}?",
                   _lim_repl, text)
+    # Upar wale chinh (hat/vector/bar) bole hi nahi jaate the:
+    # x̂ / ŷ / v⃗ / AB̅ / x̄ (mean) / θ̂ mein combining chinh
+    # vaise ka vaisa bachta tha, TTS use chhod deta tha. Sirf
+    # akela akshar (ya AB jaisi do-bade-akshar jodi) pakdo,
+    # taaki café / naïve jaise shabd na phansein; ā ē jaise
+    # bhasha wale akshar chhue hi nahi.
+    text = text.replace("ŷ", "y hat").replace("Ŷ", "Y hat")
+    for _mark, _word in (("̂", "hat"), ("̃", "tilde"),
+                         ("̇", "dot"), ("̈", "double dot")):
+        text = re.sub(r"(?<![A-Za-z])([A-Za-z\u0370-\u03ff])"
+                      + _mark + r"(?![A-Za-z])",
+                      r"\1 " + _word, text)
+    for _mark, _word in (("̄", "bar"), ("̅", "bar"),
+                         ("⃗", "vector")):
+        text = re.sub(r"(?<![A-Za-z])([A-Z]{1,2})" + _mark
+                      + r"(?![A-Za-z])", r"\1 " + _word, text)
+        text = re.sub(r"(?<![A-Za-z])([A-Za-z\u0370-\u03ff])"
+                      + _mark + r"(?![A-Za-z])",
+                      r"\1 " + _word, text)
+    # Matrix aur log-base notation galat bolte the: A^T
+    # "A power T", A^{-1} "A power -1", A^* mein star gayab
+    # ("A power ..."), A^H "A power H", log₂ "log2" aur
+    # log_{10} "log 10" (base gayab) banta tha. Transpose
+    # sirf akela akshar ya bracket wala base pakdo, T ke
+    # baad chhota akshar ho to shabd wala exponent samjho
+    # (x^Total nahi phansta); inverse sirf bade akshar ya
+    # bracket base par, x^-1 / e^-x power hi rahen; star
+    # literal bolo taaki matlab na badle. floor(x)/ceil(x)
+    # ke bracket bhi hatao, jaise sqrt ke hat-te hain.
+    _mat_base = r"(?<![A-Za-z0-9])([A-Za-z]|\([^()]{1,24}\)" \
+                r"|\[[^\[\]]{1,24}\])"
+    text = re.sub(_mat_base + r"\s*\^\s*(?:\{\s*T\s*\}|T(?![a-z0-9]))",
+                  r"\1 transpose ", text)
+    text = re.sub(_mat_base + r"ᵀ(?![a-z0-9])",
+                  r"\1 transpose ", text)
+    text = re.sub(_mat_base + r"\s*\^\s*(?:\{\s*H\s*\}|H(?![a-z0-9]))",
+                  r"\1 conjugate transpose ", text)
+    text = re.sub(_mat_base + r"\s*\^\s*(?:\{\s*[†‡]\s*\}|[†‡])",
+                  r"\1 conjugate transpose ", text)
+    text = re.sub(_mat_base + r"\s*\^\s*(?:\{\s*\*\s*\}|\*(?![A-Za-z0-9]))",
+                  r"\1 star ", text)
+    _inv_base = r"(?<![A-Za-z0-9])([A-Z]|\([^()]{1,24}\)" \
+                r"|\[[^\[\]]{1,24}\])"
+    text = re.sub(_inv_base + r"\s*\^\s*(?:\{\s*-1\s*\}|-1(?![0-9]))",
+                  r"\1 inverse ", text)
+    text = re.sub(_inv_base + r"⁻¹(?![0-9])",
+                  r"\1 inverse ", text)
+    text = re.sub(r"\blog_\{([A-Za-z0-9]{1,6})\}",
+                  r"log base \1", text, flags=re.I)
+    text = re.sub(r"\blog_([A-Za-z])(?![A-Za-z0-9])",
+                  r"log base \1", text, flags=re.I)
+    _sub_map = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₐₑₓₙ", "0123456789aexn")
+    text = re.sub(r"\blog([₀₁₂₃₄₅₆₇₈₉ₐₑₓₙ]{1,6})",
+                  lambda m: "log base " +
+                  m.group(1).translate(_sub_map),
+                  text, flags=re.I)
+    text = re.sub(r"\b(floor|ceil)\(([^(),]{1,40})\)",
+                  r"\1 \2", text, flags=re.I)
+    # Set/number-theory notation galat bolte the: A \ B ka
+    # backslash gayab ("A B"), A^c "A power c", a ≡ b (mod n)
+    # "bilkul barabar", 5 | 10 "5 ya 10" aur gcd(12, 18) ke
+    # bracket bachte the. Set-difference sirf bade akshar wale
+    # set-naam par (path C:\Users, regex \d nahi phanste),
+    # complement sirf bade base par chhota c (x^c power hi
+    # rahe), congruence tabhi jab mod saath ho (pehchan
+    # a ≡ b bilkul barabar hi rahe), divides sirf ank-ank
+    # par aur table | 5 | 10 | nahi phanse.
+    text = re.sub(r"(?<![A-Za-z])([A-Z])\s+\\\s+([A-Z])(?![A-Za-z])",
+                  r"\1 minus \2", text)
+    text = re.sub(r"(?<![A-Za-z:])([A-Z])\\([A-Z])(?![A-Za-z])",
+                  r"\1 minus \2", text)
+    text = re.sub(r"(?<![A-Za-z0-9])([A-Z])\s*\^\s*"
+                  r"(?:\{\s*c\s*\}|c(?![A-Za-z0-9]))",
+                  r"\1 complement ", text)
+    text = re.sub(r"≡\s*([^\s()]{1,20})\s*\(?\s*mod\s+"
+                  r"([^\s()]{1,20})\)?",
+                  r"congruent to \1 mod \2", text)
+    text = re.sub(r"(?<![|\d])(?<!\| )(\d+)\s+\|\s+(\d+)(?!\s*\|)",
+                  r"\1 divides \2", text)
+    text = re.sub(r"\b(gcd|lcm|hcf)\(([^()]{1,40})\)",
+                  lambda m: " ".join(m.group(1).upper()) +
+                  " of " + m.group(2), text, flags=re.I)
     # Ganit wala khada chinh "|" galat bolta tha: conditional
     # probability P(A|B) "P(A ya B)" aur set-builder {x | x > 0}
     # "x ya x bada hai 0" banta tha, jabki matlab "given" aur
@@ -872,6 +1038,17 @@ def _clean_for_speech(text):
     text = text.replace("=", " barabar ").replace("+", " plus ")
     text = re.sub(r"\be\.g\.", "for example", text, flags=re.I)
     text = re.sub(r"\bi\.e\.", "matlab", text, flags=re.I)
+    # a.m./p.m. ka niyam neeche (line ~2790) tha lekin usse pehle
+    # wala dot-niyam inhe "a dot m" bana deta tha, isliye samay
+    # wale roop yahin pehle kholo; aakhri dot na ho (5 p.m tak)
+    # tab bhi. Bade akshar wale bindu-sankshipt (U.S.A., U.P.,
+    # I.I.T.) bhi "U dot S dot A" bante the — akshar bolo.
+    # Chhota x.y. (member/coordinate) dot hi rehta hai.
+    text = re.sub(r"\ba\.m\.?(?![A-Za-z])", "AM", text, flags=re.I)
+    text = re.sub(r"\bp\.m\.?(?![A-Za-z])", "PM", text, flags=re.I)
+    text = re.sub(r"\b(?:[A-Z]\.){2,}(?![A-Za-z])",
+                  lambda m: " ".join(m.group(0).replace(".", "")),
+                  text)
     text = re.sub(r"\betc\.", "vagera", text, flags=re.I)
     text = re.sub(r"\bvs\.", "versus", text, flags=re.I)
     text = re.sub(r"\bapprox\.", "lagbhag", text, flags=re.I)
@@ -2345,6 +2522,28 @@ def _clean_for_speech(text):
     text = re.sub(r"\bsem\.?(?=\s*\d)", "semester", text, flags=re.I)
     text = re.sub(r"\b(Unit|Chapter|Module|Lecture)-(\d+)\b",
                   r"\1 \2", text, flags=re.I)
+    # Roman ank wale hisse (Chapter IV, Unit V, Class XII,
+    # Semester VI, Part-II, World War II) ank mein bolo, warna
+    # professor inhe akshar-akshar padh deta hai. Sirf bade
+    # akshar wala sahi Roman ank aur uske pehle hisse wala
+    # shabd ho tabhi badlo — akele I/V/X variable ya pronoun
+    # ho sakte hain, woh vaise hi rahen.
+    _roman = {"I": "1", "II": "2", "III": "3", "IV": "4",
+              "V": "5", "VI": "6", "VII": "7", "VIII": "8",
+              "IX": "9", "X": "10", "XI": "11", "XII": "12",
+              "XIII": "13", "XIV": "14", "XV": "15",
+              "XVI": "16", "XVII": "17", "XVIII": "18",
+              "XIX": "19", "XX": "20"}
+    text = re.sub(
+        r"\b(Chapter|Unit|Part|Semester|Sem|Section|Module|"
+        r"Lecture|Book|Volume|Phase|Class|Grade|Level|Paper|"
+        r"Appendix)[\s-]+(?-i:(XVIII|XVII|XVI|XIII|XIV|XIX|XV|"
+        r"XII|XI|XX|IX|IV|VIII|VII|VI|III|II|X|V|I))\b",
+        lambda m: m.group(1) + " " + _roman[m.group(2)], text,
+        flags=re.I)
+    text = re.sub(r"\b(World War)\s+(?-i:(II|I))\b",
+                  lambda m: m.group(1) + " " + _roman[m.group(2)],
+                  text, flags=re.I)
     text = re.sub(r"(₹\s*\d[\d,]*)\s*/-", r"\1", text)
     text = re.sub(r"(\d)\s*/-(?=\s*rupees\b)", r"\1", text,
                   flags=re.I)
@@ -2400,6 +2599,30 @@ def _clean_for_speech(text):
     text = re.sub(r"°\s*C\b", " degree Celsius", text)
     text = re.sub(r"°\s*F\b", " degree Fahrenheit", text)
     text = text.replace("°", " degree ").replace("•", " ")
+    # Roz-marra ke chinh galat bolte the: scale 1:100 ka colon
+    # bachta tha, 24/7 "24 by 7", 1000s of students mein s
+    # second ban jata tha, height 5'6" vaise ki vaisi, aur
+    # Block B-2 / Room 204-B mein hyphen minus banta tha.
+    # Scale sirf scale shabd ke saath (samay 10:30 nahi phanse),
+    # code-hyphen sirf jagah wale shabd ke baad ya ank ke baad
+    # bada akshar ho tab (x-1, COVID-19 nahi phanste).
+    text = re.sub(r"\b(scale)\s+(\d+)\s*:\s*(\d+)\b",
+                  r"\1 \2 anupaat \3", text, flags=re.I)
+    text = re.sub(r"\b(\d+)\s*:\s*(\d+)\s+(scale)\b",
+                  r"\1 anupaat \2 \3", text, flags=re.I)
+    text = re.sub(r"\b24\s*/\s*7\b", "chaubees saat", text)
+    text = re.sub(r"\b1000s(?=\s+of\b)", "thousands", text)
+    text = re.sub(r"\b100s(?=\s+of\b)", "hundreds", text)
+    text = re.sub(r"(\bdegree\s+\d+)['′](\d+)[\"″]",
+                  r"\1 minute \2 second", text)
+    text = re.sub(r"(\bdegree\s+\d+)['′]", r"\1 minute", text)
+    text = re.sub(r"(?<![°\d])\b(\d{1,2})['′](\d{1,2})"
+                  r"(?:[\"″]|inch\b)?(?!\d)",
+                  r"\1 feet \2 inch", text)
+    text = re.sub(r"\b(Block|Room|Section|Class|Group|Phase|Tower|"
+                  r"Floor|Seat|Row|Gate|Ward|Unit|Hall|Lab|Batch)"
+                  r"\s+([A-Z])-(\d+)\b", r"\1 \2 \3", text)
+    text = re.sub(r"\b(\d{2,})-([A-Z])(?![A-Za-z])", r"\1 \2", text)
     # Bache chinh bhi shabdon mein: chhota/bada, slash, pipe, dollar, at.
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
@@ -2476,7 +2699,8 @@ def _clean_for_speech(text):
     text = text.replace("∧", " and ").replace("∨", " or ")
     text = text.replace("¬", " not ").replace("∉", " belongs nahi karta ")
     text = text.replace("⇒", " isliye ").replace("⇐", " kyunki ")
-    text = text.replace("⇔", " barabar hai ").replace("↦", " se ")
+    text = text.replace("⇔", " if and only if ")
+    text = text.replace("↦", " maps to ").replace("⟼", " maps to ")
     text = text.replace("⅔", " do tihai ").replace("⅕", " ek bata paanch ")
     for sub, digit in zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"):
         text = text.replace(sub, digit)
@@ -2644,6 +2868,38 @@ def _clean_for_speech(text):
     text = re.sub(r"\bcor\.", "corollary", text, flags=re.I)
     text = re.sub(r"\bdefn\.", "definition", text, flags=re.I)
     text = re.sub(r"\bsoln\.", "solution", text, flags=re.I)
+    # Bracket wale academic roop bhi poore bolo: Eq. (2.3) ka
+    # "Eq." aur Ref. [3] ka "Ref." vaise ke vaise bachte the
+    # (ank seedha baad mein ho tabhi upar wale niyam chalte the),
+    # Figs. [3] bhi. Bracket samet badlo taaki sirf number bole.
+    # Def./Sol. (ank/bracket/colon se pehle), exer./sect./rem.
+    # ank se pehle, aur thms./lems./cors./props./defs./rems.
+    # bahuvachan bhi poore shabdon mein bolo. Bina dot wala
+    # ref/eq/sol/def variable aur Ref. No. wala roop (upar
+    # Reference Number ban chuka) nahi phanste.
+    text = re.sub(r"\beqs\.\s*\(\s*([\d.,\s-]+)\)",
+                  r"equations \1", text, flags=re.I)
+    text = re.sub(r"\beq\.\s*\(\s*([\d.]+)\)",
+                  r"equation \1", text, flags=re.I)
+    text = re.sub(r"\brefs\.\s*\[([^\]]+)\]",
+                  r"references \1", text, flags=re.I)
+    text = re.sub(r"\bref\.\s*\[([^\]]+)\]",
+                  r"reference \1", text, flags=re.I)
+    text = re.sub(r"\bfigs\.\s*\[([^\]]+)\]",
+                  r"figures \1", text, flags=re.I)
+    for abbr, word in (("thms", "theorems"), ("lems", "lemmas"),
+                       ("cors", "corollaries"),
+                       ("props", "propositions"),
+                       ("defs", "definitions"), ("rems", "remarks")):
+        text = re.sub(r"\b" + abbr + r"\.(?=\s*[\d(\[])",
+                      word, text, flags=re.I)
+    text = re.sub(r"\bdef\.(?=\s*[\d(\[:])", "definition", text,
+                  flags=re.I)
+    text = re.sub(r"\bsol\.(?=\s*[\d(\[:])", "solution", text,
+                  flags=re.I)
+    text = re.sub(r"\bexer\.(?=\s*\d)", "exercise", text, flags=re.I)
+    text = re.sub(r"\bsect\.(?=\s*\d)", "section", text, flags=re.I)
+    text = re.sub(r"\brem\.(?=\s*\d)", "remark", text, flags=re.I)
     text = re.sub(r"\b[Ss]ec\.(?=\s*\d)", "section", text)
     text = re.sub(r"\bref\.(?=\s*\d)", "reference", text, flags=re.I)
     for abbr, word in (("µF", "microfarad"), ("µA", "microampere"),
@@ -2727,7 +2983,7 @@ def _clean_for_speech(text):
     # Lambe teer, disha chinh aur bache aakriti chinh bhi shabdon
     # mein bolo, warna professor inhe bina bole aage badh jata tha.
     text = text.replace("⟹", " isliye ").replace("⟸", " kyunki ")
-    text = text.replace("⟺", " barabar hai ")
+    text = text.replace("⟺", " if and only if ")
     text = text.replace("⤴", " upar ").replace("⤵", " neeche ")
     text = text.replace("↩", " wapas ").replace("↪", " aage ")
     text = text.replace("⬆", " upar ").replace("⬇", " neeche ")
