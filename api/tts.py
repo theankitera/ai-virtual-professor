@@ -2717,8 +2717,32 @@ def _clean_for_speech(text):
     text = re.sub(r"\b([BM])\.?\s*B\.?\s*A\.?(?=$|[\s,;:)\]])",
                   r"\1 B A", text)
     text = re.sub(r"\bM\.?\s*Phil\.?(?=$|[\s,;:)\]])", "M Phil", text)
-    text = re.sub(r"\b([BD])\.?\s*Pharma\.?(?=$|[\s,;:)\]])",
+    text = re.sub(r"\b([BDM])\.?\s*Pharm(?:a)?\.?(?=$|[\s,;:)\]])",
                   r"\1 Pharma", text)
+    # Bache degree/course naam bhi akshar-akshar ya saaf roop mein:
+    # MBBS/BDS/BAMS/BHMS/BUMS/BNYS, LLM, BFA/MFA, BSW/MSW, BPT/MPT,
+    # BMLT/DMLT, ANM/GNM, ITI, BJMC/MJMC, BHM/BTTM, BTC, DELED vaise
+    # ke vaise rehte the aur B.Pharm/D.El.Ed/B.Des/B.Voc/B.Lib/
+    # B.P.Ed mein "dot" bola jata tha.
+    for _deg in ("MBBS", "BAMS", "BHMS", "BUMS", "BNYS", "BMLT",
+                 "DMLT", "BJMC", "MJMC", "BTTM", "DELED", "BDS",
+                 "LLM", "BFA", "MFA", "BSW", "MSW", "BPT", "MPT",
+                 "ANM", "GNM", "ITI", "BHM", "BTC"):
+        text = re.sub(r"\b" + _deg + r"\b", " ".join(_deg), text)
+    text = re.sub(r"\b([BD])\.?\s*El\.?\s*Ed\.?(?=$|[\s,;:)\]])",
+                  r"\1 El Ed", text)
+    text = re.sub(r"\b([BM])\.?\s*P\.?\s*Ed\.?(?=$|[\s,;:)\]])",
+                  r"\1 P Ed", text)
+    text = re.sub(r"\b([BM])\.?\s*Des\.?(?=$|[\s,;:)\]])",
+                  r"\1 Des", text)
+    text = re.sub(r"\b([BM])\.?\s*Voc\.?(?=$|[\s,;:)\]])",
+                  r"\1 Voc", text)
+    text = re.sub(r"\b([BM])\.?\s*Lib\.?(?=$|[\s,;:)\]])",
+                  r"\1 Lib", text)
+    text = re.sub(r"\b([BM])\.?\s*Optometry\.?(?=$|[\s,;:)\]])",
+                  r"\1 Optometry", text)
+    text = re.sub(r"\bB\.?\s*V\.?\s*Sc\.?(?=$|[\s,;:)\]])",
+                  "B V S C", text)
     text = re.sub(r"\bB\.?\s*Arch\.?(?=$|[\s,;:)\]])", "B Arch", text)
     text = re.sub(r"\bLL\.?\s*B\.?(?=$|[\s,;:)\]])", "L L B", text)
     text = re.sub(r"\bM\.?\s*D\.?(?=$|[\s,;:)\]])", "M D", text)
@@ -2923,6 +2947,20 @@ def _clean_for_speech(text):
     text = re.sub(r"\bCGPA\b", "C G P A", text)
     text = re.sub(r"\bSGPA\b", "S G P A", text)
     text = re.sub(r"\bGPA\b", "G P A", text)
+    # College/tech ke akshar-akshar bole jaane wale sankshipt
+    # (CSE/DBMS/CPU/HTML/IIT/UPSC...) vaise ke vaise rehte the,
+    # professor inhe ek shabd ki tarah padh sakta hai. Sirf bade
+    # akshar wala pakka roop badlo; RAM/GATE/PIN/SIM/LAN/WAN
+    # jaise shabd-roop mein bole jaane wale nahi chhuo, aur
+    # chhota roop (ai/os/ml aam shabd) bhi nahi phansta.
+    for _acro in ("DBMS", "HTML", "UPSC", "CSE", "CPU", "CSS",
+                  "SQL", "IIT", "SSC", "API", "URL", "PDF",
+                  "USB", "SSD", "HDD", "DSA", "OOP", "ATM",
+                  "OTP", "GPS", "LED", "LCD", "OS", "AI",
+                  "ML", "JS", "VR", "AR"):
+        text = re.sub(r"\b" + _acro + r"\b",
+                      " ".join(_acro), text)
+    text = re.sub(r"\bIoT\b", "I o T", text)
     text = re.sub(r"\bsem\.?(?=\s*\d)", "semester", text, flags=re.I)
     text = re.sub(r"\b(Unit|Chapter|Module|Lecture)-(\d+)\b",
                   r"\1 \2", text, flags=re.I)
