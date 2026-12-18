@@ -203,6 +203,307 @@ def _clean_for_speech(text):
                    ((m.group(2) + " ") if m.group(2) else "") +
                    m.group(3).strip()),
         text, flags=re.I)
+    # Code wala tuple literal bracket/quote samet bachta tha:
+    # point = (3, 4), data = (1, 'a', True), return (a, b),
+    # for (i, j) in pairs, (a, b) = (b, a), empty = () aur
+    # print((1, 2)) mein bracket awaaz mein rukawat bante the.
+    # Sirf code sandarbh pakdo: barabar ke baad, return/for ke
+    # baad, barabar se pehle (unpacking), ya kisi bade bracket/
+    # list ke andar wala joda. Function call max(3, 5), f(x, y),
+    # prose Delhi (India, capital) aur grouping (a + b) nahi
+    # phanste. Tuple ke andar ke quote bhi hatao.
+    def _tuple_inner(inner):
+        # Tuple ke andar quote wale set ka set shabd gayab
+        # tha: ({'x', 'y'}, {'z'}) "tuple set x, y, z" aur
+        # ({'x'}, {'y'}) "tuple x , y" banta tha — quote pehle
+        # hatne se baad wala set-niyam ek-akshar item nahi
+        # pakadta tha. Colon wala brace (dict) aur for wala
+        # (comprehension) chhodo; {name} placeholder (bina
+        # comma/quote/ank) bhi nahi phansta.
+        def _set_in_tuple(match):
+            body = match.group(1)
+            if ":" in body or re.search(r"\bfor\b", body):
+                return match.group(0)
+            if not body.strip():
+                return "empty dictionary"
+            if "," in body or "'" in body or '"' in body \
+                    or body.strip().isdigit():
+                return "set " + body.replace("'", "").replace(
+                    '"', "").strip()
+            return match.group(0)
+        inner = re.sub(r"\{([^{}]*)\}", _set_in_tuple, inner)
+        inner = re.sub(r"'([^']{1,40})'|\"([^\"]{1,40})\"",
+                       lambda m: m.group(1) or m.group(2), inner)
+        # Tuple ke andar wali list ka bracket gayab ho jata
+        # tha: ([1, 2], 3) sirf "tuple 1, 2, 3" aur ([], 3)
+        # sirf "tuple , 3" banta tha. Element ki shuruaat
+        # wala [...] "list ..." bolo (khaali ho to "empty
+        # list"); arr[0] jaisa index (naam se chipka [) nahi
+        # phansta.
+        # Tuple ke andar nested tuple bracket samet bachta
+        # tha: (1, (2, 3)) set ke andar "set" gayab karke
+        # "(1, tuple 2, 3)" banta tha. Code-jaisa andar
+        # (ank/chhota naam/quote/list/set) ho tabhi "tuple
+        # ..." bolo; prose (Delhi, India) nahi phansta.
+        def _nested_tuple(match):
+            body = match.group(1)
+            if "," not in body:
+                return match.group(0)
+            for part in body.split(","):
+                part = part.strip()
+                if part and not re.fullmatch(
+                        r"-?\d+(?:\.\d+)?|'[^']*'|\"[^\"]*\"|"
+                        r"[a-z_]\w*|[A-Z]|True|False|None|"
+                        r"\[[^\[\]]*\]|\{[^{}]*\}", part):
+                    return match.group(0)
+            return "tuple " + _tuple_inner(body)
+        inner = re.sub(r"\(([^()]*)\)", _nested_tuple, inner)
+        def _lst_repl(match):
+            body = match.group(2).strip()
+            if not body:
+                return match.group(1) + "empty list"
+            # List ke andar list: [[1, 2], [3, 4]] ka bahar
+            # wala "list" gayab tha. Andar wali list sirf
+            # element-shuruaat par bolo, arr[0] index nahi.
+            body = re.sub(r"(^|,\s*)\[([^\[\]]*)\]",
+                          lambda m: (m.group(1) + "list " +
+                                     m.group(2).strip()), body)
+            return match.group(1) + "list " + body
+        for _ in range(3):
+            new_inner = re.sub(
+                r"(^|,\s*)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]",
+                _lst_repl, inner)
+            if new_inner == inner:
+                break
+            inner = new_inner
+        return inner.strip().strip(",").strip()
+    def _tuple_repl(prefix):
+        def repl(match):
+            inner = match.group(1)
+            if not inner.strip():
+                return prefix + "empty tuple"
+            if "," not in inner:
+                return match.group(0)
+            return prefix + "tuple " + _tuple_inner(inner)
+        return repl
+    # Set ke andar tuple: {(1, 2), (3, 4)} sirf "tuple 1, 2,
+    # tuple 3, 4" banta tha — bahar wala "set" shabd gayab,
+    # aur list/dict ke andar wala poora roop toot jata tha.
+    # Har joda code-jaisa (ank/chhota naam/quote) ho tabhi
+    # "set tuple ..." bolo; tuple-key dict {(1, 2): 'a'}
+    # colon ki wajah se pattern se bahar rehta hai, prose
+    # wale bade naam wale jode bhi nahi phanste. Jode ke
+    # andar list/set wala hissa bhi code-jaisa maano:
+    # {([1, 2], 3), (4, 5)} pehle "tuple list 1, 2, 3,
+    # tuple 4, 5" banta tha (set gayab), ab "set tuple
+    # list 1, 2, 3, tuple 4, 5" bolta hai. Comma sirf
+    # bracket-gahrai zero par kaato, warna [1, 2] ke
+    # tukde alag-alag jaanche jayenge.
+    def _split_top(text):
+        parts = []
+        depth = 0
+        current = ""
+        for ch in text:
+            if ch in "[({":
+                depth += 1
+            elif ch in "])}":
+                depth -= 1
+            if ch == "," and depth == 0:
+                parts.append(current)
+                current = ""
+            else:
+                current += ch
+        parts.append(current)
+        return [p.strip() for p in parts if p.strip()]
+    def _code_atom(part, depth=0):
+        if re.fullmatch(
+                r"-?\d+(?:\.\d+)?|'[^']*'|\"[^\"]*\"|"
+                r"[a-z_]\w*|[A-Z]|True|False|None|"
+                r"\{[^{}]*\}", part):
+            return True
+        if depth >= 2:
+            return False
+        if (part.startswith("(") and part.endswith(")")) or \
+                (part.startswith("[") and part.endswith("]")):
+            inner_parts = _split_top(part[1:-1])
+            return bool(inner_parts) and all(
+                _code_atom(p, depth + 1) for p in inner_parts)
+        return False
+    # Tuple/set ke andar call/constructor wala hissa ho to
+    # bahar ke bracket bach jate the: (frozenset({1, 2}), 3)
+    # "(frozenset of set 1, 2, 3)", {'a': (frozenset({1}), 2)}
+    # mein quote/colon samet, aur {frozenset({1}),
+    # frozenset({2})} mein bahar wala "set" gayab tha —
+    # andar ke bracket ki wajah se upar wale [^()]* niyam
+    # nahi phanste the. Code sandarbh (barabar/return/colon/
+    # list-comma/in) mein ek-star nested bracket wala poora
+    # group pakdo; har hissa code-jaisa ya chhote naam wala
+    # call ho tabhi "tuple/set ..." bolo. Prose bade naam
+    # (Delhi, India), dict colon aur comprehension for
+    # nahi phanste.
+    def _code_part(part, depth=0):
+        if _code_atom(part):
+            return True
+        if depth >= 2:
+            return False
+        if (part.startswith("(") and part.endswith(")")) or \
+                (part.startswith("[") and part.endswith("]")):
+            inner_parts = _split_top(part[1:-1])
+            return bool(inner_parts) and all(
+                _code_part(p, depth + 1) for p in inner_parts)
+        call = re.fullmatch(
+            r"[a-z_]\w*(?:\.[a-z_]\w*)?\((.*)\)", part,
+            flags=re.S)
+        if not call:
+            return False
+        inner = call.group(1).strip()
+        if not inner:
+            return True
+        for arg in _split_top(inner):
+            arg = re.sub(r"^[a-z_]\w*\s*=\s*", "", arg)
+            if not _code_part(arg, depth + 1):
+                return False
+        return True
+    def _call_group_repl(word, pattern, opener, closer):
+        def repl(match):
+            body = match.group(2)
+            parts = _split_top(body)
+            if len(parts) >= 2 and \
+                    any(re.search(r"[a-z_]\w*\(", part)
+                        for part in parts) and \
+                    all(_code_part(part) for part in parts):
+                return (match.group(1) + word + " " +
+                        body.strip())
+            # Bahar wala group na phanse (dict {'a': {...}})
+            # to andar wale group ko mauka do, warna poora
+            # match andar wale ko kha jata tha.
+            inner_new = re.sub(pattern, repl, body)
+            if inner_new != body:
+                return (match.group(1) + opener + inner_new +
+                        closer)
+            return match.group(0)
+        return repl
+    _tuple_call_pattern = (
+        r"(=\s*|\breturn\s+|:\s*|\bin\s+|\btuple\s+|"
+        r"[\[\(,]\s*)"
+        r"\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)")
+    _set_call_pattern = (
+        r"(=\s*|\breturn\s+|:\s*|[\[,]\s*)"
+        r"\{((?:[^{}]|\{[^{}]*\})*)\}")
+    for _ in range(2):
+        text = re.sub(
+            _tuple_call_pattern,
+            _call_group_repl("tuple", _tuple_call_pattern,
+                             "(", ")"), text)
+    text = re.sub(
+        _set_call_pattern,
+        _call_group_repl("set", _set_call_pattern,
+                         "{", "}"), text)
+    def _set_tuple_repl(match):
+        # Bahar wale {} hata kar depth-zero comma par jode
+        # kaato — nested tuple (1, (2, 3)) aur list-of-lists
+        # ([[1, 2], [3, 4]], 5) wale jode pehle pattern se
+        # bahar reh jate the aur "set" shabd gayab ho jata
+        # tha. Har hissa code-jaisa ho tabhi badlo.
+        body = match.group(0).strip()[1:-1]
+        groups = _split_top(body)
+        inners = []
+        for group in groups:
+            if not (group.startswith("(")
+                    and group.endswith(")")):
+                return match.group(0)
+            inner = group[1:-1]
+            parts = _split_top(inner)
+            if len(parts) < 2:
+                return match.group(0)
+            if not all(_code_atom(p) for p in parts):
+                return match.group(0)
+            inners.append(inner)
+        return "set " + ", ".join(
+            "tuple " + _tuple_inner(inner) for inner in inners)
+    text = re.sub(
+        r"\{\s*\((?:[^()\[\]{}]|\[(?:[^\[\]]|"
+        r"\[[^\[\]]*\])*\]|\{[^{}]*\}|\([^()]*\))*\)"
+        r"(?:\s*,\s*\((?:[^()\[\]{}]|\[(?:[^\[\]]|"
+        r"\[[^\[\]]*\])*\]|\{[^{}]*\}|\([^()]*\))*\))*"
+        r"\s*\}",
+        _set_tuple_repl, text)
+    # Bade bracket/list ke andar wale jode pehle (nested tuple
+    # a = ((1, 2), (3, 4)), list [(1, 2), (3, 4)],
+    # print((1, 2))): andar wala pehle badle to bahar wala
+    # bhi agle niyam se badal jata hai.
+    for _ in range(3):
+        text = re.sub(r"([\[\(,]\s*)\(([^()]*)\)",
+                      lambda m: (m.group(1) + "tuple " +
+                                 _tuple_inner(m.group(2))
+                                 if "," in m.group(2)
+                                 else m.group(0)), text)
+    # Dict value / set / comprehension iterable wala tuple
+    # bachta tha: {'a': (1, 2)}, {(1, 2), (3, 4)} ka pehla
+    # joda, [x for x in (1, 2)]. Colon/in/{ ke baad sirf
+    # code-jaisa andar (ank, chhota naam, quote) ho tabhi
+    # tuple bolo; prose "Note: (Delhi, India)" aur
+    # "in (Delhi, India)" nahi phanste.
+    def _code_tuple(inner):
+        if not inner.strip():
+            return True
+        if "," not in inner:
+            return False
+        # Andar wale bracket ke comma par tukde na tootein:
+        # ([1, 2], 3) jaisa tuple bhi code-jaisa maano.
+        parts = []
+        depth = 0
+        current = ""
+        for ch in inner:
+            if ch in "[({":
+                depth += 1
+            elif ch in "])}":
+                depth -= 1
+            if ch == "," and depth == 0:
+                parts.append(current)
+                current = ""
+            else:
+                current += ch
+        parts.append(current)
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if re.fullmatch(r"-?\d+(?:\.\d+)?|'[^']*'|"
+                            r'"[^"]*"|[a-z_]\w*|[A-Z]|'
+                            r"True|False|None|"
+                            r"\[[^\[\]]*\]|\{[^{}]*\}", part):
+                continue
+            return False
+        return True
+    for _ in range(3):
+        text = re.sub(
+            r"([:{]\s*|\bin\s+)\(([^()]*)\)",
+            lambda m: (m.group(1) + ("empty tuple"
+                                     if not m.group(2).strip()
+                                     else "tuple " +
+                                     _tuple_inner(m.group(2)))
+                       if _code_tuple(m.group(2))
+                       else m.group(0)), text)
+    text = re.sub(r"(?<==)\s*\(([^()]*)\)",
+                  _tuple_repl(" "), text)
+    text = re.sub(r"\breturn\s+\(([^()]*)\)",
+                  _tuple_repl("return "), text, flags=re.I)
+    text = re.sub(r"\bfor\s+\(([^(),]+,[^()]*)\)(?=\s+in\b)",
+                  lambda m: "for " + _tuple_inner(m.group(1)),
+                  text, flags=re.I)
+    text = re.sub(r"(^|[\s;])\(([^(),]+,[^()]*)\)(?=\s*=)",
+                  lambda m: (m.group(1) + "tuple " +
+                             _tuple_inner(m.group(2))), text)
+    text = re.sub(r"\btuple\s*\(\s*\)", "empty tuple",
+                  text, flags=re.I)
+    # assert ka sandesh quote samet bachta tha:
+    # assert x > 0, 'x positive hona chahiye'. Sirf assert
+    # wali line ke akhiri quote hatao; aam uddharan nahi.
+    text = re.sub(r"(\bassert\b[^\n]*?),\s*'([^'\n]+)'",
+                  r"\1, \2", text, flags=re.I)
+    text = re.sub(r'(\bassert\b[^\n]*?),\s*"([^"\n]+)"',
+                  r"\1, \2", text, flags=re.I)
     text = re.sub(r"(?m)^\s*[-*+]\s+(?=[A-Za-z]{2,})", "", text)
     text = re.sub(r"(?m)^\s*\(?([a-zA-Z])\)\s+", r"\1, ", text)
     text = re.sub(r"(?m)^\s*\(?((?:i{1,3}|iv|v|vi{1,3}|ix|x))\)\s+",
@@ -1091,6 +1392,13 @@ def _clean_for_speech(text):
     # "(books for students in school)" jaisi prose na phanse.
     def _dict_comp_words(match):
         inner = match.group(1)
+        # {'a': [x for x in nums]} dict comprehension nahi
+        # hai — quote wali key ke baad list comprehension
+        # value hai; use vaise hi chhodo, andar wali list
+        # comprehension aur bahar wala dict apne niyam se
+        # banege.
+        if re.match(r"\s*(['\"])[^'\"]+\1\s*:\s*\[", inner):
+            return match.group(0)
         inner = re.sub(r"\s*:\s*", " colon ", inner, count=1)
         return "dictionary comprehension " + inner
     text = re.sub(r"\{([^{}]{1,140}?\bfor\s+[A-Za-z_]"
@@ -1118,38 +1426,215 @@ def _clean_for_speech(text):
     # bolo. Dict {"a": 1}, set-builder {x | x > 0} (upar
     # pakda gaya) aur ek-akshar placeholder {name} nahi
     # phanste.
-    text = re.sub(r"(?<!set )\{\s*([A-Za-z0-9]+"
-                  r"(?:\s*,\s*[A-Za-z0-9]+)+)\s*\}",
-                  r"set \1", text)
+    # Quote wala set {'a', 'b'} bhi "set ..." bolo aur
+    # quote hatao; ek-akshar placeholder {name} (bina
+    # comma/quote/ank wala akela shabd) nahi phansta, aur
+    # dict {'a': 1} colon ki wajah se pattern se hi bahar
+    # rehta hai.
+    def _set_repl(match):
+        body = match.group(1)
+        if "," not in body and "'" not in body \
+                and '"' not in body and not body.strip().isdigit():
+            return match.group(0)
+        return "set " + body.replace("'", "").replace(
+            '"', "").strip()
+    text = re.sub(r"(?<!set )\{\s*((?:'[^']+'|\"[^\"]+\"|"
+                  r"[A-Za-z0-9]+)"
+                  r"(?:\s*,\s*(?:'[^']+'|\"[^\"]+\"|"
+                  r"[A-Za-z0-9]+))*)\s*\}",
+                  _set_repl, text)
     # Dict literal ke brace gayab aur quote/colon bachte the:
     # {'a': 1, 'b': 2} sirf "'a': 1, 'b': 2" banta tha, aur
     # empty dict {} "empty set" ban jata tha. Key: value jode
     # wale brace ko "dictionary key colon value" bolo, quote
     # hatao; pehle se dict/dictionary shabd ho to dohra mat
     # bolo. Set {1, 2}, set-builder {x | x > 0}, placeholder
-    # {name}, ratio {3:2} (bina space/quote wala ank joda) aur
-    # nested dict nahi phanste.
+    # {name} aur ratio {3:2} (bina space/quote wala ank joda)
+    # nahi phanste. Nested dict {'a': {'b': 1}} mein andar
+    # wala pehle badalta hai, bahar wala quote/colon samet
+    # bachta tha; tuple-key {(1, 2): 'a'} mein tuple ke baad
+    # colon/quote bachte the. Isliye niyam paanch baar chalao
+    # (har chakkar ek gehrai khulta hai; chaar-paanch level
+    # wala nested dict bhi pakdega) aur key/value mein bole
+    # hue tuple/dictionary roop bhi sambhalo. List/set value
+    # {'a': [1, 2], 'b': {3, 4}} ke andar wale comma par
+    # joda toot jata tha aur quote/colon bachte the, isliye
+    # value mein kaccha [...] aur bola hua "set ..." roop
+    # bhi rakho; [...] ko "list ..." bolo, khaali [] ko
+    # "empty list".
     def _dict_words(prefix, inner):
         inner = inner.replace("'", "").replace('"', "")
+
+        def _list_words(match):
+            body = match.group(1).strip()
+            if not body:
+                return "empty list"
+            # List ke andar wala khaali {} khaali dictionary
+            # hai (upar blanket niyam use "empty set" bana
+            # chuka hota hai); colon ke baad wala dict-value
+            # wala "empty set" barkarar rehta hai.
+            body = re.sub(r"(?<!colon )\bempty set\b",
+                          "empty dictionary", body)
+            return "list " + body
+        # Dict value list-of-lists ho to har star ka "list"
+        # bolo: {'a': [[1], [2]]} pehle "'a': list list 1,
+        # list 2" banta tha (dictionary/colon gayab, quote
+        # bacha) kyunki _pair value mein sirf ek-star [...]
+        # tha aur yahan bhi andar wala hi khulta tha.
+        def _nested_words(match):
+            parts = []
+            for body in re.findall(r"\[([^\[\]{}]*)\]",
+                                   match.group(1)):
+                body = body.strip()
+                parts.append("empty list" if not body
+                             else "list " + body)
+            return "list " + ", ".join(parts)
+        for _ in range(3):
+            inner = re.sub(r"\[(\s*\[[^\[\]{}]*\]\s*"
+                           r"(?:,\s*\[[^\[\]{}]*\]\s*)*)\]",
+                           _nested_words, inner)
+            inner = re.sub(r"\[([^\[\]{}]*)\]", _list_words,
+                           inner)
+            if "[" not in inner:
+                break
+        # Dict value nested tuple ho to bahar wale bracket
+        # bach jate the: {'a': ((1, 2), (3, 4))} mein andar
+        # wale tuple bol diye jate the par bahar wala
+        # "(tuple 1, 2, tuple 3, 4)" reh jata tha. Bracket
+        # hata kar bahar wala "tuple" bhi bolo.
+        def _paren_tuple(match):
+            body = match.group(1).strip().rstrip(",").strip()
+            if "tuple " in body or "," in body:
+                return "tuple " + body
+            return match.group(0)
+        inner = re.sub(r"\(([^()]*)\)", _paren_tuple, inner)
         inner = re.sub(r"\s*:\s*", " colon ", inner)
         if prefix:
             return prefix + " " + inner
         return "dictionary " + inner
-    _pair = (r"(?:'[^']+'|\"[^\"]+\"|[A-Za-z_]\w*|\d+)"
+    _pair = (r"(?:tuple [^:,{}]+(?:\s*,\s*[^:,{}]+?)+"
+             r"|'[^']+'|\"[^\"]+\"|[A-Za-z_]\w*|\d+)"
              r"\s*:\s+"
-             r"(?:'[^']+'|\"[^\"]+\"|[^,{}]+?)")
-    text = re.sub(r"\b(dict|dictionary)(?:\s+hai)?\s*"
-                  r"\{\s*(" + _pair +
-                  r"(?:\s*,\s*" + _pair + r")*)\s*\}",
-                  lambda m: _dict_words(m.group(1), m.group(2)),
-                  text, flags=re.I)
-    text = re.sub(r"\{\s*(" + _pair +
-                  r"(?:\s*,\s*" + _pair + r")*)\s*\}",
-                  lambda m: _dict_words(None, m.group(1)), text)
+             r"(?:\([^,{}()]+(?:\s*,\s*[^,{}()]+?)*\s*,?\s*\)"
+             r"|tuple [^,{}]+(?:\s*,\s*[^,{}]+?)+"
+             r"|dictionary [^,{}]+(?:\s*,\s*[^,{}]+?)+"
+             r"|set [^,{}]+(?:\s*,\s*[^,{}]+?)+"
+             r"|\[\s*(?:\[[^\[\]{}]*\]"
+             r"|\[\s*\[[^\[\]{}]*\]\s*\])\s*"
+             r"(?:,\s*(?:\[[^\[\]{}]*\]"
+             r"|\[\s*\[[^\[\]{}]*\]\s*\])\s*)*\]"
+             r"|\[\s*(?:\[[^\[\]{}]*\]|[^,\[\]{}]+?)"
+             r"(?:\s*,\s*(?:\[[^\[\]{}]*\]"
+             r"|[^,\[\]{}]+?))*\s*\]"
+             r"|\[[^\[\]{}]*\]"
+             r"|'[^']+'|\"[^\"]+\"|[^,{}]+?)")
+    # Dict ke andar khaali {} value par poora dict toot jata
+    # tha: {'a': {}} sirf "'a': empty set" banta tha
+    # (dictionary/colon gayab, quote bacha). Khaali brace ko
+    # dict chakkar se pehle "empty set" karo; dict/dictionary
+    # shabd ke baad wala {} "empty dictionary" hi rahe.
+    text = re.sub(r"(?<!dict )(?<!dictionary )\{\s*\}",
+                  "empty set", text)
+    for _ in range(5):
+        text = re.sub(r"\b(dict|dictionary)(?:\s+hai)?\s*"
+                      r"\{\s*(" + _pair +
+                      r"(?:\s*,\s*" + _pair + r")*)\s*\}",
+                      lambda m: _dict_words(m.group(1), m.group(2)),
+                      text, flags=re.I)
+        text = re.sub(r"\{\s*(" + _pair +
+                      r"(?:\s*,\s*" + _pair + r")*)\s*\}",
+                      lambda m: _dict_words(None, m.group(1)), text)
     text = re.sub(r"\b(?:empty\s+)?(?:dict|dictionary)\s*"
                   r"\{\s*\}", "empty dictionary", text,
                   flags=re.I)
     text = re.sub(r"(?<!set )\{\s*\}", "empty set", text)
+    # Saada list literal ka bracket gayab ho jata tha:
+    # nums = [1, 2, 3] sirf "nums barabar 1, 2, 3",
+    # names = ['Ankit', 'Ravi'] mein quote bachte the,
+    # x = [] mein khaali list hi gayab thi aur matrix
+    # [[1, 2], [3, 4]] chapta ho jata tha. Sirf pakke code
+    # sandarbh mein "list ..." bolo: barabar/return/bracket/
+    # comma/colon/operator/in ke baad wala [...] (comma ya
+    # quote wala, ya khaali). Index arr[0], type int[],
+    # interval (upar badal chuka), pages [5, 6] / Section [3]
+    # jaisi prose aur "list [1, 2, 3]" (dohra shabd) nahi
+    # phanste. Nested list ke liye chaar chakkar (andar wala
+    # pehle khulta hai). String literal s = 'hello' ke quote
+    # bhi barabar/return ke baad hatao; aam uddharan nahi
+    # phansta.
+    def _list_literal_words(match):
+        body = match.group(2).strip()
+        body = body.replace("'", "").replace('"', "")
+        # List ke andar wala khaali {} khaali dictionary hai
+        # (upar blanket niyam use "empty set" bana chuka hota
+        # hai); colon ke baad wala dict-value wala "empty
+        # set" barkarar rehta hai.
+        body = re.sub(r"(?<!colon )\bempty set\b",
+                      "empty dictionary", body)
+        if not body:
+            return match.group(1) + "empty list"
+        return match.group(1) + "list " + body
+    # List ke andar ek-item wali liston ka "list" shabd
+    # gayab tha: [[1], [2], [3]] sirf "1 , 2 , list 3"
+    # (aakhri wala hi bachta tha, kyunki beech wale ke
+    # baad band bracket nahi aata), [[[1]], [[2]]] aur
+    # {'a': [[1], [2]]} bhi toote hue the. Pakke code
+    # sandarbh (barabar/return/bracket/comma/quote-colon)
+    # mein poori list-of-lists pehle kholo; andar ka har
+    # hissa ank/quote/chhota naam/True/None jaisa code
+    # ho tabhi, bade-naam prose jode ([[Delhi], [India]])
+    # aur Note: [[1], [2]] jaisi prose nahi phansti.
+    def _nested_list_words(match):
+        bodies = re.findall(r"\[([^\[\]{}]*)\]", match.group(2))
+        # Ek-item wali andar ki list mein call wala item
+        # ([[f(x)], [g(y)]]) bhi "list" gayab kar deta tha,
+        # kyunki atom mein call nahi tha; chhote naam wala
+        # call (kwarg/nested call samet) bhi code atom hai.
+        _arg = (r"(?:[a-z_]\w*\s*=\s*)?"
+                r"(?:'[^']*'|\"[^\"]*\"|-?\d[\d.]*"
+                r"|True|False|None"
+                r"|[a-z_]\w*(?:\([^()]*\))?)")
+        atom = (r"(?:'[^']*'|\"[^\"]*\"|-?\d[\d.]*"
+                r"|True|False|None"
+                r"|[a-z_]\w*\((?:\s*" + _arg +
+                r"(?:\s*,\s*" + _arg + r")*\s*)?\)"
+                r"|[a-z_]\w*)")
+        spoken = []
+        for body in bodies:
+            body = body.strip()
+            if not body:
+                spoken.append("empty list")
+            elif re.fullmatch(atom + r"(?:\s*,\s*" + atom + r")*",
+                              body):
+                spoken.append("list " + body.replace("'", "")
+                              .replace('"', ""))
+            else:
+                return match.group(0)
+        return match.group(1) + "list " + ", ".join(spoken)
+    for _ in range(3):
+        text = re.sub(
+            r"(^|=\s*|\(\s*|,\s*|\[\s*|[+\-*]\s*"
+            r"|\breturn\s+|\bin\s+|['\"]\s*:\s*)"
+            r"\[(\s*\[[^\[\]{}]*\]\s*"
+            r"(?:,\s*\[[^\[\]{}]*\]\s*)*)\]"
+            r"(?![A-Za-z0-9_])",
+            _nested_list_words, text)
+    for _ in range(4):
+        text = re.sub(
+            r"(^|=\s*|\(\s*|,\s*|\[\s*|[+\-*]\s*"
+            r"|\breturn\s+|\bin\s+)"
+            r"\[([^\[\]{}]*)\](\s*[\])])?"
+            r"(?![A-Za-z0-9_])",
+            lambda m: _list_literal_words(m) + (m.group(3) or "")
+            if (not m.group(2).strip()
+                or "," in m.group(2)
+                or "'" in m.group(2) or '"' in m.group(2)
+                or m.group(1).strip() in ("=", "return")
+                or m.group(3))
+            else m.group(0),
+            text)
+    text = re.sub(r"(=\s*|\breturn\s+)(['\"])([^'\"]{1,60})\2",
+                  r"\1\3", text)
     # Ek-akshar anion ka minus gayab rehta tha: [A-] sirf
     # "A-" banta tha jabki Cl-/OH- sahi "minus" bolte hain.
     # Sirf bracket wala ya "ion" se pehle wala roop pakdo;
