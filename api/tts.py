@@ -130,6 +130,24 @@ def _clean_for_speech(text):
         return "f-string " + inner.strip()
     text = re.sub(r"\bf(['\"])((?:(?!\1).){0,120}?)\1",
                   _fstring_repl, text)
+    # Quoted separator wala join: ','.join(items) awaaz mein
+    # ",.join of items" banta tha, ''.join/' '.join mein
+    # separator gayab ho jata tha. Sirf chhota chinh/space
+    # wala separator pakdo; 'hello'.upper() jaise aam string
+    # method aur prose uddharan nahi phanste.
+    def _join_repl(match):
+        sep = match.group(2)
+        if not sep:
+            words = "empty string"
+        else:
+            names = {",": "comma", "-": "hyphen", "_": "underscore",
+                     " ": "space", "/": "slash", "|": "pipe",
+                     ":": "colon", ";": "semicolon", ".": "dot",
+                     "\t": "tab", "\n": "newline"}
+            words = " ".join(names.get(ch, ch) for ch in sep)
+        return words + " se join("
+    text = re.sub(r"(['\"])([,\-_/|:;. \t]{0,4})\1\.join\(",
+                  _join_repl, text)
     text = re.sub(r"&(?:#\d{1,7}|#[xX][0-9A-Fa-f]{1,6}|"
                   r"[A-Za-z][A-Za-z0-9]{1,31});",
                   lambda m: html.unescape(m.group(0)), text)
@@ -203,6 +221,47 @@ def _clean_for_speech(text):
                    ((m.group(2) + " ") if m.group(2) else "") +
                    m.group(3).strip()),
         text, flags=re.I)
+    # Unpacking ka pehla star galat bolta tha: [*a, *b]
+    # "list guna a, star b", {**d1, **d2} mein pehla
+    # double-star gayab, {*a, *b} aur (*a, *b) bhi toote
+    # the — list/dict/set/tuple niyam star wale roop se
+    # pehle chal jate the aur baad wala guna niyam pehle
+    # star ko guna bana deta tha. Bracket/comma ke turant
+    # baad wala *name/**name (aage comma/band bracket ya
+    # call bracket ho) yahin "star/double star name" karo;
+    # guna a * b, markdown *shabd*/**shabd** (naam ke baad
+    # band star) aur power a ** b nahi phanste.
+    text = re.sub(r"([{\[(,]\s*)\*\*([A-Za-z_]\w*)"
+                  r"(?=[\s,)\]}]|\()", r"\1double star \2", text)
+    text = re.sub(r"([{\[(,]\s*)\*(?!\*)([A-Za-z_]\w*)"
+                  r"(?=[\s,)\]}]|\()", r"\1star \2", text)
+    # Generator expression ka bracket bachta tha jab iterable
+    # call ho: (i for i in range(5)) "(i for i in range of 5)",
+    # (len(x) for x in data), (k for k, v in d.items()) aur
+    # print((i for i in range(5))) sab toote the; comma wala
+    # (a+b for a, b in pairs) aur list iterable wala
+    # (x for x in [1, 2, 3]) neeche tuple ban jata tha. Isliye
+    # generator niyam tuple se PEHLE chalao, andar ek star ke
+    # call bracket (range(5), len(x), d.items()) sambhal kar.
+    # Bracket se pehle wala hissa loop variable rakhe ya
+    # operator/call/dot wala ho tabhi bolo, taaki
+    # "(books for students in school)" jaisi prose na phanse.
+    def _early_gen_words(match):
+        left, var = match.group(1).strip(), match.group(2)
+        if not (re.search(r"\b" + re.escape(var) + r"\b", left)
+                or re.search(r"[*+/%.()\d_]", left)):
+            return match.group(0)
+        return ("generator comprehension " + left + " for "
+                + var + match.group(3))
+    # Call ke bracket ko generator mat samjho: sum(i for i in
+    # range(5)) mein bracket sum ka hai, usse pehle naam chipka
+    # hota hai; asli generator bracket se pehle space/barabar/
+    # dusra bracket hota hai.
+    text = re.sub(r"(?<![A-Za-z0-9_])\(((?:[^(),()]|\([^()]*\))+?)\s+for\s+"
+                  r"([A-Za-z_]\w*)"
+                  r"((?:\s*,\s*[A-Za-z_]\w*)*\s+in\b"
+                  r"(?:[^()]|\([^()]*\)){1,140}?)\)",
+                  _early_gen_words, text)
     # Code wala tuple literal bracket/quote samet bachta tha:
     # point = (3, 4), data = (1, 'a', True), return (a, b),
     # for (i, j) in pairs, (a, b) = (b, a), empty = () aur
@@ -247,6 +306,11 @@ def _clean_for_speech(text):
         # ..." bolo; prose (Delhi, India) nahi phansta.
         def _nested_tuple(match):
             body = match.group(1)
+            # Khaali tuple andar ho to bracket bachta tha:
+            # {((), 3), (4, 5)} ka pehla joda "tuple (), 3"
+            # banta tha. Khaali body = "empty tuple" bolo.
+            if not body.strip():
+                return "empty tuple"
             if "," not in body:
                 return match.group(0)
             for part in body.split(","):
@@ -265,13 +329,19 @@ def _clean_for_speech(text):
             # List ke andar list: [[1, 2], [3, 4]] ka bahar
             # wala "list" gayab tha. Andar wali list sirf
             # element-shuruaat par bolo, arr[0] index nahi.
-            body = re.sub(r"(^|,\s*)\[([^\[\]]*)\]",
+            body = re.sub(r"(^|,\s*)\s*\[([^\[\]]*)\]",
                           lambda m: (m.group(1) + "list " +
                                      m.group(2).strip()), body)
             return match.group(1) + "list " + body
+        # Space wala tuple ( [1, 2], 3 ) mein pehli list ka
+        # "list" shabd gayab tha kyunki inner space se shuru
+        # hota tha aur ^ ke turant baad [ nahi milta tha;
+        # ( [], 3 ) sirf "tuple , 3" banta tha. Shuruaat/
+        # comma ke baad ke space bhi khaao — arr[0] index
+        # (naam se chipka [) ab bhi nahi phansta.
         for _ in range(3):
             new_inner = re.sub(
-                r"(^|,\s*)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]",
+                r"(^|,\s*)\s*\[((?:[^\[\]]|\[[^\[\]]*\])*)\]",
                 _lst_repl, inner)
             if new_inner == inner:
                 break
@@ -319,7 +389,8 @@ def _clean_for_speech(text):
         if re.fullmatch(
                 r"-?\d+(?:\.\d+)?|'[^']*'|\"[^\"]*\"|"
                 r"[a-z_]\w*|[A-Z]|True|False|None|"
-                r"\{[^{}]*\}", part):
+                r"\{[^{}]*\}|\(\)|\[\]|\{\}|"
+                r"empty (?:tuple|list|dictionary|set)", part):
             return True
         if depth >= 2:
             return False
@@ -432,9 +503,17 @@ def _clean_for_speech(text):
     # a = ((1, 2), (3, 4)), list [(1, 2), (3, 4)],
     # print((1, 2))): andar wala pehle badle to bahar wala
     # bhi agle niyam se badal jata hai.
+    # Khaali tuple kisi bade bracket ke andar ho to bhi
+    # bracket bachta tha: ((), 3), [(), ()], print(((), 3))
+    # aur return ((), ()) sab vaise ke vaise rehte the —
+    # andar comma na hone se niyam chhod deta tha. Khaali
+    # body ko "empty tuple" bolo, phir bahar wala tuple
+    # agle chakkar/niyam se khul jata hai.
     for _ in range(3):
         text = re.sub(r"([\[\(,]\s*)\(([^()]*)\)",
-                      lambda m: (m.group(1) + "tuple " +
+                      lambda m: (m.group(1) + "empty tuple"
+                                 if not m.group(2).strip()
+                                 else m.group(1) + "tuple " +
                                  _tuple_inner(m.group(2))
                                  if "," in m.group(2)
                                  else m.group(0)), text)
@@ -472,7 +551,9 @@ def _clean_for_speech(text):
             if re.fullmatch(r"-?\d+(?:\.\d+)?|'[^']*'|"
                             r'"[^"]*"|[a-z_]\w*|[A-Z]|'
                             r"True|False|None|"
-                            r"\[[^\[\]]*\]|\{[^{}]*\}", part):
+                            r"\[[^\[\]]*\]|\{[^{}]*\}|\(\)|"
+                            r"empty (?:tuple|list|dictionary|set)",
+                            part):
                 continue
             return False
         return True
@@ -1434,14 +1515,15 @@ def _clean_for_speech(text):
     def _set_repl(match):
         body = match.group(1)
         if "," not in body and "'" not in body \
-                and '"' not in body and not body.strip().isdigit():
+                and '"' not in body and not body.strip().isdigit() \
+                and not body.strip().startswith("star "):
             return match.group(0)
         return "set " + body.replace("'", "").replace(
             '"', "").strip()
-    text = re.sub(r"(?<!set )\{\s*((?:'[^']+'|\"[^\"]+\"|"
-                  r"[A-Za-z0-9]+)"
-                  r"(?:\s*,\s*(?:'[^']+'|\"[^\"]+\"|"
-                  r"[A-Za-z0-9]+))*)\s*\}",
+    text = re.sub(r"(?<!set )\{\s*((?:star )?"
+                  r"(?:'[^']+'|\"[^\"]+\"|[A-Za-z0-9]+)"
+                  r"(?:\s*,\s*(?:star )?"
+                  r"(?:'[^']+'|\"[^\"]+\"|[A-Za-z0-9]+))*)\s*\}",
                   _set_repl, text)
     # Dict literal ke brace gayab aur quote/colon bachte the:
     # {'a': 1, 'b': 2} sirf "'a': 1, 'b': 2" banta tha, aur
@@ -1512,7 +1594,8 @@ def _clean_for_speech(text):
         if prefix:
             return prefix + " " + inner
         return "dictionary " + inner
-    _pair = (r"(?:tuple [^:,{}]+(?:\s*,\s*[^:,{}]+?)+"
+    _pair = (r"(?:double star [A-Za-z_]\w*"
+             r"|(?:tuple [^:,{}]+(?:\s*,\s*[^:,{}]+?)+"
              r"|'[^']+'|\"[^\"]+\"|[A-Za-z_]\w*|\d+)"
              r"\s*:\s+"
              r"(?:\([^,{}()]+(?:\s*,\s*[^,{}()]+?)*\s*,?\s*\)"
@@ -1527,7 +1610,7 @@ def _clean_for_speech(text):
              r"(?:\s*,\s*(?:\[[^\[\]{}]*\]"
              r"|[^,\[\]{}]+?))*\s*\]"
              r"|\[[^\[\]{}]*\]"
-             r"|'[^']+'|\"[^\"]+\"|[^,{}]+?)")
+             r"|'[^']+'|\"[^\"]+\"|[^,{}]+?))")
     # Dict ke andar khaali {} value par poora dict toot jata
     # tha: {'a': {}} sirf "'a': empty set" banta tha
     # (dictionary/colon gayab, quote bacha). Khaali brace ko
@@ -1594,7 +1677,7 @@ def _clean_for_speech(text):
                 r"(?:'[^']*'|\"[^\"]*\"|-?\d[\d.]*"
                 r"|True|False|None"
                 r"|[a-z_]\w*(?:\([^()]*\))?)")
-        atom = (r"(?:'[^']*'|\"[^\"]*\"|-?\d[\d.]*"
+        atom = (r"(?:star )?(?:'[^']*'|\"[^\"]*\"|-?\d[\d.]*"
                 r"|True|False|None"
                 r"|[a-z_]\w*\((?:\s*" + _arg +
                 r"(?:\s*,\s*" + _arg + r")*\s*)?\)"
@@ -1659,13 +1742,23 @@ def _clean_for_speech(text):
                     inner = (parts[0] or "shuru") + " se " + \
                         (parts[1] or "aakhir tak")
                 elif len(parts) == 3:
+                    # a[::] / a[1::] mein khaali step ke baad
+                    # akela "step" bachta tha; step ho tabhi bolo.
                     inner = (parts[0] or "shuru") + " se " + \
-                        (parts[1] or "aakhir tak") + " step " + parts[2]
+                        (parts[1] or "aakhir tak") + \
+                        (" step " + parts[2] if parts[2] else "")
             spoken.append("index " + inner)
         return " ".join(spoken)
-    text = re.sub(r"\b([A-Za-z_]\w*)((?:\[[^\[\]\s][^\[\]]{0,39}\]){1,4})",
+    # Bracket ke andar space wala slice b[ :3] / b[ ::-1] /
+    # b[ 1:3 ] nahi pakda jata tha (pehla akshar space hone
+    # par niyam ruk jata tha) aur colon vaise ka vaisa
+    # bachta tha. Andar ke shuru ka space chalo, lekin
+    # khaali int[]/int[ ] aur space wala list [1, 2] (naam
+    # se chipka nahi) ab bhi nahi phanste.
+    _idx = r"(?:\[\s*(?:[^\[\]\s:][^\[\]]{0,39}|:[^\[\]]{0,39})\]){1,4}"
+    text = re.sub(r"\b([A-Za-z_]\w*)(" + _idx + r")",
                   _index_words, text)
-    text = re.sub(r"(\))((?:\[[^\[\]\s][^\[\]]{0,39}\]){1,4})",
+    text = re.sub(r"(\))(" + _idx + r")",
                   _index_words, text)
     # UUID aur MAC address bilkul bigad jate the: UUID ka
     # 550e8400 scientific notation ban kar "550 guna 10 power
@@ -4568,9 +4661,14 @@ def _clean_for_speech(text):
     _arg = (r"(?:\"[^\"]{0,40}\"|'[^']{0,40}'|"
             r"[A-Za-z0-9_][A-Za-z0-9_ .]{0,40}?)")
     for _ in range(2):
+        # Bracket ke andar space wala call add( a, b ) /
+        # frozenset( set 1, 2 ) bracket samet bachta tha;
+        # andar ke dono taraf ka space chalo. Naam se chipka
+        # bracket hi chahiye, prose "word (something)" aur
+        # student(s) bahuvachan ab bhi nahi phanste.
         text = re.sub(
             r"(?<![\w.])([A-Za-z_][A-Za-z0-9_]{1,30})"
-            r"\((" + _arg + r"(?:\s*,\s*" + _arg + r")*)\)",
+            r"\(\s*(" + _arg + r"(?:\s*,\s*" + _arg + r")*)\s*\)",
             _call_repl, text)
     # Roman ank wale hisse (Chapter IV, Unit V, Class XII,
     # Semester VI, Part-II, World War II) ank mein bolo, warna
@@ -6369,6 +6467,71 @@ def _clean_for_speech(text):
         r"([^<>]*,[^<>]*?)\s+bada hai\b", r"\1 \2", text,
         flags=re.I)
     _grp = r"\(([^(),]{1,40}?\b(?:plus|minus|guna|by)\b[^(),]{0,40})\)"
+    # Aam (user ke banaye) function call mein operator wala
+    # argument ho to bracket bachta tha: add(a - 1, b + 2),
+    # add(a / 2, b), add(-x, y), add(a > b, c) vaise ke
+    # vaise, aur bina-comma wala add(x - 1) grouping niyam
+    # se "add bracket x minus 1" banta tha — jaane-pehchane
+    # naam (print/len) pehle se "of" bante the, aam naam
+    # nahi. Operator shabd yahan tak ban chuke hote hain,
+    # isliye chipke chhote-akshar naam + operator shabd
+    # wala bracket "of" bolo; nested call ke liye teen
+    # baar. Space wala prose "total (a + b, c)", bade
+    # akshar wala "Formula (a - b)", student(s), 2(x - 1)
+    # aur (a - b)(c - d) wala asal grouping nahi phanste.
+    def _generic_call_repl(match):
+        inner = match.group(2).strip()
+        if not re.search(r"\b(?:minus|by|plus|guna|"
+                         r"bada hai|chhota hai)\b", inner):
+            return match.group(0)
+        if not re.fullmatch(r"[\w\s,.'\"-]+", inner):
+            return match.group(0)
+        return match.group(1) + " of " + inner
+    # Bade-akshar / CamelCase class constructor bhi waisa
+    # hi toota tha: MyClass(x - 1, y), Student(name,
+    # age - 1), DataFrame(data - 1, cols), Obj.Method(x - 1)
+    # aur kwarg wala MyClass(age = 20 - 1) bracket samet
+    # bachte the (CamelCase yahan tak "My Class" ban chuka
+    # hota hai). Sirf pakke code sandarbh (barabar/return/
+    # dot/of/bracket/comma ke baad ya vaakya-shuru) mein
+    # chipka bade-akshar naam "of" bolo; space wala prose
+    # "Delhi (a - b, c)", "Formula (a - b)" nahi phansta.
+    # Digit wala naam bhi: Class1/MyClass2/ABC1 aur A1/V2
+    # (yahan tak "A 1" ban chuka hota hai).
+    def _class_call_repl(match):
+        inner = match.group(3).strip()
+        if not re.search(r"\b(?:minus|by|plus|guna|"
+                         r"bada hai|chhota hai)\b", inner):
+            return match.group(0)
+        if not re.fullmatch(r"[\w\s,.'\"-]+", inner):
+            return match.group(0)
+        return match.group(1) + match.group(2) + " of " + inner
+    for _ in range(3):
+        text = re.sub(
+            r"(?<![\w.])([a-z_][A-Za-z0-9_]{1,30})"
+            r"\(\s*([^()]{1,120}?)\)",
+            _generic_call_repl, text)
+        text = re.sub(
+            r"(^|\bbarabar\s+|\breturn\s+|\bdot\s+|\bof\s+|"
+            r"\blist\s+|\btuple\s+|\bset\s+|\bcolon\s+|"
+            r"=\s*|[(\[,:;]\s*)"
+            r"([A-Z][a-z]+\d*(?: [A-Z][a-z]+\d*){0,3}|"
+            r"[A-Z]{1,10}\d*|[A-Z] \d{1,3})"
+            r"\(\s*([^()]{1,120}?)\)",
+            _class_call_repl, text)
+    # Minus wala code call print(x - 1) / len(x - 1) /
+    # print(b index ... step minus 1) grouping niyam mein
+    # phans kar "print bracket ..." banta tha, jabki plus
+    # wala pehle hi "print of ..." ban jata tha. Jaane-
+    # pehchane code naam ke baad wala bracket call hai,
+    # grouping nahi — "of" bolo. 2(x+1) / (a+b)(a-b) wala
+    # asal grouping vaise hi rehta hai.
+    text = re.sub(
+        r"\b(print|len|sorted|filter|map|max|min|sum|range|"
+        r"list|tuple|set|dict|frozenset|enumerate|zip|"
+        r"reversed|abs|round|input|any|all|append|sort|"
+        r"keys|values|items|get|pop|println|printf|scanf)"
+        r"\s*" + _grp, r"\1 of \2", text)
     text = re.sub(r"(?<![A-Za-z])([A-Za-z0-9])\s*" + _grp,
                   r"\1 guna bracket \2", text)
     text = re.sub(_grp + r"\s*(?=\()",
@@ -6516,7 +6679,8 @@ def _clean_for_speech(text):
     for _ in range(3):
         text = re.sub(
             r"\b(sorted|filter|map|max|min|print|len|sum|range|"
-            r"list|tuple|set|dict|enumerate|zip|reversed|abs|"
+            r"list|tuple|set|dict|frozenset|enumerate|zip|"
+            r"reversed|abs|"
             r"round|type|str|int|float|input|any|all|join|"
             r"split|append|sort|keys|values|items|get|pop|"
             r"println|printf|scanf)\(\s*([^()]{1,180}?)\)",
