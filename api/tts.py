@@ -124,12 +124,168 @@ def _clean_for_speech(text):
     def _fstring_repl(match):
         inner = match.group(2)
         inner = inner.replace("{{", "\x00").replace("}}", "\x01")
-        inner = re.sub(r"\{([^{}!:]+)(?:![rsa])?(?::[^{}]*)?\}",
+        inner = re.sub(r"\{([^{}!]+?)(?:![rsa])?(?::(?!=)[^{}]*)?\}",
                        r"\1", inner)
         inner = inner.replace("\x00", "{").replace("\x01", "}")
         return "f-string " + inner.strip()
-    text = re.sub(r"\bf(['\"])((?:(?!\1).){0,120}?)\1",
+    # Prefix se turant pehle quote ho to woh prefix nahi,
+    # quote ke andar ka akshar hai: ["f", "g"] mein f ko
+    # f-string aur ["a", "b", "c"] mein b ko bytes samajh
+    # kar agle quote tak ka hissa nigal jata tha ("list a,
+    # bytes ,c"). Isliye prefix ke peeche shabd-akshar ya
+    # quote dono mana hain; asli f"..."/b"..." ke peeche
+    # space, bracket, barabar ya comma hota hai.
+    text = re.sub(r"(?<![\w'\"])f(['\"])"
+                  r"((?:(?!\1).){0,120}?)\1",
                   _fstring_repl, text)
+    # Prefix wali string vaise ki vaisi bachti thi:
+    # b"hello" awaaz mein 'b"hello"', r"C:\Users" mein
+    # 'r"C drive backslash Users"', print(b"hello") mein
+    # "bhello", b"" mein 'b""' aur r'' mein "r double
+    # prime" banta tha; fr/rf f-string bhi nahi pakdi
+    # jati thi. Sirf chipka prefix+quote roop pakdo
+    # (orb"hi" jaise shabd ke beech wala, club = "sports"
+    # aur prose "letter b" nahi phanste); prefix ko uske
+    # matlab ke shabdon mein bolo, andar ka hissa vaise
+    # hi aage ke niyamon se guzre.
+    def _prefix_string_repl(match):
+        prefix = match.group(1).lower()
+        inner = match.group(3)
+        if prefix in ("fr", "rf"):
+            inner = inner.replace("{{", "\x00") \
+                         .replace("}}", "\x01")
+            inner = re.sub(
+                r"\{([^{}!]+?)(?:![rsa])?(?::(?!=)[^{}]*)?\}",
+                r"\1", inner)
+            inner = inner.replace("\x00", "{") \
+                         .replace("\x01", "}")
+            return "f-string " + inner.strip()
+        names = {"b": "bytes", "r": "raw string",
+                 "u": "unicode string",
+                 "rb": "raw bytes", "br": "raw bytes"}
+        if not inner.strip():
+            return "empty " + names[prefix]
+        return names[prefix] + " " + inner.strip()
+    text = re.sub(r"(?<![\w'\"])(rb|br|fr|rf|b|r|u)(['\"])"
+                  r"((?:(?!\2).){0,120}?)\2",
+                  _prefix_string_repl, text, flags=re.I)
+    # Star import aur code wala ellipsis: `from os import *`
+    # mein star gayab ho jata tha ("from os import"), aur
+    # `x = ...`/`arr[...]`/`def f(): ...`/`return ...`
+    # mein ... vaise ka vaisa bachta tha (awaaz mein rukawat
+    # ya khaali). Star sirf import ke turant baad pakdo
+    # (a * b guna vaise hi); ellipsis sirf code sandarbh
+    # mein — peeche =, [, (, comma, colon, return ya line
+    # ki shuruaat ho — prose "Wait..."/"Loading... please"
+    # aur "matlab ... hota hai" nahi phanste. Ek-hisse wala
+    # quoted path route = "/home" "by home" banta tha
+    # (do hisse wala "/home/user" pehle se slash bolta hai);
+    # sirf quote ke andar shuru wala /shabd pakdo, x = "a/b"
+    # aur aam bhaag (10 / 2) nahi phanste.
+    text = re.sub(r"\bimport\s+\*(?=\s*(?:\n|$|#))",
+                  "import star sab kuch", text)
+    text = re.sub(r"(?<![\w'\"])(['\"])/([A-Za-z][\w-]*)\1",
+                  r"slash \2", text)
+    text = re.sub(r"(?<=[=\[\(,:])\s*\.\.\.(?=\s*(?:[\]\)},:=\n]|$))",
+                  " ellipsis", text)
+    text = re.sub(r"\breturn\s+\.\.\.(?=\s*(?:\n|$))",
+                  "return ellipsis", text)
+    text = re.sub(r"(?m)^(\s*)\.\.\.\s*$", r"\1ellipsis", text)
+    # Relative import ke dot vaise ke vaise bachte the:
+    # `from . import utils` awaaz mein "from . import
+    # utils", `from ..models import User` mein "..models"
+    # banta tha. Sirf line ke shuru wale from ke turant
+    # baad ke dot pakdo aur har dot ko "dot" bolo; aam
+    # `import os.path`, `x = a.b.c` aur prose ke dot
+    # nahi phanste.
+    def _relative_import_repl(match):
+        dots = " ".join(["dot"] * len(match.group(2)))
+        module = match.group(3) or ""
+        if module:
+            module = " " + module
+        return match.group(1) + dots + module + match.group(4)
+    text = re.sub(
+        r"(?m)^(\s*from\s+)(\.+)([A-Za-z_][\w.]*)?"
+        r"(\s+import\b)",
+        _relative_import_repl, text)
+    # Line par akela decorator "at" banta tha:
+    # @app.route('/home') "at app dot route", @cache(ttl=60)
+    # "at cache" aur @login_required "at login required"
+    # sunta tha (jaane-pehchane naam wala niyam underscore
+    # wale naam aur dot/call wale decorator nahi pakadta
+    # tha). Sirf woh line pakdo jo poori ki poori decorator
+    # ho — @naam, @obj.method ya @naam(args) akela; prose
+    # "@username ne kaha", email aur "meet @ 5" nahi
+    # phanste.
+    text = re.sub(
+        r"(?m)^(\s*)@([A-Za-z_][\w.]*(?:\([^()\n]{0,90}\))?)\s*$",
+        r"\1decorator \2", text)
+    # match/case header: `case _:` mein underscore gayab ho
+    # jata tha ("case :"), `case (0, 0):`/`case [a, b]:` mein
+    # bracket bachta ya list shabd gayab hota tha, `case
+    # 'yes' | 'y':` mein quote bachte the, `case 200 | 201:`
+    # mein | "divides" banta tha (pattern mein ye OR hai),
+    # aur header ka colon if/for ki tarah comma nahi banta
+    # tha. Sirf line ke shuru wala match/case header pakdo;
+    # prose "match the following:"/"case study:" (saade
+    # shabd, koi chinh nahi) nahi phanste. Guard (`if ...`)
+    # wala hissa vaise hi chhodo, | sirf pattern mein "ya".
+    def _pattern_words(pat):
+        pat = re.sub(r"(?<![\w])_(?![\w])", "wildcard", pat)
+        pat = re.sub(r"(['\"])((?:(?!\1).){0,40}?)\1",
+                     r"\2", pat)
+        pat = pat.replace("|", " ya ")
+        # Pattern mein colon sirf dictionary key ka hota hai;
+        # vaise chhoda to baad wala type-annotation niyam
+        # "k: list" ko "k type list" bana deta tha.
+        pat = re.sub(r"([\w])\s*:\s*", r"\1 colon ", pat)
+        # Nested pattern: andar wala bracket pehle shabdon mein
+        # badlo, phir bahar wala — ek hi pass mein
+        # `case [1, [2, 3]]:` ka bahar wala list shabd gayab
+        # hota tha, `case {'k': [a, b]}:` mein brace/quote/
+        # colon bachta tha, `case ((1, 2), 3):` mein bracket
+        # bachta tha aur `case {}:` "empty set" banta tha
+        # (pattern mein ye empty dictionary hai).
+        for _ in range(8):
+            before = pat
+            pat = re.sub(r"(?<![\w)\]])\[\s*\]",
+                         "empty list", pat)
+            pat = re.sub(r"\{\s*\}", "empty dictionary", pat)
+            pat = re.sub(r"(?<![\w)\]])\[([^\[\]]+)\]",
+                         r"list pattern \1", pat)
+            pat = re.sub(r"\{([^{}]+)\}",
+                         r"dictionary \1", pat)
+            pat = re.sub(r"(?<![\w)\]])\(([^()]*,[^()]*)\)",
+                         r"tuple \1", pat)
+            pat = re.sub(r"(?<![\w)\]])\((\w+)\)",
+                         r"\1", pat)
+            if pat == before:
+                break
+        return re.sub(r"\s+", " ", pat).strip()
+
+    def _match_case_line(line):
+        m = re.match(r"^(\s*)(match|case)\s+(.+?):\s*$", line)
+        if not m:
+            return line
+        indent, kw, rest = m.groups()
+        if kw == "match":
+            if re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)+", rest):
+                return line
+            rest = re.sub(r"(?<![\w)\]])\(([^()]*,[^()]*)\)",
+                          r"tuple \1", rest)
+            return indent + "match " + rest.strip() + ","
+        guard = ""
+        gm = re.search(r"\s+if\s+", rest)
+        if gm:
+            guard = rest[gm.start():]
+            rest = rest[:gm.start()]
+        if re.fullmatch(r"[A-Za-z]+(?: [A-Za-z]+)+", rest) \
+                and " as " not in rest:
+            return line
+        return indent + "case " + _pattern_words(rest) + guard + ","
+
+    text = "\n".join(_match_case_line(ln)
+                     for ln in text.split("\n"))
     # Quoted separator wala join: ','.join(items) awaaz mein
     # ",.join of items" banta tha, ''.join/' '.join mein
     # separator gayab ho jata tha. Sirf chhota chinh/space
@@ -148,6 +304,350 @@ def _clean_for_speech(text):
         return words + " se join("
     text = re.sub(r"(['\"])([,\-_/|:;. \t]{0,4})\1\.join\(",
                   _join_repl, text)
+    # Quoted separator wala split: text.split(',') awaaz mein
+    # "text dot split of ', '" aur 'a,b'.split(',') mein
+    # "a,b prime .split of ," banta tha; space/hyphen wala
+    # separator gayab ya chinh bankar bachta tha. Sirf chhota
+    # chinh/space/escape wala separator pakdo taaki
+    # os.path.split(path), re.split(pattern, text) aur
+    # 'hello'.upper() jaise roop na phansein.
+    def _split_repl(match):
+        sep = match.group(3)
+        if not sep:
+            words = "empty string"
+        else:
+            names = {",": "comma", "-": "hyphen", "_": "underscore",
+                     " ": "space", "/": "slash", "|": "pipe",
+                     ":": "colon", ";": "semicolon", ".": "dot",
+                     "\\t": "tab", "\\n": "newline"}
+            words = " ".join(names.get(tok, tok) for tok in
+                             re.findall(r"\\[nt]|.", sep))
+        side = "right se " if match.group(1) == "rsplit" else ""
+        out = " ko " + side + words + " par split"
+        if match.group(4):
+            out += ", zyada se zyada " + match.group(4) + " baar"
+        return out
+    text = re.sub(r"(['\"])([^'\"]{1,60}?)\1(?=\.r?split\()",
+                  r"\2", text)
+    text = re.sub(r"\.(r?split)\(\s*(['\"])"
+                  r"((?:\\[nt]|[,\-_/|:;. \t]){0,4})\2"
+                  r"(?:\s*,\s*(\d+))?\s*\)",
+                  _split_repl, text)
+    # .format() wala string: 'Hello {}'.format(name) awaaz
+    # mein "Hello empty set dot format of name" banta tha,
+    # '{0} {1}'.format(x, y) aur '{:.2f}'.format(pi) mein
+    # quote/brace/format-spec vaise ke vaise bachte the.
+    # Sirf woh quoted string pakdo jiske turant baad
+    # .format( ho aur andar {placeholder} ho; {} / {0} ki
+    # jagah usi number wala argument bolo, {name} mein naam
+    # hi bolo, :.2f jaisa format hissa chhod do. Bina
+    # placeholder wala 'hello'.format(), data.format(row)
+    # aur prose {important} nahi phanste.
+    def _format_string(s):
+        out = []
+        i = 0
+        while i < len(s):
+            m = re.match(r"(['\"])((?:(?!\1).){0,120}?)\1"
+                         r"\s*\.format\(", s[i:])
+            if not m or "{" not in m.group(2):
+                out.append(s[i])
+                i += 1
+                continue
+            j = i + m.end()
+            depth = 1
+            quote = ""
+            k = j
+            while k < len(s) and depth:
+                ch = s[k]
+                if quote:
+                    if ch == "\\":
+                        k += 1
+                    elif ch == quote:
+                        quote = ""
+                elif ch in "'\"":
+                    quote = ch
+                elif ch in "([{":
+                    depth += 1
+                elif ch in ")]}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                k += 1
+            if depth or k >= len(s):
+                out.append(s[i])
+                i += 1
+                continue
+            args = []
+            cur = ""
+            d2 = 0
+            q2 = ""
+            for ch in s[j:k]:
+                if q2:
+                    cur += ch
+                    if ch == q2:
+                        q2 = ""
+                elif ch in "'\"":
+                    q2 = ch
+                    cur += ch
+                elif ch in "([{":
+                    d2 += 1
+                    cur += ch
+                elif ch in ")]}":
+                    d2 -= 1
+                    cur += ch
+                elif ch == "," and d2 == 0:
+                    args.append(cur.strip())
+                    cur = ""
+                else:
+                    cur += ch
+            if cur.strip():
+                args.append(cur.strip())
+            pos = [a for a in args
+                   if not re.match(r"[A-Za-z_]\w*\s*=(?!=)", a)]
+            inner = m.group(2).replace("{{", "\x00") \
+                              .replace("}}", "\x01")
+            auto = [0]
+
+            def _ph(pm):
+                field = re.split(r"[!:\[]", pm.group(1))[0]
+                field = field.split(".")[0].strip()
+                if field == "":
+                    idx = auto[0]
+                    auto[0] += 1
+                    return pos[idx] if idx < len(pos) \
+                        else "placeholder"
+                if field.isdigit():
+                    idx = int(field)
+                    return pos[idx] if idx < len(pos) \
+                        else "placeholder"
+                return field
+            inner = re.sub(r"\{([^{}]*)\}", _ph, inner)
+            inner = inner.replace("\x00", "curly brace") \
+                         .replace("\x01", "curly brace")
+            out.append("format string " + inner.strip())
+            i = k + 1
+        return "".join(out)
+    text = _format_string(text)
+    # %-format wala string: 'Hello %s' % name awaaz mein
+    # "Hello percent s percent name" banta tha, 'Pi = %.2f'
+    # % pi mein "percent dot 2 f" aur %(name)s mein bracket
+    # bachta tha. Sirf woh quoted string pakdo jiske andar
+    # asli %s/%d/%.2f/%(name)s placeholder ho aur turant
+    # baad % ke saath operand (tuple, dict, naam, ank) ho;
+    # placeholder ki jagah usi kram wala argument bolo,
+    # %(name)s mein naam hi bolo, %% ko percent bolo.
+    # Bina placeholder wala '100% sure', aam modulo
+    # 10 % 3 aur prose 50% off nahi phanste.
+    def _percent_format(s):
+        spec = re.compile(
+            r"%(?:\((\w+)\))?[#0\- +]*\d*(?:\.\d+)?[diouxXeEfFgGcrsa%]")
+        out = []
+        i = 0
+        while i < len(s):
+            m = re.match(r"(['\"])((?:(?!\1).){0,120}?)\1\s*%\s*",
+                         s[i:])
+            if not m or not any(g != "%" for g in
+                                re.findall(r"%[#0\- +]*\d*"
+                                           r"(?:\.\d+)?(.)",
+                                           m.group(2))):
+                out.append(s[i])
+                i += 1
+                continue
+            j = i + m.end()
+            args = []
+            end = None
+            if j < len(s) and s[j] in "({":
+                depth = 0
+                quote = ""
+                k = j
+                while k < len(s):
+                    ch = s[k]
+                    if quote:
+                        if ch == "\\":
+                            k += 1
+                        elif ch == quote:
+                            quote = ""
+                    elif ch in "'\"":
+                        quote = ch
+                    elif ch in "([{":
+                        depth += 1
+                    elif ch in ")]}":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    k += 1
+                if depth or k >= len(s):
+                    out.append(s[i])
+                    i += 1
+                    continue
+                if s[j] == "(":
+                    cur = ""
+                    d2 = 0
+                    q2 = ""
+                    for ch in s[j + 1:k]:
+                        if q2:
+                            cur += ch
+                            if ch == q2:
+                                q2 = ""
+                        elif ch in "'\"":
+                            q2 = ch
+                            cur += ch
+                        elif ch in "([{":
+                            d2 += 1
+                            cur += ch
+                        elif ch in ")]}":
+                            d2 -= 1
+                            cur += ch
+                        elif ch == "," and d2 == 0:
+                            args.append(cur.strip())
+                            cur = ""
+                        else:
+                            cur += ch
+                    if cur.strip():
+                        args.append(cur.strip())
+                end = k + 1
+            else:
+                am = re.match(r"-?\d+(?:\.\d+)?|[A-Za-z_]\w*"
+                              r"(?:\.[A-Za-z_]\w*)*", s[j:])
+                if not am:
+                    out.append(s[i])
+                    i += 1
+                    continue
+                end = j + am.end()
+                # name.upper() jaisa call operand bhi poora lo
+                while end < len(s) and s[end] == "(":
+                    depth = 0
+                    k = end
+                    while k < len(s):
+                        if s[k] in "([{":
+                            depth += 1
+                        elif s[k] in ")]}":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        k += 1
+                    if depth or k >= len(s):
+                        break
+                    end = k + 1
+                    dm = re.match(r"(?:\.[A-Za-z_]\w*)+", s[end:])
+                    if dm:
+                        end += dm.end()
+                args = [s[j:end]]
+            auto = [0]
+
+            def _pspec(pm):
+                if pm.group(0) == "%%":
+                    return " percent "
+                if pm.group(1):
+                    return pm.group(1)
+                idx = auto[0]
+                auto[0] += 1
+                return args[idx] if idx < len(args) \
+                    else "placeholder"
+            inner = spec.sub(_pspec, m.group(2))
+            out.append("format string " + inner.strip())
+            i = end
+        return "".join(out)
+    text = _percent_format(text)
+    # Ank-group wala underscore: 1_000_000 / 1_00_000 /
+    # 3.14_15 awaaz mein "1 000 000" / "3.14 15" banta tha,
+    # 0b1010_1010 / 0xFF_FF mein binary/hex shabd bhi gayab
+    # ho jata tha. Sirf ank se shuru hone wala literal pakdo
+    # aur underscore hata kar poora ank bolo; version_2_0,
+    # file_name_2026, dead_beef jaise naam nahi phanste
+    # kyunki unmein ank se pehle akshar/underscore hai.
+    text = re.sub(r"\b0[xXbBoO][0-9A-Fa-f](?:_?[0-9A-Fa-f])+",
+                  lambda m: m.group(0).replace("_", ""), text)
+    text = re.sub(r"\b\d(?:_?\d)+(?:\.\d(?:_?\d)+)?(?![0-9_])",
+                  lambda m: m.group(0).replace("_", ""), text)
+    # Bracket wala walrus: if (n := len(arr)) > 0 mein bahar
+    # ke bracket vaise ke vaise bachte the ("if (n walrus
+    # assignment len of arr) bada hai 0"), print((n := ...))
+    # aur [(n := len(x)), n] mein bhi. Sirf woh bracket hatao
+    # jiske andar seedha naam := ho aur jo kisi function-call
+    # ka bracket na ho (chipka akshar pehle ho to chhodo);
+    # andar ke bracket/quote gin kar sahi band bracket dhundo
+    # taaki len(arr), {'a': 1}, input('Naam: ') na tootein.
+    # Note: Delhi (a - b, c), student(s), tuple (1, 2) aur
+    # aam bracket (a + b) mein := nahi hai, nahi phanste.
+    def _walrus_parens(s):
+        out = []
+        i = 0
+        while i < len(s):
+            if (s[i] == "(" and (i == 0 or not
+                    (s[i - 1].isalnum() or s[i - 1] == "_"))
+                    and re.match(r"\(\s*[A-Za-z_]\w*\s*:=",
+                                 s[i:])):
+                depth = 0
+                quote = ""
+                j = i
+                while j < len(s):
+                    ch = s[j]
+                    if quote:
+                        if ch == "\\":
+                            j += 1
+                        elif ch == quote:
+                            quote = ""
+                    elif ch in "'\"":
+                        quote = ch
+                    elif ch in "([{":
+                        depth += 1
+                    elif ch in ")]}":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    j += 1
+                if j < len(s) and s[j] == ")":
+                    # Andar upar-star par comma ho to ye
+                    # tuple hai, walrus bracket nahi:
+                    # ((v := x), 3) mein andar wala bracket
+                    # hatne ke baad bahar wala (v := x, 3)
+                    # ban kar woh bhi hat jata tha aur
+                    # "tuple" shabd gayab ho jata tha.
+                    # Nested bracket ke comma (n := (1, 2))
+                    # gahrai mein hain, woh nahi rokte.
+                    inner = s[i + 1:j]
+                    depth2 = 0
+                    quote2 = ""
+                    top_comma = False
+                    for ch2 in inner:
+                        if quote2:
+                            if ch2 == quote2:
+                                quote2 = ""
+                        elif ch2 in "'\"":
+                            quote2 = ch2
+                        elif ch2 in "([{":
+                            depth2 += 1
+                        elif ch2 in ")]}":
+                            depth2 -= 1
+                        elif ch2 == "," and depth2 == 0:
+                            top_comma = True
+                            break
+                    if not top_comma:
+                        out.append(inner)
+                        i = j + 1
+                        continue
+            out.append(s[i])
+            i += 1
+        return "".join(out)
+    for _ in range(4):
+        stripped = _walrus_parens(text)
+        if stripped == text:
+            break
+        text = stripped
+    # Walrus chinh yahin shabdon mein badal do: bracket hatne
+    # ke baad dict ke andar {'k': v := x} mein dusra colon
+    # dict-colon samajh kar "v colon barabar x" banta tha,
+    # index arr[i := 2] mein "i se barabar 2" (slice wala
+    # se) aur slice arr[1: (i := 3)] mein "step barabar"
+    # banta tha, kyunki := badalne wala niyam bahut neeche
+    # tha aur dict/index/slice niyam pehle colon tod dete
+    # the. Shabdon mein colon/barabar chinh nahi hai, isliye
+    # aage ke niyam use nahi todte. Samay 10:30, ratio 3:2,
+    # slice arr[1:2] aur type age: int mein := hai hi nahi,
+    # nahi phanste. Neeche wala := niyam suraksha ke liye
+    # vaise hi rehta hai.
+    text = re.sub(r"\s*:=\s*", " walrus assignment ", text)
     text = re.sub(r"&(?:#\d{1,7}|#[xX][0-9A-Fa-f]{1,6}|"
                   r"[A-Za-z][A-Za-z0-9]{1,31});",
                   lambda m: html.unescape(m.group(0)), text)
@@ -414,6 +914,14 @@ def _clean_for_speech(text):
     # nahi phanste.
     def _code_part(part, depth=0):
         if _code_atom(part):
+            return True
+        # Walrus wala hissa: ((v := len(arr)), 3) mein
+        # bracket hatne ke baad hissa "v walrus assignment
+        # len(arr)" banta hai — call hai par shuruaat naam
+        # + walrus shabdon se hai, isliye tuple/set shabd
+        # gayab ho jata tha.
+        if re.fullmatch(r"[a-z_]\w* walrus assignment .+",
+                        part):
             return True
         if depth >= 2:
             return False
@@ -1512,18 +2020,43 @@ def _clean_for_speech(text):
     # comma/quote/ank wala akela shabd) nahi phansta, aur
     # dict {'a': 1} colon ki wajah se pattern se hi bahar
     # rehta hai.
+    # Set ke andar walrus/operator wala item ho to "set"
+    # shabd gayab ho jata tha: {(v := x), 3} sirf "v walrus
+    # assignment x, 3", {a + b, 3} sirf "a plus b, 3",
+    # {-1, 2} aur {x * 2, y} bhi — item ek-shabd wala hi
+    # pakda jata tha. Ab har hissa jaancho: aam item, quote,
+    # minus ank, "naam walrus assignment ..." ya do chhote
+    # hisso ke beech bola hua operator (plus/guna/aadi) ho
+    # tabhi "set ..." bolo. Dict (colon), comprehension
+    # (for), placeholder {name} aur formula {x + y} (bina
+    # comma, operator wala akela) nahi phanste.
+    def _set_item(part):
+        if re.fullmatch(r"(?:star )?(?:'[^']+'|\"[^\"]+\"|"
+                        r"[A-Za-z0-9]+|-?\d+(?:\.\d+)?)", part):
+            return True
+        if re.fullmatch(r"[A-Za-z_]\w* walrus assignment "
+                        r"[A-Za-z0-9_][\w ()]*", part):
+            return True
+        return bool(re.fullmatch(
+            r"-?[A-Za-z0-9_]+\s*(?:\+|-|\*|/|%|plus|minus|"
+            r"guna|bhaag|modulo|power)\s*-?[A-Za-z0-9_]+",
+            part))
     def _set_repl(match):
-        body = match.group(1)
-        if "," not in body and "'" not in body \
-                and '"' not in body and not body.strip().isdigit() \
-                and not body.strip().startswith("star "):
+        body = match.group(1).strip()
+        if ":" in body or re.search(r"\bfor\b", body):
+            return match.group(0)
+        parts = _split_top(body)
+        if not parts or not all(_set_item(p) for p in parts):
+            return match.group(0)
+        if len(parts) == 1 and "'" not in body \
+                and '"' not in body \
+                and not body.isdigit() \
+                and "walrus assignment" not in body \
+                and not body.startswith("star "):
             return match.group(0)
         return "set " + body.replace("'", "").replace(
             '"', "").strip()
-    text = re.sub(r"(?<!set )\{\s*((?:star )?"
-                  r"(?:'[^']+'|\"[^\"]+\"|[A-Za-z0-9]+)"
-                  r"(?:\s*,\s*(?:star )?"
-                  r"(?:'[^']+'|\"[^\"]+\"|[A-Za-z0-9]+))*)\s*\}",
+    text = re.sub(r"(?<!set )\{\s*([^{}]{1,140}?)\s*\}",
                   _set_repl, text)
     # Dict literal ke brace gayab aur quote/colon bachte the:
     # {'a': 1, 'b': 2} sirf "'a': 1, 'b': 2" banta tha, aur
@@ -1716,8 +2249,41 @@ def _clean_for_speech(text):
                 or m.group(3))
             else m.group(0),
             text)
-    text = re.sub(r"(=\s*|\breturn\s+)(['\"])([^'\"]{1,60})\2",
-                  r"\1\3", text)
+    # Dusri string literal ke quote bachte the: barabar ke
+    # baad wali pehli string ke quote to hat-te the, lekin
+    # `name = "Ankit" + " Gupta"`, `result = "pass" if ok
+    # else "fail"`, `x = "a" or "b"`, `print("a" + "b")`
+    # aur `x = ("hello")` mein baad wale quote vaise ke
+    # vaise rehte the; khaali string `x = ""`/`return ""`
+    # bhi quote samet bachti thi aur `x = " "` gayab ho
+    # jati thi. Ab operator/else/or/not/bracket ke baad
+    # wali string ke quote bhi hatao, lekin sirf tab jab
+    # usi line mein pehle code sandarbh (=, return, print()
+    # ho — prose ke uddharan ('Choose "yes" or "no"',
+    # 'Add "salt" + "pepper"') nahi phanste. Khaali ko
+    # "empty string" aur sirf-space ko "space string" bolo.
+    def _string_literal_words(match):
+        prefix, inner = match.group(1), match.group(3)
+        if prefix.strip() not in ("=", "return", "==", "!="):
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            before = text[line_start:match.start()]
+            if "=" not in before and "return " not in before \
+                    and "print(" not in before \
+                    and not re.search(
+                        r"\b(?:print|assert|raise)\s*$", before) \
+                    and "assert " not in before:
+                return match.group(0)
+        if not inner:
+            spoken = "empty string"
+        elif not inner.strip():
+            spoken = "space string"
+        else:
+            spoken = inner.strip()
+        return prefix + spoken
+    text = re.sub(
+        r"(=\s*|\breturn\s+|\+\s*|\*\s*|\belse\s+|\bor\s+"
+        r"|\bnot\s+|\(\s*|==\s*|!=\s*)(['\"])([^'\"]{0,60})\2",
+        _string_literal_words, text)
     # Ek-akshar anion ka minus gayab rehta tha: [A-] sirf
     # "A-" banta tha jabki Cl-/OH- sahi "minus" bolte hain.
     # Sirf bracket wala ya "ion" se pehle wala roop pakdo;
@@ -1882,7 +2448,7 @@ def _clean_for_speech(text):
     text = text.replace("&&=", " logical and barabar ")
     text = text.replace("??=", " nullish barabar ")
     text = re.sub(r"(?<![\w.])\.\.\.(?=[A-Za-z_])", "spread ", text)
-    text = text.replace(":=", " walrus assignment ")
+    text = re.sub(r"\s*:=\s*", " walrus assignment ", text)
     # Ternary operator ka niyam hi nahi tha: a > b ? a : b mein
     # "?" aur ":" vaise ke vaise bachte the (professor bolta hi
     # nahi tha). Condition ke baad ? ... : ... wala roop hi

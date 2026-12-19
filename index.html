@@ -1310,6 +1310,22 @@
       </div>
     </section>
 
+    <!-- PREV LINE CHALLENGE (Phase 4, offline) -->
+    <section class="tests" id="prevLineSection">
+      <div class="card">
+        <span class="tag">Phase 4 · Pichli Line Challenge</span>
+        <h2>⏮️ Pichli Line — Isse Pehle Notes Mein Kya Tha?</h2>
+        <p class="sub">Ek topic ki ek asli notes line aayegi aur chaar options. Batao notes mein isse turant pehle kaunsi line thi — jawab ke baad sahi pichli line, unit aur source khulega. Peeche ka flow yaad rahega to beech se sawal aane par bhi answer jod paoge. Poora offline — AI quota kharch nahi hota.</p>
+        <div class="quiz-meta"><span class="chip" id="prevLineCount">Pichli Line attempts: 0</span><span class="chip" id="prevLineHint">Hint: line lao</span></div>
+        <div id="prevLineBody"><p class="dash-empty">⏮️ button dabao — ek notes line aayegi, uski pichli line chuno.</p></div>
+        <div class="quiz-actions">
+          <button class="btn primary" id="prevLineStartBtn" type="button">⏮️ Line lao</button>
+          <button class="btn" id="prevLineAskBtn" type="button" disabled>🎓 Professor se ye topic samjhao</button>
+        </div>
+        <p class="study-cal-note" id="prevLineStatus" role="status"></p>
+      </div>
+    </section>
+
     <!-- VOICE BETA TEST (Phase 3, opt-in provider + device check) -->
     <section class="tests" id="voiceBetaSection">
       <div class="card">
@@ -2838,6 +2854,14 @@
         updateVoiceStatus("<b>Notes line aa gayi.</b> Iske baad wali line chuno.");
         return;
       }
+      if (/^(pichli line|prev line|previous line|pichli line challenge|previous line challenge|isse pehle kya)$/.test(normalized)){
+        document.body.classList.remove("immersive");
+        var mb36 = $("menuBtn"); if (mb36) mb36.textContent = "🎓 Class Mode";
+        startPrevLine();
+        var pls = $("prevLineSection"); if (pls) pls.scrollIntoView({ behavior: "smooth" });
+        updateVoiceStatus("<b>Notes line aa gayi.</b> Isse pehle wali line chuno.");
+        return;
+      }
       if (/^(voice beta|voice beta test|voice test|awaaz test|provider check)$/.test(normalized)){
         document.body.classList.remove("immersive");
         var mb26 = $("menuBtn"); if (mb26) mb26.textContent = "🎓 Class Mode";
@@ -3592,7 +3616,7 @@
       });
     }
 
-    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff","professorKeyword","professorTrap","professorTeachBack","professorFlow","professorQMaker","professorProsCons","professorMnemonic","professorDefinition","professorCause","professorFillBlank","professorTrueFalse","professorOddOne","professorMatchLine","professorUnitGuess","professorLineGuess","professorSeqOrder","professorNextLine"];
+    var BACKUP_KEYS = ["professorQuizProgress","professorExamProgress","professorDailyChallenge","professorFlashcards","professorBookmarks","professorMistakes","professorLessonHistory","professorRevisionPlan","professorDoubts","professorCaptions","professorSpeed","professorTextScale","professorFocus","professorExamDate","professorChecklist","professorSurprise","professorViva","professorVivaDuration","professorWriting","professorOneLine","professorConnect","professorExample","professorDiff","professorKeyword","professorTrap","professorTeachBack","professorFlow","professorQMaker","professorProsCons","professorMnemonic","professorDefinition","professorCause","professorFillBlank","professorTrueFalse","professorOddOne","professorMatchLine","professorUnitGuess","professorLineGuess","professorSeqOrder","professorNextLine","professorPrevLine"];
     function backupHtml(){
       return '<p><b>💾 Progress backup</b></p>' +
         '<p class="study-cal-note">Phone ya browser badlo to progress kho sakta hai. Backup file download karke rakh lo; naye phone/browser mein wahi file import karne se quiz, streak, flashcards, bookmarks sab wapas aa jayega. File sirf tumhare device par banti hai, kahin upload nahi hoti.</p>' +
@@ -5034,7 +5058,7 @@ vivaSetButtons();
         { name:"🃏 Flashcards + Checklist", detail:known + " cards yaad × 3 + " + checked + " topics tick × 3", points:known * 3 + checked * 3 },
         { name:"⏳ Focus", detail:scoreboardNum(focus.sessions) + " sessions × 10 + " + scoreboardNum(focus.totalMinutes) + " minute", points:scoreboardNum(focus.sessions) * 10 + scoreboardNum(focus.totalMinutes) }
       ];
-      [["🎤 Viva","professorViva"],["✍️ Writing","professorWriting"],["⚡ One-Line","professorOneLine"],["🔗 Connection","professorConnect"],["💡 Example","professorExample"],["⚖️ Difference","professorDiff"],["🔑 Keyword","professorKeyword"],["🪤 Exam Trap","professorTrap"],["🧑‍🏫 Teach-Back","professorTeachBack"],["🪜 Flow Steps","professorFlow"],["❓ Question Maker","professorQMaker"],["⚖️ Pros-Cons","professorProsCons"],["🧠 Mnemonic","professorMnemonic"],["📘 Definition","professorDefinition"],["⛓️ Cause-Effect","professorCause"],["✏️ Fill Blank","professorFillBlank"],["✅❌ True/False","professorTrueFalse"],["🧩 Odd One Out","professorOddOne"],["🔎 Match Line","professorMatchLine"],["🗂️ Unit Pehchano","professorUnitGuess"],["📄 Line Pehchano","professorLineGuess"],["🔢 Sequence Order","professorSeqOrder"],["⏭️ Agli Line","professorNextLine"]].forEach(function(item){
+      [["🎤 Viva","professorViva"],["✍️ Writing","professorWriting"],["⚡ One-Line","professorOneLine"],["🔗 Connection","professorConnect"],["💡 Example","professorExample"],["⚖️ Difference","professorDiff"],["🔑 Keyword","professorKeyword"],["🪤 Exam Trap","professorTrap"],["🧑‍🏫 Teach-Back","professorTeachBack"],["🪜 Flow Steps","professorFlow"],["❓ Question Maker","professorQMaker"],["⚖️ Pros-Cons","professorProsCons"],["🧠 Mnemonic","professorMnemonic"],["📘 Definition","professorDefinition"],["⛓️ Cause-Effect","professorCause"],["✏️ Fill Blank","professorFillBlank"],["✅❌ True/False","professorTrueFalse"],["🧩 Odd One Out","professorOddOne"],["🔎 Match Line","professorMatchLine"],["🗂️ Unit Pehchano","professorUnitGuess"],["📄 Line Pehchano","professorLineGuess"],["🔢 Sequence Order","professorSeqOrder"],["⏭️ Agli Line","professorNextLine"],["⏮️ Pichli Line","professorPrevLine"]].forEach(function(item){
         var v = scoreboardJSON(item[1]);
         var good = scoreboardNum(v.good) + scoreboardNum(v.confident), half = scoreboardNum(v.half), total = scoreboardNum(v.total);
         rows.push({ name:item[0], detail:total + " attempts × 10 + " + good + " sahi × 10 + " + half + " aadha × 5", points:total * 10 + good * 10 + half * 5 });
@@ -6513,6 +6537,102 @@ vivaSetButtons();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     renderNextLineCount();
+
+    /* ---------- pichli line challenge: notes line se pehle wali line (offline) ---------- */
+    var prevLineIdx = -1, prevLineCorrect = -1, prevLineDone = false, prevLineAnswer = "";
+    function prevLineState(){
+      try { var v = JSON.parse(localStorage.getItem("professorPrevLine") || "{}"); return (v && typeof v === "object") ? v : {}; } catch (e){ return {}; }
+    }
+    function renderPrevLineCount(){
+      var chip = $("prevLineCount"); if (!chip) return;
+      var v = prevLineState();
+      chip.textContent = "Pichli Line attempts: " + (v.total || 0) + " \u00b7 \u2713 sahi " + (v.good || 0) + " \u00b7 \u21bb galat " + (v.weak || 0);
+    }
+    function makePrevLine(){
+      var usable = CHUNKS.map(function(c, i){ return i; }).filter(function(i){
+        return String(CHUNKS[i].heading || "") && nextLineSentences(CHUNKS[i]).length >= 2;
+      });
+      if (usable.length < 4) return null;
+      for (var attempt = 0; attempt < 40; attempt++){
+        var idx = usable[Math.floor(Math.random() * usable.length)];
+        var lines = nextLineSentences(CHUNKS[idx]);
+        var pos = 1 + Math.floor(Math.random() * (lines.length - 1));
+        var prompt = lines[pos], answer = lines[pos - 1];
+        var pool = [], seen = {};
+        seen[prompt] = true; seen[answer] = true;
+        nextLineShuffle(usable).forEach(function(other){
+          if (other === idx || pool.length >= 3) return;
+          var opts = nextLineSentences(CHUNKS[other]);
+          if (!opts.length) return;
+          var pick = opts[Math.floor(Math.random() * opts.length)];
+          if (!seen[pick]){ seen[pick] = true; pool.push(pick); }
+        });
+        if (pool.length === 3){
+          var options = nextLineShuffle([answer].concat(pool));
+          return { idx:idx, prompt:prompt, answer:answer, options:options, correct:options.indexOf(answer) };
+        }
+      }
+      return null;
+    }
+    function startPrevLine(){
+      var body = $("prevLineBody"); if (!body) return;
+      if (!CHUNKS.length){ body.innerHTML = '<p class="dash-empty">Notes load nahi hue \u2014 line abhi nahi aa sakti.</p>'; return; }
+      var made = makePrevLine();
+      if (!made){
+        prevLineIdx = -1; prevLineCorrect = -1; prevLineDone = false; prevLineAnswer = "";
+        body.innerHTML = '<p class="dash-empty">In notes se Pichli Line nahi ban paya \u2014 kam se kam 4 topics mein 2-2 alag lines chahiye.</p>';
+        if ($("prevLineAskBtn")) $("prevLineAskBtn").disabled = true;
+        return;
+      }
+      prevLineIdx = made.idx; prevLineCorrect = made.correct; prevLineDone = false; prevLineAnswer = made.answer;
+      var html = '<p class="term-word">' + escapeHTML(String(CHUNKS[prevLineIdx].heading || "")) + '</p>' +
+        '<div class="sheet-list"><div class="sheet-item"><b>Notes line</b><p>' + escapeHTML(made.prompt) + '</p></div></div>' +
+        '<p class="sub">Isse turant pehle notes mein kaunsi line thi?</p><div class="quiz-options">';
+      made.options.forEach(function(opt, i){
+        html += '<button type="button" class="quiz-option" data-prev-line="' + i + '">' + escapeHTML(opt) + '</button>';
+      });
+      body.innerHTML = html + '</div>';
+      body.querySelectorAll(".quiz-option").forEach(function(btn){
+        btn.addEventListener("click", function(){ pickPrevLine(Number(btn.getAttribute("data-prev-line")), btn); });
+      });
+      var hint = $("prevLineHint"); if (hint) hint.textContent = "Hint: topic ka flow socho";
+      var st = $("prevLineStatus"); if (st) st.textContent = "Pichli line chuno \u2014 chaar options mein se ek sahi hai.";
+      if ($("prevLineAskBtn")) $("prevLineAskBtn").disabled = false;
+    }
+    function pickPrevLine(pos, btn){
+      if (prevLineDone || prevLineIdx < 0) return;
+      prevLineDone = true;
+      var correct = pos === prevLineCorrect;
+      var c = CHUNKS[prevLineIdx];
+      var v = prevLineState();
+      v.total = (v.total || 0) + 1;
+      v[correct ? "good" : "weak"] = (v[correct ? "good" : "weak"] || 0) + 1;
+      v.last = { topic:String(c.heading || ""), unit:String(c.unit || ""), result:correct ? "good" : "weak", d:dayKey() };
+      try { localStorage.setItem("professorPrevLine", JSON.stringify(v)); } catch (e){}
+      try { var p = markStudyDay(quizProgress()); localStorage.setItem("professorQuizProgress", JSON.stringify(p)); renderProgressDashboard(p); } catch (e){}
+      var body = $("prevLineBody");
+      if (body){
+        body.querySelectorAll(".quiz-option").forEach(function(b, i){
+          b.disabled = true;
+          if (i === prevLineCorrect) b.classList.add("correct"); else if (i === pos) b.classList.add("wrong");
+        });
+        body.insertAdjacentHTML("beforeend", '<div class="sheet-list" style="margin-top:14px"><div class="sheet-item"><b>Sahi pichli line \u2014 ' +
+          escapeHTML(String(c.heading || "")) + ' \u2014 ' + escapeHTML(String(c.unit || c.subject || "")) + '</b><p>' + escapeHTML(prevLineAnswer) + '</p><p>' +
+          (c.page ? "page " + c.page : "") + (c.file ? (c.page ? " \u00b7 " : "") + escapeHTML(String(c.file)) : "") + '</p></div></div>');
+      }
+      renderPrevLineCount();
+      var st = $("prevLineStatus");
+      if (st) st.textContent = correct ? "\u2713 Bilkul sahi \u2014 peeche ka flow pakad liya. Agli line lao." :
+        "Ye wali nahi thi \u2014 sahi pichli line neeche di hai, padh kar agli try karo.";
+    }
+    if ($("prevLineStartBtn")) $("prevLineStartBtn").addEventListener("click", startPrevLine);
+    if ($("prevLineAskBtn")) $("prevLineAskBtn").addEventListener("click", function(){
+      if (prevLineIdx < 0) return;
+      var c = CHUNKS[prevLineIdx]; if (!c) return;
+      ask(c.heading + " samjhao");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    renderPrevLineCount();
 
     /* ---------- voice beta test: asli TTS provider + bina download device readiness ---------- */
     var voiceBetaBusy = false, voiceBetaObjectUrl = null;
