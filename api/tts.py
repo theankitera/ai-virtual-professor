@@ -220,6 +220,60 @@ def _clean_for_speech(text):
     text = re.sub(
         r"(?m)^(\s*)@([A-Za-z_][\w.]*(?:\([^()\n]{0,90}\))?)\s*$",
         r"\1decorator \2", text)
+    # Generic type wala bracket index ban jata tha:
+    # `Vector = list[float]` "list index float",
+    # `Matrix = list[list[float]]` mein andar wala bhi
+    # index, aur naye Python ka `def first[T](items:
+    # list[T]) -> T:` poora bigad kar "def firstT se T"
+    # banta tha (params gayab), `class Box[T]:` "class
+    # Box index T" sunta tha. Sirf type-naam wala andar
+    # pakdo (int/str/list/Capital naam/T jaise), isliye
+    # arr[0], list[0], matrix[row][col] index vaise hi
+    # rahenge. Andar wala pehle, phir bahar wala.
+    _type_inner = (r"(?:int|str|float|bool|bytes|bytearray|"
+                   r"list|dict|tuple|set|frozenset|complex|"
+                   r"object|None|[A-Z]\w*)(?: of [\w, ]+)?"
+                   r"(?:\s*,\s*(?:int|str|float|bool|bytes|"
+                   r"list|dict|tuple|set|None|[A-Z]\w*)"
+                   r"(?: of [\w, ]+)?)*")
+    for _ in range(6):
+        before = text
+        text = re.sub(
+            r"\b(list|dict|tuple|set|frozenset)\[("
+            + _type_inner + r")\]",
+            r"\1 of \2", text)
+        if text == before:
+            break
+    # def/class ke generic parameter [T] / [T, U]: poora
+    # header yahin shabdon mein badlo, warna baad wale
+    # def/index niyam params nigal jate the. Args ke
+    # andar ke annotation (items: list of T) aage ke
+    # niyamon se guzrenge.
+    def _generic_def_repl(match):
+        head = match.group(1) + " " + match.group(2) + \
+            ", generic " + match.group(3).strip()
+        args = match.group(4).strip()
+        # Args/return ke andar Box[T] jaisa Capital generic
+        # aur b: U jaisa annotation colon bachta tha.
+        args = re.sub(r"\b([A-Z]\w*)\[([A-Z]\w*)\]",
+                      r"\1 of \2", args)
+        args = re.sub(r"(\w): ([A-Z]\w*(?: of [\w,]+)?)"
+                      r"(?=,|$)", r"\1 type \2", args)
+        if args:
+            head += ", of " + args
+        if match.group(5):
+            ret = re.sub(r"\b([A-Z]\w*)\[([A-Z]\w*)\]",
+                         r"\1 of \2", match.group(5).strip())
+            head += " returns " + ret
+        return head + ","
+    text = re.sub(
+        r"\b((?:async )?def|class) ([A-Za-z_]\w*)\["
+        r"([A-Za-z_][\w, ]{0,40})\]\(([^()\n]{0,120})\)"
+        r"(?:\s*->\s*([^\n:]{1,40}))?:",
+        _generic_def_repl, text)
+    text = re.sub(
+        r"\bclass ([A-Za-z_]\w*)\[([A-Za-z_][\w, ]{0,40})\]:",
+        r"class \1, generic \2,", text)
     # match/case header: `case _:` mein underscore gayab ho
     # jata tha ("case :"), `case (0, 0):`/`case [a, b]:` mein
     # bracket bachta ya list shabd gayab hota tha, `case
@@ -762,6 +816,64 @@ def _clean_for_speech(text):
                   r"((?:\s*,\s*[A-Za-z_]\w*)*\s+in\b"
                   r"(?:[^()]|\([^()]*\)){1,140}?)\)",
                   _early_gen_words, text)
+    # Khaali constructor sirf naam bolta tha: empty = set()
+    # "empty barabar set", cache = dict() "cache barabar
+    # dict", items = list() "items barabar list" — jabki
+    # [] "empty list" aur () "empty tuple" bolta hai. Code
+    # sandarbh (barabar/return/bracket/comma/colon ke baad)
+    # mein khaali set/dict/list/frozenset constructor ko
+    # "empty set/dictionary/list/frozenset" bolo. Prose
+    # "The set() function creates a set" aur line-shuru
+    # "list() khaali list banata hai" nahi phanste; argument
+    # wala set([1, 2]) / dict(a=1) bhi nahi phansta.
+    # set() ke liye NBSP wala "empty set" rakho: neeche list
+    # ke andar wala {} (khaali dictionary) "empty set" se
+    # "empty dictionary" banta hai, asal set() usmein na
+    # phanse; ant mein split/join NBSP ko aam space kar deta
+    # hai, isliye awaaz mein "empty set" hi sunta hai.
+    # Usi tarah khaali str()/bytes()/bytearray() bhi sirf
+    # naam bolte the: x = str() "x barabar str", b = bytes()
+    # "b barabar bytes" — inhe "empty string/bytes/bytearray"
+    # bolo.
+    # int()/float()/bool()/complex() khaali nahi hote, ye
+    # asal value dete hain: int() = 0, float() = 0.0,
+    # bool() = False, complex() = 0j. Pehle sirf naam sunta
+    # tha ("x barabar int"), student ko value pata nahi
+    # chalti thi — isliye value samet bolo: "zero int",
+    # "zero point zero float", "False bool", "zero complex".
+    _empty_ctor = {"set": "empty\u00a0set",
+                   "dict": "empty dictionary",
+                   "list": "empty list",
+                   "frozenset": "empty frozenset",
+                   "str": "empty string",
+                   "bytes": "empty bytes",
+                   "bytearray": "empty bytearray",
+                   "int": "zero int",
+                   "float": "zero point zero float",
+                   "bool": "False bool",
+                   "complex": "zero complex"}
+    text = re.sub(
+        r"(=|\(|,|\[|\{|:|\breturn\b|\belse\b)"
+        r"\s*(set|dict|list|frozenset|str|bytes|bytearray|int|float|bool|complex)\(\s*\)",
+        lambda m: m.group(1) + " " + _empty_ctor[m.group(2)],
+        text)
+    # Imaginary literal chipka bachta tha: z = 3 + 4j
+    # "3 plus 4j", x = 2.5j / return 4j / [1j, 2j] mein bhi
+    # j alag shabd nahi banta tha, student ko imaginary
+    # hissa samajh nahi aata tha. Code sandarbh (barabar/
+    # operator/bracket/comma/colon/return ke baad) mein
+    # ank ke chipke chhote j ko "imaginary" bolo:
+    # "3 plus 4 imaginary". Bada J nahi pakda — physics
+    # mein Energy = 4J "4 joule" hi rahe; prose Chapter 4j /
+    # Room 4j aur naam wala bj bhi nahi phanste.
+    text = re.sub(
+        r"(=|\+|-|\*|/|%|\(|\[|\{|,|:|\breturn\b|\belse\b)"
+        r"\s*(\d[\d_]*(?:\.\d*)?|\.\d+)"
+        r"((?:[eE][+-]?\d+)?)j(?![A-Za-z0-9_])",
+        lambda m: (("minus" if m.group(1) == "-" else m.group(1))
+                   + " " + m.group(2).rstrip(".")
+                   + m.group(3) + " imaginary"),
+        text)
     # Code wala tuple literal bracket/quote samet bachta tha:
     # point = (3, 4), data = (1, 'a', True), return (a, b),
     # for (i, j) in pairs, (a, b) = (b, a), empty = () aur
@@ -1481,6 +1593,20 @@ def _clean_for_speech(text):
         return word
     def _formula_repl(match):
         token = match.group(0)
+        # MAC address ke hex jode formula nahi hain:
+        # 00:1A:2B:3C:4D:5E mein 2B boron aur 3C carbon ban
+        # kar MAC toot jata tha, phir neeche wala MAC niyam
+        # use pakad hi nahi pata tha ("00 anupaat 1
+        # ampere:2 B anupaat 3 C:4 D:5E"). Token ke turant
+        # pehle/baad mein hex-joda + colon/hyphen ho to use
+        # vaise hi chhod do; MAC niyam aage use poora
+        # akshar-ank bolega. Aam formula H2O/CO2 ke aas-paas
+        # aisa sandarbh nahi hota, ve nahi phanste.
+        if re.search(r"[0-9A-Fa-f]{2}[:-]$",
+                     match.string[:match.start()]) or \
+                re.match(r"[:-][0-9A-Fa-f]{2}",
+                         match.string[match.end():]):
+            return token
         # CSS3/OS2 jaise tech sankshipt element chinhon se parse
         # hokar "C ess ess 3" ban jate the; ye formula nahi hain,
         # neeche acronym niyam inhe akshar-akshar bolega.
@@ -1921,7 +2047,11 @@ def _clean_for_speech(text):
     _suffix_words = {"L": "ell", "LL": "ell ell",
                      "UL": "yoo ell", "ULL": "yoo ell ell",
                      "u": "yoo", "f": "eff", "F": "eff"}
-    text = re.sub(r"([=(:,]\s*|\breturn\s+)"
+    # MAC ka aakhri joda 5F colon ke baad hone se float
+    # suffix ban jata tha (0A:1B:2C:3D:4E:5F toot gaya);
+    # colon se pehle hex-joda ho to ye MAC hai, suffix nahi.
+    text = re.sub(r"((?<![0-9A-Fa-f]{2}):\s*|[=(,]\s*"
+                  r"|\breturn\s+)"
                   r"(\d+(?:\.\d+)?)(ULL|UL|LL|L|u|f|F)"
                   r"(?=\s*(?:[;,\]\)+\-*/]|$))",
                   lambda m: (m.group(1) + m.group(2) + " "
@@ -2344,8 +2474,25 @@ def _clean_for_speech(text):
         text, flags=re.I)
     text = re.sub(
         r"(?:\bMAC(?:\s+address)?\s+)?"
-        r"\b((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})\b",
+        r"(?<![0-9A-Fa-f:])"
+        r"((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"
+        r"|(?:[0-9A-Fa-f]{2}:){7}[0-9A-Fa-f]{2})"
+        r"(?![0-9A-Fa-f:])",
         lambda m: "MAC address " + _spell_groups(m.group(1), "colon"),
+        text, flags=re.I)
+    # Hyphen wala Windows roop 00-1A-2B-3C-4D-5E bhi MAC
+    # hai, pehle "00 se 1 ampere minus 2 B minus..." banta
+    # tha. Is roop mein kam se kam ek A-F akshar maango
+    # taaki taareekh/phone jaise sirf-ank wale hyphen
+    # samooh MAC na banein.
+    text = re.sub(
+        r"(?:\bMAC(?:\s+address)?\s+)?"
+        r"(?<![0-9A-Fa-f-])"
+        r"(?=[0-9A-Fa-f-]*[A-Fa-f])"
+        r"((?:[0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}"
+        r"|(?:[0-9A-Fa-f]{2}-){7}[0-9A-Fa-f]{2})"
+        r"(?![0-9A-Fa-f-])",
+        lambda m: "MAC address " + _spell_groups(m.group(1), "dash"),
         text, flags=re.I)
     # Hex color code bigad jata tha: #D32F2F "hash D32F2 farad"
     # (aakhri F ikai ban gaya), #12345678 ka hash gayab aur
@@ -3017,6 +3164,50 @@ def _clean_for_speech(text):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # IPv4/IPv6 bhi camelCase se pehle: warna "I Pv4" banta tha.
     text = re.sub(r"\bIPv(4|6)\b", r"I P version \1", text)
+    # IPv6 address ka colon C++ scope / anupaat ban jata tha:
+    # fe80::1 "fe80 scope 1", 2001:db8::1/64 "2001:db8 scope 1
+    # by 64", poora 8-group roop "2001 anupaat 0db8..." bolta
+    # tha. Networking mein colon bolte hain, isliye asal IPv6
+    # (8 group, ya :: wala compressed jismein kisi group mein
+    # ank ho) ko "colon/double colon/slash prefix" bolo.
+    # std::cout, a:b::c:d anupaat, dead::beef (ank nahi),
+    # ::abc() function, a[::2] slice, MAC aur samay 10:30
+    # nahi phanste. Prefix 0-128 se bada ho to slash nahi
+    # banta, address phir bhi colon mein bolta hai.
+    def _ipv6_repl(m):
+        _addr, _prefix = m.group(1), m.group(2)
+        _spoken = _addr.replace("::", " double colon ") \
+                       .replace(":", " colon ")
+        if _prefix is not None and int(_prefix) <= 128:
+            _spoken += " slash " + _prefix
+        elif _prefix is not None:
+            _spoken += "/" + _prefix
+        return _spoken
+
+    text = re.sub(r"(?<![0-9A-Fa-f:])"
+                  r"((?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4})"
+                  r"(?:/(\d{1,3}))?(?![0-9A-Fa-f:])",
+                  _ipv6_repl, text)
+
+    def _ipv6_short_repl(m):
+        _groups = [g for g in m.group(1).split(":") if g]
+        # Sirf ankon wala 2:3::4:6 roop anupaat-samaanata hai,
+        # IPv6 nahi (usmein aam taur par hex akshar hote hain).
+        if re.fullmatch(r"\d+:\d+::\d+:\d+", m.group(1)):
+            return m.group(0)
+        if len(_groups) > 7 or not any(
+                any(c.isdigit() for c in g) for g in _groups):
+            return m.group(0)
+        return _ipv6_repl(m)
+
+    text = re.sub(r"(?<![\w\[:])"
+                  r"((?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?"
+                  r"::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?)"
+                  r"(?:/(\d{1,3}))?(?![0-9A-Fa-f:(])",
+                  _ipv6_short_repl, text)
+    # Akela :: (unspecified address) sirf shabdon ke beech mein;
+    # a[::] slice bracket ke andar hai, woh nahi phansta.
+    text = re.sub(r"(?<=\s)::(?=\s|$)", "double colon", text)
     # Combinatorics notation galat bolta tha: n! / (n+1)! ka "!"
     # vaise ka vaisa bachta tha (sirf "5! =" wala roop tha),
     # C(n, r) / P(n, r) bracket samet bachte the aur nCr camelCase
@@ -5654,6 +5845,23 @@ def _clean_for_speech(text):
                   r"\1 \2", text)
     text = re.sub(r"\b([A-Z]{2,})/((?:[A-Z] )+[A-Z])\b",
                   r"\1 \2", text)
+    # CIDR network wala slash bhaag nahi hai: 192.168.1.0/24
+    # "192 dot 168 dot 1 dot 0 by 24" bolta tha, jabki networking
+    # mein "slash 24" bolte hain. Sirf asal IPv4 (har octet
+    # 0-255) + prefix 0-32 pakdo; version 1.2.3/4, fraction
+    # 1/2, galat octet/prefix wala roop nahi phansta. Dot
+    # pehle se "dot" shabd ban chuka ho to woh roop bhi pakdo.
+    def _cidr_repl(m):
+        _octets = re.findall(r"\d+", m.group(1))
+        if (len(_octets) != 4
+                or any(int(o) > 255 for o in _octets)
+                or int(m.group(2)) > 32):
+            return m.group(0)
+        return m.group(1) + " slash " + m.group(2)
+
+    text = re.sub(r"(?<![\d.])(\d{1,3}(?:\s*(?:\.|dot)\s*"
+                  r"\d{1,3}){3})\s*/\s*(\d{1,2})(?![\d/])",
+                  _cidr_repl, text)
     # Bache chinh bhi shabdon mein: chhota/bada, slash, pipe, dollar, at.
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
@@ -7210,6 +7418,15 @@ def _clean_for_speech(text):
     # reh jata tha; dono mein colon/bracket comma/of bane.
     text = re.sub(r"\b(def [A-Za-z_]\w*(?: of [^:]{1,90})?):",
                   r"\1,", text)
+    # Underscore/camelCase naam tootne se colon bachta tha:
+    # def fetch_data(): "def fetch data:", def __init__(self):
+    # "def dunder init of self:", class MyClass: "class My
+    # Class:". Naam ke kai shabd bhi pakdo; class 10: (ank)
+    # aur Note: wala prose colon nahi phansta.
+    text = re.sub(r"\b((?:async )?def [A-Za-z][\w ]*?"
+                  r"(?: of [^:]{1,90})?):(?=\s|$)", r"\1,", text)
+    text = re.sub(r"\b(class [A-Z][\w ]*?(?: of [^:]{1,60})?)"
+                  r":(?=\s|$)", r"\1,", text)
     text = re.sub(r"\b([A-Za-z_]\w*)\((f-string [^()]{1,90})\)",
                   r"\1 of \2", text)
     # Code block ka colon bachta tha: lambda x: x + 1, class
