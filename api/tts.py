@@ -119,15 +119,192 @@ def _clean_for_speech(text):
     # {name}' mein quote/brace awaaz mein rukawat bante the
     # aur {x:.2f} ka format hissa "x:0.2f" ban jata tha.
     # Sirf chipka f'...'/f"..." roop pakdo, andar ke {expr}
-    # ko expr bolo aur :format wala hissa chhod do; aam
-    # uddharan 'hello' aur shabd of nahi phanste.
+    # ko expr bolo; aam uddharan 'hello' aur shabd of nahi
+    # phanste. :format wala hissa pehle chhod diya jata tha,
+    # isliye {total:.2f} mein "2 decimal tak" wali asal
+    # seekh gayab ho jati thi aur {arr[1:3]} slice ka colon
+    # format samajh kar "arr 1" ban jata tha. Ab sirf asal
+    # format-spec (align/sign/chaudai/precision/type) ko
+    # shabdon mein bolo; slice jaisa colon expr mein hi
+    # rahe. !r/!s/!a conversion bhi shabdon mein.
+    def _fstring_expr_repl(match):
+        expr = match.group(1).strip()
+        conv = match.group(2)
+        spec = match.group(3)
+        parts = []
+        if conv:
+            parts.append({"r": "repr roop", "s": "string roop",
+                          "a": "ascii roop"}[conv])
+        if spec and re.search(r"%[A-Za-z]", spec):
+            # Taareekh wala spec {d:%Y-%m-%d}: chinh alag-alag
+            # bolne se "percent Y percent m" banta tha.
+            parts.append("taareekh ke roop mein")
+        elif spec:
+            parsed = re.fullmatch(
+                r"(?:(.)?([<>=^]))?([+\- ])?(#)?(0)?(\d+)?"
+                r"([,_])?(?:\.(\d+))?([bcdeEfFgGnosxX%])?",
+                spec)
+            if not parsed or not any(parsed.groups()):
+                # Asal format-spec nahi (slice ka colon aadi):
+                # poora hissa expr hi hai, colon samet rakho.
+                return match.group(0)[1:-1]
+            (fill, align, sign, alt, zero, width,
+             grouping, precision, kind) = parsed.groups()
+            if sign == "+":
+                parts.append("plus chinh ke saath")
+            if grouping == ",":
+                parts.append("hazaar par comma")
+            elif grouping == "_":
+                parts.append("hazaar par underscore")
+            if precision is not None and kind in (None, "f", "F"):
+                parts.append(precision + " decimal tak")
+            elif precision is not None and kind == "%":
+                parts.append("percent roop, " + precision
+                             + " decimal tak")
+            elif kind == "%":
+                parts.append("percent roop")
+            elif kind in ("f", "F"):
+                parts.append("decimal roop")
+            elif kind in ("e", "E"):
+                parts.append("scientific notation"
+                             + (", " + precision + " decimal tak"
+                                if precision is not None else ""))
+            elif kind in ("g", "G"):
+                parts.append("chhota roop")
+            elif kind == "x":
+                parts.append("hex roop"
+                             + (", 0x ke saath" if alt else ""))
+            elif kind == "X":
+                parts.append("bade akshar hex roop"
+                             + (", 0x ke saath" if alt else ""))
+            elif kind == "o":
+                parts.append("octal roop")
+            elif kind == "b":
+                parts.append("binary roop")
+            elif kind in ("d", "n"):
+                parts.append("poora ank")
+            elif kind == "c":
+                parts.append("akshar roop")
+            elif kind == "s":
+                parts.append("string roop")
+            if width:
+                if zero and not align:
+                    parts.append(width
+                                 + " ank tak, aage zero")
+                elif align:
+                    taraf = {"<": "baayein taraf",
+                             ">": "daayein taraf",
+                             "^": "beech mein",
+                             "=": "chinh ke baad"}[align]
+                    parts.append(width + " chaudi jagah, "
+                                 + taraf)
+                    fill_names = {"*": "star", "-": "dash",
+                                  "_": "underscore",
+                                  "0": "zero", ".": "dot",
+                                  "#": "hash"}
+                    if fill in fill_names:
+                        parts.append(fill_names[fill]
+                                     + " se bharkar")
+                else:
+                    parts.append(width + " chaudi jagah")
+        if parts:
+            if expr.endswith("="):
+                # Debug roop {x=:.2f}: "x barabar , 2 decimal"
+                # mein comma se pehle khaali jagah aati thi.
+                expr = expr[:-1].strip() + " barabar"
+            return expr + ", " + ", ".join(parts)
+        return expr
+
+    def _fstring_inner(inner):
+        inner = inner.replace("{{", "\x00") \
+                     .replace("}}", "\x01")
+        inner = re.sub(
+            r"\{([^{}!]+?)(?:!([rsa]))?(?::(?!=)([^{}]*))?\}",
+            _fstring_expr_repl, inner)
+        return inner.replace("\x00", "{") \
+                    .replace("\x01", "}")
+
     def _fstring_repl(match):
-        inner = match.group(2)
-        inner = inner.replace("{{", "\x00").replace("}}", "\x01")
-        inner = re.sub(r"\{([^{}!]+?)(?:![rsa])?(?::(?!=)[^{}]*)?\}",
-                       r"\1", inner)
-        inner = inner.replace("\x00", "{").replace("\x01", "}")
-        return "f-string " + inner.strip()
+        return "f-string " + _fstring_inner(
+            match.group(2)).strip()
+    # Quote ke andar wala escape chipak jata tha:
+    # print('hello\nworld') "backslash nworld",
+    # print('tab\there') "backslash there" (tab gayab,
+    # shabd hi badal gaya), 'name\tage' "backslash tage",
+    # 'It\'s fine' "It backslash s fine'" (aakhri quote
+    # bachta tha) aur "She said \"hi\"" mein bhi quote
+    # leak hota tha. Quote hatne ke baad ye pehchanna
+    # mushkil hai ki \n escape hai ya path ka hissa
+    # (docs\notes), isliye quote rehte hue hi andar ke
+    # escape shabdon mein badlo. Raw string r'\n' asal
+    # backslash-n hai, use mat chhedo; drive path
+    # 'C:\Users\ankit' aur UNC '\\server\share' bhi
+    # vaise hi. LaTeX '\alpha + \beta' mein \a/\b
+    # escape nahi, command hai — jaane-maane command
+    # naam vaise hi rehne do. \\ (double backslash) aur
+    # \d/\w jaise regex class baad wale niyam sambhalte
+    # hain, yahan mat badlo — 'a\\nb' mein dusra
+    # backslash escape nahi hai, isliye peeche backslash
+    # ho to escape mat pakdo.
+    _latex_cmds = {
+        "alpha", "beta", "gamma", "delta", "epsilon",
+        "zeta", "eta", "theta", "iota", "kappa", "lambda",
+        "mu", "nu", "xi", "pi", "rho", "sigma", "tau",
+        "upsilon", "phi", "chi", "psi", "omega", "frac",
+        "sqrt", "text", "textbf", "textit", "vec", "bar",
+        "hat", "tilde", "sum", "prod", "int", "infty",
+        "approx", "equiv", "times", "cdot", "forall",
+        "exists", "partial", "nabla", "rightarrow",
+        "leftarrow", "ldots", "cdots", "quad", "qquad",
+        "begin", "end", "left", "right", "mathbf",
+        "mathrm", "mathit", "binom", "displaystyle",
+    }
+
+    def _quoted_escape_words(match):
+        quote, inner = match.group(1), match.group(2)
+        if "\\" not in inner:
+            return match.group(0)
+        before = text[:match.start()]
+        if re.search(r"(?<![A-Za-z])(?:r|rb|br|fr|rf)$",
+                     before, flags=re.I):
+            return match.group(0)
+        # Drive akshar akela hota hai: 'Error:\n...' mein
+        # r:\ drive nahi, shabd ke baad colon+escape hai.
+        if re.search(r"(?<![A-Za-z])[A-Za-z]:\\", inner) \
+                or inner.startswith("\\\\"):
+            return match.group(0)
+
+        def _escape_repl(esc):
+            body = esc.group(1)
+            if body == "'":
+                return " backslash single quote "
+            if body == '"':
+                return " backslash quote "
+            if body[0] in "ntrbfav0":
+                word = body
+                if word in _latex_cmds:
+                    return esc.group(0)
+                return (" backslash " + body[0] + " "
+                        + body[1:])
+            return esc.group(0)
+
+        # \x41B mein B alag akshar hai, isliye hex ank ke
+        # baad A-F akshar rok mat lagao; \x414 bhi \x41
+        # ke baad 4 hi hai.
+        inner = re.sub(r"(?<!\\)\\x([0-9A-Fa-f]{2})",
+                       r" backslash x \1 ", inner)
+        inner = re.sub(r"(?<!\\)\\u([0-9A-Fa-f]{4})",
+                       r" backslash u \1 ", inner)
+        inner = re.sub(r"(?<!\\)\\(['\"]|[ntrbfav0][a-z]*)",
+                       _escape_repl, inner)
+        # 'Error:\nSomething' mein colon ke baad ka space
+        # baad wala niyam kha jata tha ("Error:backslash
+        # n"); colon ke baad comma pause ke liye rakho.
+        inner = re.sub(r":\s+(backslash )", r":, \1", inner)
+        return quote + inner + quote
+    text = re.sub(
+        r"(['\"])((?:\\.|(?!\1)[^\\\n]){0,200}?)\1",
+        _quoted_escape_words, text)
     # Prefix se turant pehle quote ho to woh prefix nahi,
     # quote ke andar ka akshar hai: ["f", "g"] mein f ko
     # f-string aur ["a", "b", "c"] mein b ko bytes samajh
@@ -152,14 +329,7 @@ def _clean_for_speech(text):
         prefix = match.group(1).lower()
         inner = match.group(3)
         if prefix in ("fr", "rf"):
-            inner = inner.replace("{{", "\x00") \
-                         .replace("}}", "\x01")
-            inner = re.sub(
-                r"\{([^{}!]+?)(?:![rsa])?(?::(?!=)[^{}]*)?\}",
-                r"\1", inner)
-            inner = inner.replace("\x00", "{") \
-                         .replace("\x01", "}")
-            return "f-string " + inner.strip()
+            return "f-string " + _fstring_inner(inner).strip()
         names = {"b": "bytes", "r": "raw string",
                  "u": "unicode string",
                  "rb": "raw bytes", "br": "raw bytes"}
@@ -220,6 +390,102 @@ def _clean_for_speech(text):
     text = re.sub(
         r"(?m)^(\s*)@([A-Za-z_][\w.]*(?:\([^()\n]{0,90}\))?)\s*$",
         r"\1decorator \2", text)
+    # Control-flow wali shart ke bracket vaise ke vaise
+    # bachte the: `if (x > 5):` "if (x bada hai 5),",
+    # `while (running):`, `elif (score >= 90):`,
+    # `for (let i = 0; i < 5; i++) {`, `switch (choice) {`
+    # aur `catch (error) {` mein bracket awaaz mein rukawat
+    # bante the, jabki Python roop `if x > 5:` saaf bolta
+    # hai. Sirf keyword ke turant baad wala bracket hatao
+    # jab uske baad colon/brace/as/and/or jaisa code
+    # sandarbh ho — prose "if (possible) kal aana",
+    # "while (waiting) hum baat karenge" aur "Note
+    # (important)" nahi phanste. Andar ek star ka nested
+    # bracket chalega (len(items) jaisa); dohra bracket
+    # ((x > 5)) ke liye dohrao.
+    for _ in range(3):
+        text = re.sub(
+            r"\b(if|elif|while|for|switch|catch|with|try|"
+            r"synchronized|and|or|not)\s*"
+            r"\(\s*((?:[^()\n]|\([^()\n]*\))+?)\s*\)"
+            r"(?=\s*(?::|\{|as\b|and\b|or\b|&&|\|\||"
+            r"==|!=|>=|<=|>|<)|\s*$)",
+            r"\1 \2", text, flags=re.M)
+    # Spacing wala code roop bracket/dot samet bachta
+    # tha: `result = fetch_data (url)` "fetch data
+    # (url)", `obj . method ()` poora vaise ka vaisa,
+    # `self . name = name` mein dot, aur
+    # `value = await (fetch())` mein bahari bracket.
+    # Pehle inhe aam chipke roop mein badal do taaki
+    # aage wale call/dot niyam shabdon mein bolen.
+    # Sirf asal code sandarbh pakdo: spaced dot ke
+    # dono taraf chhote akshar wale naam (vakya wala
+    # "Hello . World" nahi phansta); spaced call
+    # barabar/return/await/bracket/operator ke baad,
+    # ya line-shuru mein underscore/dot/builtin naam
+    # ho tabhi — prose "Note (important)", "Hello
+    # Professor (sir)", "total (discount ke baad)"
+    # (kai shabd wala tark, koi operator/comma nahi)
+    # aur "print (hello world)" nahi phanste.
+    for _ in range(3):
+        text = re.sub(r"\b([a-z_]\w*)\s+\.\s+([a-z_]\w*)\b",
+                      r"\1.\2", text)
+        text = re.sub(r"\b([a-z_]\w*)\s+\.([a-z_]\w*)\b",
+                      r"\1.\2", text)
+    text = re.sub(r"\b([a-z_]\w*)\.\s+([a-z_]\w*)\s*\(",
+                  r"\1.\2(", text)
+    text = re.sub(
+        r"\b(await|yield\s+from)\s+\(\s*"
+        r"([A-Za-z_][\w.]*\([^()\n]{0,90}\))\s*\)",
+        r"\1 \2", text)
+    _builtins = {"print", "len", "str", "int", "float",
+                 "bool", "list", "dict", "set", "tuple",
+                 "type", "range", "input", "open", "sum",
+                 "min", "max", "abs", "sorted", "reversed",
+                 "enumerate", "zip", "map", "filter",
+                 "isinstance", "callable", "hasattr",
+                 "getattr", "setattr"}
+    def _spaced_call_repl(match):
+        context, name, args = (match.group(1), match.group(2),
+                               match.group(3))
+        strong_name = ("_" in name or "." in name
+                       or name in _builtins)
+        weak_context = (not context.strip()
+                        or context.strip() in
+                        ("if", "while", "elif", "and", "or",
+                         "not"))
+        if weak_context and not strong_name:
+            return match.group(0)
+        stripped = args.strip()
+        if (stripped and " " in stripped
+                and not re.search(r"[,=+\-*/%<>!&|'\"\[\]]",
+                                  stripped)):
+            return match.group(0)
+        return context + name + "(" + args + ")"
+    text = re.sub(
+        r"(?m)(^|[=(:,;+\-*/%]\s*|"
+        r"\b(?:return|await|yield|if|while|elif|and|or|not)\s+)"
+        r"([a-z_]\w*(?:\.[a-z_]\w*)*)\s+\(([^()\n]{0,90})\)",
+        _spaced_call_repl, text)
+    # Chained/indexed call ke bracket vaise ke vaise
+    # bachte ya argument gayab ho jata tha: `make()(5)`
+    # "make(5)", `f(1)(2)` "f of 1(2)", `funcs[0](5)`
+    # "funcs0" (index aur argument dono gayab),
+    # `handlers['click'](event)` "handlers'click'"
+    # sunta tha. Dusri call ko "phir call" shabdon mein
+    # badal do taaki aage wala aam call niyam use
+    # "phir call of 5" bole. Sirf asal code roop pakdo:
+    # naam(args)( ya naam[index]( — ganit wala
+    # (a + b)(c + d), markdown link [text](url) aur
+    # prose bracket nahi phanste. Teen wala chain
+    # make()()() ke liye dohrao.
+    for _ in range(3):
+        text = re.sub(
+            r"([A-Za-z_][\w.]*\([^()\n]{0,90}\))\(",
+            r"\1 phir call(", text)
+        text = re.sub(
+            r"([A-Za-z_]\w*(?:\[[^\]\n]{0,60}\])+)\(",
+            r"\1 phir call(", text)
     # Generic type wala bracket index ban jata tha:
     # `Vector = list[float]` "list index float",
     # `Matrix = list[list[float]]` mein andar wala bhi
@@ -236,14 +502,133 @@ def _clean_for_speech(text):
                    r"(?:\s*,\s*(?:int|str|float|bool|bytes|"
                    r"list|dict|tuple|set|None|[A-Z]\w*)"
                    r"(?: of [\w, ]+)?)*")
-    for _ in range(6):
+    # typing wale naam bhi index ban jate the:
+    # `x: Optional[int]` "Optional index int",
+    # `Union[int, str]`, `Final[int]`, `Sequence[int]`,
+    # `Literal['a', 'b']` mein quote bachte the, aur
+    # `Callable[[int, str], bool]` "Callable index list
+    # int, str, bool" banta tha. Capital outer naam
+    # (Box[int] jaisa custom generic bhi) tabhi pakdo jab
+    # andar asal type ho — ek-akshar E[X] probability,
+    # Data[1]/Student[0] index aur arr[0] nahi phanste.
+    # Literal ke andar quote/ank chalega, baaki mein nahi.
+    _type_token = (r"(?:int|str|float|bool|bytes|bytearray|"
+                   r"list|dict|tuple|set|frozenset|complex|"
+                   r"object|None|Any|Self|[A-Z]\w*|"
+                   r"[a-z_]\w*\.[A-Za-z_]\w*)")
+    _type_list = (_type_token + r"(?: of [\w, ]+?)?"
+                  r"(?:\s*(?:,|\|)\s*" + _type_token +
+                  r"(?: of [\w, ]+?)?)*")
+    def _typing_repl(match):
+        inner = match.group(2).strip()
+        inner = inner.replace("|", " ya ")
+        inner = re.sub(r"\s+", " ", inner)
+        return match.group(1) + " of " + inner
+    def _callable_repl(match):
+        params = match.group(1).strip()
+        if not params:
+            params = "koi argument nahi"
+        elif params == "...":
+            params = "koi bhi argument"
+        else:
+            params = params.replace("|", " ya ")
+        return ("Callable of " + params + ", returns "
+                + match.group(2).strip())
+    for _ in range(8):
         before = text
         text = re.sub(
-            r"\b(list|dict|tuple|set|frozenset)\[("
-            + _type_inner + r")\]",
+            r"\b(list|dict|tuple|set|frozenset|deque|"
+            r"defaultdict)\[(" + _type_inner + r")\]",
             r"\1 of \2", text)
+        text = re.sub(
+            r"\b((?:typing\.|collections\.abc\.)?"
+            r"[A-Z][A-Za-z0-9_]+)\[(" + _type_list + r")\]",
+            _typing_repl, text)
+        text = re.sub(
+            r"\bLiteral\[\s*((?:'[^'\n]{1,30}'|"
+            r'"[^"\n]{1,30}"|-?\d+(?:\.\d+)?|'
+            r"[A-Z]\w*(?:\.[A-Z]\w*)?)"
+            r"(?:\s*,\s*(?:'[^'\n]{1,30}'|"
+            r'"[^"\n]{1,30}"|-?\d+(?:\.\d+)?|'
+            r"[A-Z]\w*(?:\.[A-Z]\w*)?))*)\s*\]",
+            lambda m: "Literal of " + re.sub(
+                r"['\"]", "", m.group(1)), text)
+        text = re.sub(
+            r"\bAnnotated\[(" + _type_token +
+            r"(?: of [\w, ]+?)?)\s*,\s*([^\[\]\n]{1,60})\]",
+            lambda m: ("Annotated of " + m.group(1).strip()
+                       + ", " + m.group(2).strip()
+                       .strip("'\"")), text)
+        text = re.sub(
+            r"\bCallable\[\[([^\[\]\n]{0,80})\]\s*,\s*("
+            + _type_list + r")\]",
+            _callable_repl, text)
+        # ... pehle wale niyam se "ellipsis" ban chuka ho
+        # sakta hai, dono roop pakdo. tuple[int, ...] bhi:
+        # andar ellipsis type nahi hai, isliye aam niyam
+        # use index bana deta tha.
+        text = re.sub(
+            r"\b(tuple|list)\[(" + _type_list +
+            r")\s*,\s*(?:\.\.\.|ellipsis)\]",
+            r"\1 of \2, ellipsis", text)
+        text = re.sub(
+            r"\bCallable\[\s*(?:\.\.\.|ellipsis)\s*,\s*("
+            + _type_list + r")\]",
+            lambda m: ("Callable of koi bhi argument, "
+                       "returns " + m.group(1).strip()),
+            text)
         if text == before:
             break
+    # class inheritance: `class Dog(Animal):` "class Dog of
+    # Animal" bolta tha — "of" se student ko parent class
+    # samajh nahi aata tha, aur `class C(metaclass=Meta):`
+    # mein bracket/colon vaise ke vaise bachte the. Sirf
+    # line ke shuru wala class header pakdo (generic [T]
+    # samet); prose "The class Dog(Animal) inherits" aur
+    # "class 10" nahi phanste. Parent "inherits ..." aur
+    # metaclass alag shabdon mein bolo, baaki naam aage ke
+    # niyamon se guzrenge.
+    def _class_header_repl(match):
+        head = "class " + match.group(1)
+        if match.group(2):
+            head += ", generic " + match.group(2).strip()
+        parents = []
+        extras = []
+        parts = []
+        depth = 0
+        current = ""
+        for ch in match.group(3):
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+            if ch == "," and depth == 0:
+                parts.append(current)
+                current = ""
+            else:
+                current += ch
+        parts.append(current)
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if "=" in part:
+                key, _, value = part.partition("=")
+                extras.append(key.strip() + " " + value.strip())
+            else:
+                part = re.sub(r"\b([A-Z]\w*)\[([\w, ]+)\]",
+                              r"\1 of \2", part)
+                parents.append(part)
+        if parents:
+            head += ", inherits " + ", ".join(parents)
+        if extras:
+            head += ", " + ", ".join(extras)
+        return head + ","
+    text = re.sub(
+        r"(?m)^[ \t]*class ([A-Za-z_]\w*)"
+        r"(?:\[([A-Za-z_][\w, ]{0,40})\])?"
+        r"\(([\w.,= \[\]]{1,120})\):",
+        _class_header_repl, text)
     # def/class ke generic parameter [T] / [T, U]: poora
     # header yahin shabdon mein badlo, warna baad wale
     # def/index niyam params nigal jate the. Args ke
@@ -1855,6 +2240,1789 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<![\d.])(\d{1,10})\s*([&|^])\s*"
                   r"(\d{1,10})\s*=(?!=)\s*(\d{1,10})(?![\d.])",
                   _bitwise_eq, text)
+    # Naam wale operand par bhi bitwise galat bolta tha:
+    # flags = a & b | c ^ d "a and b ya c power d", mask =
+    # flags & READ "and", set1 ^ set2 "power" — student ko
+    # operator hi galat samajh aata tha. Sirf code sandarbh
+    # wali line (assignment/return/if-while colon/print/
+    # assert) mein badlo; prose Ram & Shyam, Q&A, table
+    # wala |, shell pipe aur ganit a^b/e^x nahi phanste.
+    # ^ sirf dono taraf space ho tabhi xor (chipka a^b
+    # ganit power hi rahe), type union int | str / x: int
+    # | None mein | "ya" hi rahe.
+    _bw_types = {"int", "str", "float", "bool", "None",
+                 "list", "dict", "set", "tuple", "bytes"}
+    _bw_names = {"&": "bitwise and", "|": "bitwise or",
+                 "^": "bitwise xor"}
+
+    def _bitwise_line(line):
+        if not re.match(
+                r"\s*(?:[A-Za-z_][\w.\[\]]*\s*"
+                r"(?:[+\-*/%&|^]=|=(?!=))"
+                r"|return\b|assert\b|print\s*\("
+                r"|(?:if|while|elif)\b.*:\s*$)", line):
+            return line
+
+        def _bw_repl(m):
+            left, op, right = m.group(1), m.group(2), m.group(3)
+            if op == "|" and (left in _bw_types
+                              or right in _bw_types):
+                return m.group(0)
+            return (left + " " + _bw_names[op] + " " + right)
+
+        prev = None
+        while prev != line:
+            prev = line
+            line = re.sub(
+                r"([A-Za-z_]\w*|\d+|[)\]])\s*([&|])\s*"
+                r"\(?\s*([A-Za-z_]\w*|\d+)",
+                _bw_repl, line)
+            line = re.sub(
+                r"([A-Za-z_]\w*|\d+|[)\]])\s+(\^)\s+"
+                r"\(?\s*([A-Za-z_]\w*|\d+)",
+                _bw_repl, line)
+        return line
+
+    text = "\n".join(_bitwise_line(ln)
+                     for ln in text.split("\n"))
+    # Shell pipe/redirect galat bolta tha: ls | grep txt
+    # "ls ya grep txt", ls > output.txt "ls bada hai
+    # output", ls >> log "right shift", cat < input
+    # "chhota hai", 2>&1 "2 bada hai and 1" — student ko
+    # command ka matlab hi ulta samajh aata tha. Sirf
+    # jaane-maane shell command wali line mein badlo:
+    # pipe ke daayein bhi command ho aur baayein command
+    # ya script ho; redirect ke liye line command se
+    # shuru ho aur saath mein arg/flag, file-jaisa target
+    # (dot/slash), >> ya fd wala roop ho. Prose Ram |
+    # Shyam, cat is a pet | dog, a > b, x >> 2, table
+    # wali pipe aur bitwise wala | nahi phanste.
+    _shell_cmds = {
+        "ls", "cat", "grep", "egrep", "fgrep", "wc", "ps",
+        "echo", "printf", "git", "python", "python3", "pip",
+        "pip3", "head", "tail", "sort", "uniq", "tr", "tee",
+        "find", "xargs", "awk", "sed", "cut", "curl", "wget",
+        "mkdir", "rmdir", "rm", "cp", "mv", "touch", "cd",
+        "pwd", "chmod", "chown", "tar", "zip", "unzip",
+        "npm", "npx", "node", "docker", "kubectl",
+        "systemctl", "service", "ping", "ssh", "scp",
+        "rsync", "df", "du", "free", "top", "htop", "kill",
+        "history", "env", "printenv", "which", "man",
+        "clear", "date", "whoami", "hostname", "uname",
+        "read", "sh", "bash", "zsh", "java", "javac", "gcc",
+        "g++", "make", "cargo", "go", "php", "ruby", "perl",
+        "mysql", "psql", "sqlite3", "redis-cli", "ffmpeg",
+        "convert", "jq", "less", "more", "diff", "cmp",
+        "ln", "stat", "file", "basename", "dirname",
+        "realpath", "sleep", "watch", "crontab", "apt",
+        "apt-get", "yum", "dnf", "brew", "vim", "nano",
+        "code", "export", "source", "alias", "jobs", "fg",
+        "bg", "id", "groups", "uptime", "netstat", "ss",
+        "ip", "ifconfig", "traceroute", "nslookup", "dig",
+        "host", "openssl", "base64", "md5sum", "sha256sum",
+        "rev", "tac", "nl", "fold", "paste", "join", "comm",
+        "expand", "unexpand", "column", "printf",
+        "nohup", "exit", "test", "wait", "pkill", "killall",
+        "exec", "trap", "eval", "getopts", "mapfile",
+        "readarray", "pushd", "popd", "dirs", "shopt",
+        "ulimit", "disown", "builtin", "command", "type",
+        "hash", "bind", "let", "logout", "suspend",
+        "enable", "times", "shift", "umask", "set",
+        "complete", "compgen", "fc", "help", "unalias",
+    }
+    _shell_strong = _shell_cmds - {
+        "cat", "sort", "find", "head", "tail", "history",
+        "env", "read", "date", "clear", "top", "free",
+        "jobs", "file", "host", "code", "go", "id", "ss",
+        "ip", "diff", "more", "less", "watch", "sleep",
+        "service", "make", "column", "join", "comm",
+        "test", "wait", "exit", "exec", "trap", "eval",
+        "command", "type", "hash", "bind", "let",
+        "enable", "times", "shift", "set", "dirs",
+    }
+    _cmd_alt = "|".join(sorted(_shell_cmds, key=len,
+                                reverse=True))
+
+    def _shell_line(line):
+        stripped = re.sub(
+            r"^\s*(?:[-*•]\s*)?(?:\$\s*)?"
+            r"(?:(?:command|cmd|terminal)\s*:\s*)?",
+            "", line, flags=re.I)
+        start = re.match(
+            r"\s*(?:sudo\s+)?(" + _cmd_alt + r")\b",
+            stripped)
+        pipe_ctx = bool(re.search(
+            r"(?:\b(?:" + _cmd_alt + r")\b"
+            r"|\./[\w./-]+|[\w-]+\.sh\b)"
+            r"[^|=\n]*\|\s*(?:sudo\s+)?(?:" + _cmd_alt
+            + r")\b", line))
+        redirect_ctx = False
+        if start:
+            rest = stripped[start.end():]
+            m_red = re.search(
+                r"(?:\s|^)(?:\d?>>?|&>>?|>&\d|\d>&\d|<<<?"
+                r"|<(?![<=]))"
+                r"\s*([^\s;|&]+)?", rest)
+            if m_red:
+                before = rest[:m_red.start()].strip()
+                target = m_red.group(1) or ""
+                op = m_red.group(0)
+                if (before or "." in target or "/" in target
+                        or ">>" in op or "<<" in op
+                        or "&" in op
+                        or start.group(1) in _shell_strong):
+                    redirect_ctx = True
+        # Shell chaining/background/substitution/variable
+        # bhi galat bolta tha: python server.py & "and",
+        # echo $(date) "dollars (date)", echo $HOME
+        # "dollars HOME", mkdir build && cd build sirf
+        # "and", kill %1 "modulo 1", ls *.txt mein star
+        # gayab. Sirf command/script/assignment se shuru
+        # hone wali line mein badlo; prose Ram && Shyam,
+        # code if (a && b), paisa $10, variable $x hai
+        # aur ganit 2 * 3 nahi phanste.
+        script_start = bool(re.match(
+            r"\s*(?:\./[\w./-]+|[\w-]+\.sh)\b", stripped))
+        assign_start = bool(re.match(
+            r"\s*[A-Za-z_]\w*=(?!=)", stripped))
+        shell_start = bool(start) or script_start
+        subst_ctx = bool(re.search(
+            r"(?:\$\(\s*|`)(?:sudo\s+)?(?:(?:" + _cmd_alt
+            + r")\b|\./[\w./-]+)", line)) and (
+            shell_start or assign_start)
+        var_ctx = (shell_start or assign_start) and bool(
+            re.search(r"\$(?:\{[A-Za-z_]\w*\}"
+                      r"|[A-Za-z_]\w*|[?#!@$*]|\d(?!\d))",
+                      line))
+        chain_ctx = shell_start and bool(re.search(
+            r"(?:&&|\|\||;)\s*(?:sudo\s+)?(?:(?:"
+            + _cmd_alt + r")\b|\./[\w./-]+)", line))
+        bg_ctx = shell_start and bool(re.search(
+            r"(?<![&>])&(?![&>])\s*(?:$|;?\s*(?:sudo\s+)?"
+            r"(?:(?:" + _cmd_alt + r")\b|\./[\w./-]+))",
+            line))
+        glob_ctx = shell_start and bool(re.search(
+            r"(?<=[\s/])\*(?=[.\s]|$)", line))
+        job_ctx = bool(start) and start.group(1) in (
+            "kill", "fg", "bg") and bool(
+            re.search(r"%\d+\b", line))
+        # Shell ke baaki roop bhi bigadte the: echo ~
+        # mein ~ gayab, ls ~ankit/projects "bitwise not
+        # ankit", ls ~/Documents/notes.txt "lagbhag slash
+        # Documents" (path mein dot-file ho to home wala
+        # niyam miss), mkdir src/{a,b} "src set a,b",
+        # echo {1..5} vaise ka vaisa, [[ -f file.txt ]]
+        # "list minus f", (cd build && make) bracket
+        # samet, echo $((2 + 3)) "dollars bracket".
+        # Sirf shell sandarbh mein badlo; prose ~5
+        # lagbhag, set {a, b, c}, x = {1, 2, 3},
+        # [[Note]], (hello world) aur quote ke andar
+        # wala "~/x" / "{a,b}" (bash mein expand nahi
+        # hota) nahi phanste.
+        for_ctx = bool(re.match(
+            r"\s*for\s+[A-Za-z_]\w*\s+in\s+", stripped))
+        test_ctx = bool(re.match(
+            r"\s*(?:(?:if|while|until)\s+)?\[\[?\s",
+            stripped)) and bool(re.search(
+            r"\]\]|\s\](?=\s|;|$)", stripped))
+        subshell_ctx = bool(re.match(
+            r"\s*\(\s*(?:sudo\s+)?(?:" + _cmd_alt
+            + r")\b", stripped))
+        arith_ctx = bool(
+            re.search(r"\$\(\(|\$\[", line)) and (
+            shell_start or assign_start or for_ctx
+            or test_ctx) or bool(re.match(
+            r"\s*(?:(?:if|while|for)\s+)?\(\(", stripped))
+        home_ctx = (shell_start or assign_start
+                    or test_ctx or subshell_ctx
+                    or for_ctx) and bool(
+            re.search(
+                r"(?<![\w\"'\\])~(?:[A-Za-z_]\w*)?"
+                r"(?=/|\s|$|;|&|\||\)|:)", line))
+        brace_ctx = (shell_start or for_ctx
+                     or subshell_ctx) and bool(re.search(
+            r"\{[^{}\s]+(?:,[^{}\s]+|\.\.[^{}\s]+)\}",
+            line))
+        # Shell control structure bhi bigadte the:
+        # greet() { echo hi; } sirf "greet echo hi",
+        # case $x in 1) ...;; *) ... esac mein dollars,
+        # ;; aur band bracket bachte the, select/until/
+        # while-do-done mein $opt "dollars opt", local
+        # name=$1 "1 dollars" bolta tha. Sirf pakke
+        # shell roop pakdo: function header ke baad {,
+        # case ... in, pattern) ... ;; jiska body
+        # command ho, select ...; do, while/until ...;
+        # do, if command ...; then, local/declare/
+        # typeset/readonly ke baad assignment ya flag.
+        # Prose "In case of rain", "Select the option",
+        # "local name is Ankit", Python/C wale if/while
+        # bracket roop nahi phanste.
+        func_ctx = bool(re.match(
+            r"\s*(?:function\s+[A-Za-z_]\w*"
+            r"(?:\s*\(\s*\))?"
+            r"|(?!if\b|while\b|for\b|switch\b|catch\b)"
+            r"[A-Za-z_]\w*\s*\(\s*\))\s*\{", stripped))
+        case_ctx = bool(re.match(
+            r"\s*case\s+\S+\s+in\b", stripped))
+        # Dhyaan: pehle wale niyam 1) / a) ko "1," / "a,"
+        # aur *) ko ")" bana dete hain, isliye pattern
+        # line ke ye bache hue roop bhi pakdo — shart
+        # wahi hai, aakhir mein ;; aur body command ho.
+        pattern_ctx = bool(re.match(
+            r"\s*(?:[^\s;()]+\s*\)|[A-Za-z0-9_.*?/-]+,"
+            r"|\)|\*)\s+(?:sudo\s+)?(?:(?:"
+            + _cmd_alt + r")\b|break\b|continue\b"
+            r"|return\b|exit\b|[A-Za-z_]\w*=)", stripped)
+            ) and bool(re.search(r";;&?\s*$|;&\s*$",
+                                 stripped))
+        esac_ctx = bool(re.match(r"\s*esac\s*$", stripped))
+        select_ctx = bool(re.match(
+            r"\s*select\s+[A-Za-z_]\w*\s+in\s+.+;"
+            r"\s*do\b", stripped))
+        loop_ctx = bool(re.match(
+            r"\s*(?:while|until)\s+.+;\s*do\b", stripped))
+        if_shell_ctx = bool(re.match(
+            r"\s*if\s+(?:!\s*)?(?:command\b|test\b"
+            r"|\[\[?\s|(?:sudo\s+)?(?:" + _cmd_alt
+            + r")\b)", stripped)) and bool(re.search(
+            r";\s*then\b", stripped))
+        decl_ctx = bool(re.match(
+            r"\s*(?:local|declare|typeset|readonly)"
+            r"(?:\s+-[A-Za-z]+)*\s+[A-Za-z_]\w*"
+            r"(?:=|\s*$)", stripped))
+        ctrl_ctx = (func_ctx or case_ctx or pattern_ctx
+                    or esac_ctx or select_ctx or loop_ctx
+                    or if_shell_ctx or decl_ctx)
+        # Process substitution aur shell builtin bhi
+        # bigadte the: diff <(ls dir1) "chhota hai (ls",
+        # exec > log.txt redirect nahi pakda, trap
+        # 'echo bye' EXIT / read -p 'Enter name: ' name /
+        # set -euo pipefail / . ./env.sh vaise ke vaise
+        # ya "minus p" bolte the. Sirf pakke roop:
+        # <(command / >(command, exec ke baad command ya
+        # redirect, trap ke baad signal naam, read ke
+        # baad flag, set ke baad +/-flag, dot/source ke
+        # baad path, shift/umask/ulimit ka poora roop.
+        # Prose "The trap is set", "Read the option",
+        # "Shift 2 baje hai", "a >(b) ganit" nahi phanste.
+        procsub_ctx = shell_start and bool(re.search(
+            r"[<>]\(\s*(?:sudo\s+)?(?:(?:"
+            + _cmd_alt + r")\b|\./[\w./-]+)", line))
+        exec_ctx = bool(re.match(
+            r"\s*exec\s+(?:-[A-Za-z]+\s+)*"
+            r"(?:(?:sudo\s+)?(?:(?:" + _cmd_alt
+            + r")\b|\./[\w./-]+)|\d?>>?|&>>?)",
+            stripped))
+        trap_ctx = bool(re.match(
+            r"\s*trap\s+(?:-[A-Za-z]+\s*$"
+            r"|(?:'[^']*'|\"[^\"]*\"|\S+)\s+"
+            r"(?:EXIT|ERR|DEBUG|RETURN|INT|TERM|HUP|QUIT"
+            r"|KILL|USR1|USR2|PIPE|ALRM|CHLD|CONT|STOP"
+            r"|TSTP|-|0)\b)", stripped))
+        read_ctx = bool(re.search(
+            r"(?:^|\bwhile\s+|\buntil\s+|;\s*do\s+"
+            r"|\bdo\s+)read\s+-[A-Za-z]", stripped))
+        dot_ctx = bool(re.match(
+            r"\s*(?:\.\s+\S+|source\s+"
+            r"(?:~|/|\.|[\w-]+\.sh\b))", stripped))
+        set_ctx = bool(re.match(
+            r"\s*set\s+(?:[+-][A-Za-z]+\b|--\s)",
+            stripped))
+        misc_ctx = bool(re.match(
+            r"\s*(?:shift(?:\s+\d+)?\s*$"
+            r"|umask\s+[0-7]{3,4}\s*$"
+            r"|ulimit\s+-[A-Za-z]\b)", stripped))
+        builtin_ctx = (exec_ctx or trap_ctx or read_ctx
+                       or dot_ctx or set_ctx or misc_ctx)
+        # Baaki builtin ke flag bhi "minus" bolte the:
+        # mapfile -t, command -v, type -a, jobs -l,
+        # hash -r, complete -F, printf '%05d' "percent
+        # zero 5 d", pushd /tmp "by tmp", disown/wait
+        # %1 "modulo 1", alias ll='ls -la' "dash l a",
+        # getopts 'ab:' vaise ka vaisa, kill -9 "minus
+        # 9", let 'x = 5' mein quote "feet" ban jata
+        # tha, test -f "minus f". Sirf line-shuru pakke
+        # roop (flag/argument ke saath); prose "The
+        # command is ready", "Type the answer", "Help
+        # me", "Wait for me", "Let x be 5" nahi phanste.
+        builtin2_ctx = bool(re.match(
+            r"\s*(?:(?:mapfile|readarray)\s+-"
+            r"|command\s+(?:-[vVp]\b|(?:sudo\s+)?(?:"
+            + _cmd_alt + r")\b)"
+            r"|type\s+(?:-[atpPf]\b|[A-Za-z_][\w.-]*\s*$)"
+            r"|jobs\s+-[lprsn]\b|hash\s+-[rlpdt]\b"
+            r"|complete\s+-[FWAoprD]\b"
+            r"|compgen\s+-[AWfdcvekugsba]\b"
+            r"|printf\s+(?:-v\s+\S+\s+)?['\"]?%"
+            r"|printf\s+-v\b"
+            r"|printf\s+['\"][^'\"]*backslash\b"
+            r"|pushd(?:\s+\S+)?\s*$|popd(?:\s+[+-]\d+)?\s*$"
+            r"|dirs\s+-[vclp]\b"
+            r"|disown(?:\s+(?:-a|-h|%\d+))?\s*$"
+            r"|wait(?:\s+(?:-n|%\d+|\d+))?\s*$"
+            r"|alias\s+[A-Za-z_]\w*="
+            r"|unalias\s+(?:-a\b|[A-Za-z_]\w*\s*$)"
+            r"|getopts\s+['\"]"
+            r"|export\s+-[fpn]\b"
+            r"|(?:readonly|declare|local|typeset)\s+-p\b"
+            r"|history\s+-[cdarwns]\b|fc\s+-[lse]\b"
+            r"|bind\s+-[xplqur]\b"
+            r"|enable\s+(?:-n\s+\S+|-a\b|[A-Za-z_]\w*\s*$)"
+            r"|help\s+-[msd]\b"
+            r"|let\s+['\"]?[A-Za-z_]\w*\s*(?:=|\+\+|--)"
+            r"|kill\s+-(?:\d+|SIG[A-Z]+|[A-Z]+|l|s\b)"
+            r"|pkill\s+-[fux]\b"
+            r"|shopt\s+-[suqp]\b"
+            r"|builtin\s+(?:sudo\s+)?(?:" + _cmd_alt + r")\b"
+            r"|test\s+(?:!\s*)?-[fdeznrwxsLh]\b"
+            r"|test\s+\S+\s+-(?:eq|ne|gt|lt|ge|le)\b)",
+            stripped.replace(" ", " ")))
+        if builtin2_ctx and re.search(
+                r"(?:\s|^)(?:\d?>>?|&>>?|>&\d|\d>&\d"
+                r"|<<<?|<(?![<=]))\s*[^\s;|&]+", line):
+            redirect_ctx = True
+        if builtin2_ctx and re.search(
+                r"\$(?:\{[A-Za-z_]\w*\}|[A-Za-z_]\w*"
+                r"|[?#!@$*\-]|\d(?!\d))", line):
+            var_ctx = True
+        if (for_ctx or subshell_ctx) and re.search(
+                r"(?<=[\s/])\*(?=[.\s]|$)", line):
+            glob_ctx = True
+        if (test_ctx or for_ctx or subshell_ctx
+                or ctrl_ctx or arith_ctx) and \
+                re.search(r"\$(?:\{[A-Za-z_]\w*\}"
+                          r"|[A-Za-z_]\w*|[?#!@$*]"
+                          r"|\d(?!\d))", line):
+            var_ctx = True
+        if (test_ctx or subshell_ctx or arith_ctx
+                or ctrl_ctx) and \
+                re.search(
+                    r"(?:&&|\|\||;)\s*(?:sudo\s+)?"
+                    r"(?:(?:" + _cmd_alt
+                    + r")\b|\./[\w./-]+)", line):
+            chain_ctx = True
+        if (loop_ctx or if_shell_ctx) and re.search(
+                r"(?:\s|^)(?:\d?>>?|&>>?|>&\d|\d>&\d"
+                r"|<<<?|<(?![<=]))\s*[^\s;|&]+", line):
+            redirect_ctx = True
+        if (procsub_ctx or exec_ctx) and re.search(
+                r"(?:\s|^)(?:\d?>>?|&>>?|>&\d|\d>&\d"
+                r"|<<<?|<(?![<=]))\s*[^\s;|&]+", line):
+            redirect_ctx = True
+        if (procsub_ctx or builtin_ctx) and re.search(
+                r"\$(?:\{[A-Za-z_]\w*\}"
+                r"|[A-Za-z_]\w*|[?#!@$*\-]"
+                r"|\d(?!\d))", line):
+            var_ctx = True
+        # Parameter expansion bhi bigadta tha:
+        # ${arr[@]} "dollars arr index at", ${#str} mein
+        # lambai gayab, ${str^^} "power power",
+        # ${str//old/new} "floor division",
+        # ${var:-default} "var:minus default" aur
+        # ${var:=default} walrus ban jata tha. Sirf
+        # shell sandarbh (command/assignment/for/test/
+        # control se shuru line, ya akeli ${...} wali
+        # example line) mein badlo; JS template
+        # `Hello ${name}` aur prose wala ${name} nahi
+        # phanste.
+        param_ctx = (shell_start or assign_start
+                     or for_ctx or test_ctx
+                     or subshell_ctx or ctrl_ctx
+                     or builtin_ctx or procsub_ctx
+                     or bool(re.match(
+                         r"\s*(?:[-*•]\s*)?\$\{",
+                         line))
+                     or bool(re.match(
+                         r"\s*(?:example|command|cmd"
+                         r"|terminal|shell|bash)\s*:",
+                         line, flags=re.I))) and bool(
+            re.search(r"\$\{[^{}]+\}", line))
+        if param_ctx:
+            var_ctx = True
+        if not (pipe_ctx or redirect_ctx or subst_ctx
+                or var_ctx or chain_ctx or bg_ctx
+                or glob_ctx or job_ctx or home_ctx
+                or brace_ctx or test_ctx or subshell_ctx
+                or arith_ctx or ctrl_ctx or procsub_ctx
+                or builtin_ctx or param_ctx
+                or builtin2_ctx):
+            return line
+        line = re.sub(
+            r"^(\s*)\$\s+(?=(?:sudo\s+)?(?:" + _cmd_alt
+            + r")\b)", r"\1prompt ", line)
+
+        def _quoted_before(s, pos):
+            return (s[:pos].count('"') % 2 == 1
+                    or s[:pos].count("'") % 2 == 1)
+
+        if ctrl_ctx:
+            _pre = r"^(\s*(?:[-*•]\s*)?(?:\$\s*)?)"
+            line = re.sub(r'"(\$[A-Za-z_]\w*)"', r"\1",
+                          line)
+            if func_ctx:
+                def _func_repl(m):
+                    name = m.group(2) or m.group(3)
+                    rest = m.group(4).strip()
+                    head = (m.group(1) + name
+                            + " naam ka function banao")
+                    return head + (", " + rest if rest
+                                   else "")
+                line = re.sub(
+                    _pre + r"(?:function\s+([A-Za-z_]\w*)"
+                    r"(?:\s*\(\s*\))?"
+                    r"|([A-Za-z_]\w*)\s*\(\s*\))"
+                    r"\s*\{\s*(.*)$", _func_repl, line)
+                line = re.sub(r"\s*;?\s*\}\s*$", "", line)
+            if case_ctx or pattern_ctx or esac_ctx:
+                line = re.sub(
+                    _pre + r"case\s+\"?(\$?[\w{}]+)\"?"
+                    r"\s+in\b\s*", r"\1case \2 par, ",
+                    line)
+                line = re.sub(r"\s*;;&?\s*", ", ", line)
+                line = re.sub(r"\s*;&\s*", ", ", line)
+
+                def _pattern_repl(m):
+                    pat = m.group(2)
+                    parts = []
+                    for part in pat.split("|"):
+                        if part == "*":
+                            parts.append("koi bhi aur")
+                        elif part.startswith("*."):
+                            parts.append(
+                                "koi bhi dot " + part[2:])
+                        elif part.endswith(".*"):
+                            parts.append(
+                                part[:-2] + " dot koi bhi")
+                        else:
+                            parts.append(part.replace(
+                                "*", "koi bhi"))
+                    return (m.group(1) + "agar "
+                            + " ya ".join(parts)
+                            + " ho to ")
+                line = re.sub(
+                    r"(^|,\s*)([^\s,;()]+(?:\|[^\s,;()]+)*)"
+                    r"\)\s+", _pattern_repl, line)
+                # Pehle wale niyam se bache roop: "1, echo"
+                # / "a, echo" / ") echo" (asal mein 1) /
+                # a) / *) tha) — sirf case/pattern sandarbh
+                # mein, body command ho tabhi.
+                line = re.sub(
+                    r"(^|par,\s*|,\s*)(\d+|[A-Za-z]),\s+"
+                    r"(?=(?:sudo\s+)?(?:(?:" + _cmd_alt
+                    + r")\b|break\b|continue\b|return\b"
+                    r"|exit\b))",
+                    r"\1agar \2 ho to ", line)
+                line = re.sub(
+                    _pre + r"\)\s+(?=(?:sudo\s+)?(?:(?:"
+                    + _cmd_alt + r")\b|break\b"
+                    r"|continue\b|return\b|exit\b))",
+                    r"\1agar koi bhi aur ho to ", line)
+                line = re.sub(r"\besac\b", "case khatam",
+                              line)
+                line = re.sub(r",\s*case khatam",
+                              ", case khatam", line)
+                line = re.sub(r",\s*$", "", line)
+            if select_ctx:
+                line = re.sub(
+                    _pre + r"select\s+([A-Za-z_]\w*)\s+in"
+                    r"\s+(.+?);\s*do\b",
+                    r"\1select \2 in \3 mein se chuno, do",
+                    line)
+            if if_shell_ctx:
+                line = re.sub(_pre + r"if\s+!\s+",
+                              r"\1if not ", line)
+            if decl_ctx:
+                _flag_words = {
+                    "i": "integer", "r": "readonly",
+                    "a": "array",
+                    "A": "associative array",
+                    "x": "export", "n": "reference",
+                }
+
+                def _decl_repl(m):
+                    flags = m.group(3) or ""
+                    if "p" in flags:
+                        return (m.group(1) + m.group(2)
+                                + ", ghoshna dikhao ")
+                    words = []
+                    for ch in flags.replace("-", "") \
+                            .replace(" ", ""):
+                        if ch in _flag_words:
+                            words.append(_flag_words[ch])
+                    return (m.group(1) + m.group(2)
+                            + (" " + " ".join(words)
+                               if words else "") + " ")
+                line = re.sub(
+                    _pre + r"(local|declare|typeset"
+                    r"|readonly)((?:\s+-[A-Za-z]+)*)\s+",
+                    _decl_repl, line)
+        if procsub_ctx:
+            prev = None
+            while prev != line:
+                prev = line
+                line = re.sub(
+                    r"<\(\s*((?:sudo\s+)?(?:(?:"
+                    + _cmd_alt
+                    + r")\b|\./[\w./-]+)[^()]*?)\)",
+                    r"process substitution, \1 ka output "
+                    r"file ki tarah", line)
+                line = re.sub(
+                    r">\(\s*((?:sudo\s+)?(?:(?:"
+                    + _cmd_alt
+                    + r")\b|\./[\w./-]+)[^()]*?)\)",
+                    r"process substitution, output \1 ko",
+                    line)
+        if builtin_ctx:
+            _pre = r"^(\s*(?:[-*•]\s*)?(?:\$\s*)?)"
+            if exec_ctx:
+                line = re.sub(
+                    _pre + r"exec\s+",
+                    r"\1exec, current shell ki jagah ",
+                    line)
+            if dot_ctx:
+                line = re.sub(
+                    _pre + r"\.\s+(\S+)",
+                    r"\1dot source, current shell mein "
+                    r"\2 chalao", line)
+                line = re.sub(
+                    _pre + r"source\s+(\S+)",
+                    r"\1source, current shell mein "
+                    r"\2 chalao", line)
+            if trap_ctx:
+                def _trap_repl(m):
+                    body = m.group(2).strip("'\"")
+                    sigs = m.group(3).strip()
+                    if body == "-":
+                        return (m.group(1) + "trap, "
+                                + sigs + " signal ka trap "
+                                "hatao")
+                    if body == "":
+                        return (m.group(1) + "trap, "
+                                + sigs + " signal ignore "
+                                "karo")
+                    return (m.group(1) + "trap, " + sigs
+                            + " signal par " + body
+                            + " chalao")
+                line = re.sub(
+                    _pre + r"trap\s+('[^']*'|\"[^\"]*\""
+                    r"|\S+)\s+((?:EXIT|ERR|DEBUG|RETURN"
+                    r"|INT|TERM|HUP|QUIT|KILL|USR1|USR2"
+                    r"|PIPE|ALRM|CHLD|CONT|STOP|TSTP|-|0)"
+                    r"(?:\s+(?:EXIT|ERR|DEBUG|RETURN|INT"
+                    r"|TERM|HUP|QUIT|KILL|USR1|USR2|PIPE"
+                    r"|ALRM|CHLD|CONT|STOP|TSTP|0))*)\s*$",
+                    _trap_repl, line)
+                line = re.sub(
+                    _pre + r"trap\s+-([A-Za-z]+)\s*$",
+                    r"\1trap, lage hue trap dikhao", line)
+            if read_ctx:
+                def _read_repl(m):
+                    rest = m.group(2).strip()
+                    toks = re.findall(
+                        r"'[^']*'|\"[^\"]*\"|\S+", rest)
+                    notes, variables = [], []
+                    i = 0
+                    while i < len(toks):
+                        tok = toks[i]
+                        if tok.startswith("-") \
+                                and len(tok) > 1 \
+                                and tok[1].isalpha() \
+                                and not variables:
+                            flags = tok[1:]
+                            j = 0
+                            while j < len(flags):
+                                ch = flags[j]
+                                arg = None
+                                if ch in "pantNdui":
+                                    if j + 1 < len(flags):
+                                        arg = flags[j + 1:]
+                                        j = len(flags)
+                                    elif i + 1 < len(toks):
+                                        i += 1
+                                        arg = toks[i]
+                                    j += 1
+                                else:
+                                    j += 1
+                                arg = (arg or "").strip(
+                                    "'\"")
+                                if ch == "p":
+                                    notes.append(
+                                        "prompt " + arg
+                                        + " dikhakar")
+                                elif ch == "s":
+                                    notes.append(
+                                        "input chhupakar")
+                                elif ch == "r":
+                                    notes.append(
+                                        "backslash jaisa hai "
+                                        "waisa rakhkar")
+                                elif ch == "a":
+                                    variables.append(
+                                        arg + " array")
+                                elif ch in "nN":
+                                    notes.append(
+                                        arg + " akshar")
+                                elif ch == "t":
+                                    notes.append(
+                                        arg + " second "
+                                        "timeout ke saath")
+                                elif ch == "d":
+                                    notes.append(
+                                        "delimiter "
+                                        + (arg or "khaali")
+                                        + " tak")
+                                elif ch == "e":
+                                    notes.append(
+                                        "readline editing "
+                                        "ke saath")
+                            i += 1
+                        else:
+                            variables.append(
+                                tok.strip("'\""))
+                            i += 1
+                    out = m.group(1) + "read"
+                    if notes:
+                        out += ", " + ", ".join(notes)
+                    if variables:
+                        out += (", " + " ".join(variables)
+                                + " mein input lo")
+                    else:
+                        out += ", input lo"
+                    return out
+                line = re.sub(
+                    r"((?:^|\bwhile\s+|\buntil\s+"
+                    r"|;\s*do\s+|\bdo\s+))read\s+"
+                    r"(-[A-Za-z][^;]*)", _read_repl, line)
+            if set_ctx:
+                _set_words = {
+                    "e": "error par rukna",
+                    "u": "undefined variable par error",
+                    "x": "har command trace dikhana",
+                    "v": "line jaisi hai waisi dikhana",
+                    "f": "glob band",
+                    "C": "file overwrite rokna",
+                    "a": "variable apne aap export",
+                    "b": "background job turant batana",
+                    "h": "command yaad rakhna",
+                    "m": "job control",
+                    "n": "command sirf padhna, chalana nahi",
+                }
+                _opt_words = {
+                    "pipefail": "pipe mein koi bhi fail "
+                                "to poora fail",
+                    "errexit": "error par rukna",
+                    "nounset": "undefined variable par "
+                               "error",
+                    "xtrace": "har command trace dikhana",
+                    "vi": "vi editing mode",
+                    "emacs": "emacs editing mode",
+                }
+
+                def _set_repl(m):
+                    sign, flags, opt = (m.group(2),
+                                        m.group(3) or "",
+                                        m.group(4))
+                    words = []
+                    for ch in flags:
+                        if ch == "o":
+                            if opt:
+                                words.append(
+                                    _opt_words.get(opt, opt))
+                        elif ch in _set_words:
+                            words.append(_set_words[ch])
+                    tail = (" band karo" if sign == "+"
+                            else " chalu karo")
+                    return (m.group(1) + "set, "
+                            + ", ".join(words) + tail)
+                line = re.sub(
+                    _pre + r"set\s+([+-])([A-Za-z]+)"
+                    r"(?:\s+([A-Za-z]+))?\s*$",
+                    _set_repl, line)
+                line = re.sub(
+                    _pre + r"set\s+--\s+",
+                    r"\1set, iske baad wale argument ", line)
+            if misc_ctx:
+                line = re.sub(
+                    _pre + r"shift\s+(\d+)\s*$",
+                    r"\1shift, argument \2 jagah aage "
+                    r"khiskao", line)
+                line = re.sub(
+                    _pre + r"shift\s*$",
+                    r"\1shift, argument ek jagah aage "
+                    r"khiskao", line)
+                line = re.sub(
+                    _pre + r"umask\s+([0-7]{3,4})\s*$",
+                    r"\1umask \2, nayi file ki default "
+                    r"permission mask", line)
+                _ulimit_words = {
+                    "n": "khuli file ki hadd",
+                    "u": "process ki hadd",
+                    "v": "virtual memory ki hadd",
+                    "s": "stack size ki hadd",
+                    "a": "saari hadd dikhao",
+                    "c": "core file ki hadd",
+                    "f": "file size ki hadd",
+                }
+                line = re.sub(
+                    _pre + r"ulimit\s+-([A-Za-z])"
+                    r"(?:\s+(\S+))?\s*$",
+                    lambda m: (
+                        m.group(1) + "ulimit, "
+                        + _ulimit_words.get(
+                            m.group(2), "hadd")
+                        + (" " + m.group(3)
+                           if m.group(3) else "")),
+                    line)
+        if builtin2_ctx:
+            _pre = r"^(\s*(?:[-*•]\s*)?(?:\$\s*)?)"
+
+            def _path_words(p):
+                p = p.strip("'\"")
+                if p.startswith("/"):
+                    p = "slash " + p[1:]
+                return p.replace("/", " slash ")
+
+            def _flag_letters(v):
+                return re.sub(
+                    r"\s+-([A-Za-z]+)\b",
+                    lambda m: ", " + " ".join(m.group(1))
+                    + " flag ke saath", v)
+
+            # mapfile/readarray: flag ka matlab bolo,
+            # array naam aur redirect baad wale niyam
+            # sambhalte hain.
+            def _mapfile_repl(m):
+                cmd, rest = m.group(2), m.group(3)
+                toks = re.findall(r"'[^']*'|\"[^\"]*\"|\S+",
+                                  rest)
+                notes, tail, i = [], [], 0
+                _mf = {"t": "har line ke aakhir ka "
+                            "newline hataakar",
+                       "d": "delimiter se todkar",
+                       "n": "sirf gin-ti line",
+                       "s": "shuru ki line chhodkar",
+                       "O": "diye index se shuru karke",
+                       "u": "diye file descriptor se",
+                       "C": "har kuch line par callback "
+                            "chalakar"}
+                while i < len(toks):
+                    tok = toks[i]
+                    if tok.startswith("-") and len(tok) > 1 \
+                            and tok[1].isalpha() and not tail:
+                        for ch in tok[1:]:
+                            if ch in _mf:
+                                notes.append(_mf[ch])
+                            if ch in "dnsOCuc" \
+                                    and i + 1 < len(toks):
+                                i += 1
+                                _arg = toks[i].strip("'\"")
+                                if _arg:
+                                    notes[-1] += " " + _arg
+                                elif ch == "d":
+                                    notes[-1] = (
+                                        "null delimiter se "
+                                        "todkar")
+                        i += 1
+                    else:
+                        tail = toks[i:]
+                        break
+                out = m.group(1) + cmd + ", " + (
+                    ", ".join(notes) + " " if notes else "")
+                if tail:
+                    out += tail[0] + " array mein bharo"
+                    if len(tail) > 1:
+                        out += " " + " ".join(tail[1:])
+                return out
+            line = re.sub(
+                _pre + r"(mapfile|readarray)\s+(.+)$",
+                _mapfile_repl, line)
+            # command/type: kya hai, kahan milega.
+            line = re.sub(
+                _pre + r"command\s+-v\s+(\S+)\s*$",
+                r"\1command, \2 kahan milega batao", line)
+            line = re.sub(
+                _pre + r"command\s+-V\s+(\S+)\s*$",
+                r"\1command, \2 ka poora varnan batao", line)
+            line = re.sub(
+                _pre + r"command\s+-p\s+",
+                r"\1command, default PATH se ", line)
+            line = re.sub(
+                _pre + r"command\s+(?=(?:sudo\s+)?(?:"
+                + _cmd_alt + r")\b)",
+                r"\1command, function ya alias chhodkar "
+                r"seedha ", line)
+            line = re.sub(
+                _pre + r"type\s+-a\s+(\S+)\s*$",
+                r"\1type, \2 ke saare roop dikhao", line)
+            line = re.sub(
+                _pre + r"type\s+-t\s+(\S+)\s*$",
+                r"\1type, \2 kis prakar ka hai batao", line)
+            line = re.sub(
+                _pre + r"type\s+-[pP]\s+(\S+)\s*$",
+                r"\1type, \2 ka path batao", line)
+            line = re.sub(
+                _pre + r"type\s+-f\s+(\S+)\s*$",
+                r"\1type, function chhodkar \2 batao", line)
+            line = re.sub(
+                _pre + r"type\s+([A-Za-z_][\w.-]*)\s*$",
+                r"\1type, \2 kya hai batao", line)
+            # jobs/hash/dirs/history/fc/enable/help ke
+            # flag shabdon mein.
+            _simple_flags = [
+                (r"jobs\s+-l\b", "jobs, process ID samet"),
+                (r"jobs\s+-p\b", "jobs, sirf process ID"),
+                (r"jobs\s+-r\b", "jobs, chalte hue"),
+                (r"jobs\s+-s\b", "jobs, ruke hue"),
+                (r"jobs\s+-n\b", "jobs, jinki haalat badli"),
+                (r"hash\s+-r\b",
+                 "hash, yaad rakhe command path saaf karo"),
+                (r"hash\s+-l\b",
+                 "hash, yaad rakhe path dobara "
+                 "chalane layak roop mein dikhao"),
+                (r"hash\s+-p\s+(\S+)\s+(\S+)",
+                 r"hash, \2 ka path \1 yaad rakho"),
+                (r"hash\s+-d\s+(\S+)",
+                 r"hash, \1 ka yaad rakha path hatao"),
+                (r"hash\s+-t\s+(\S+)",
+                 r"hash, \1 ka yaad rakha path batao"),
+                (r"dirs\s+-v\b",
+                 "dirs, directory stack number samet "
+                 "dikhao"),
+                (r"dirs\s+-c\b",
+                 "dirs, directory stack saaf karo"),
+                (r"dirs\s+-l\b",
+                 "dirs, poora path dikhao"),
+                (r"dirs\s+-p\b",
+                 "dirs, har directory alag line mein "
+                 "dikhao"),
+                (r"history\s+-c\b", "history saaf karo"),
+                (r"history\s+-d\s+(\S+)",
+                 r"history, \1 number wali entry hatao"),
+                (r"history\s+-a\b",
+                 "history, nayi entry file mein jodo"),
+                (r"history\s+-r\b",
+                 "history, file se padho"),
+                (r"history\s+-w\b",
+                 "history, file mein likho"),
+                (r"history\s+-n\b",
+                 "history, file ki nayi entry padho"),
+                (r"history\s+-s\s+",
+                 "history mein jodo "),
+                (r"fc\s+-l\b",
+                 "fc, pichli command list dikhao"),
+                (r"fc\s+-s\b",
+                 "fc, pichli command dobara chalao"),
+                (r"fc\s+-e\s+(\S+)",
+                 r"fc, pichli command \1 editor mein "
+                 r"kholkar chalao"),
+                (r"enable\s+-a\b",
+                 "enable, saare builtin ki haalat dikhao"),
+                (r"enable\s+-n\s+(\S+)",
+                 r"enable, \1 builtin band karo"),
+                (r"help\s+-m\s+(\S+)",
+                 r"help, \1 ka man-page jaisa varnan"),
+                (r"help\s+-s\s+(\S+)",
+                 r"help, \1 ka chhota varnan"),
+                (r"help\s+-d\s+(\S+)",
+                 r"help, \1 ka varnan"),
+                (r"export\s+-p\b",
+                 "export, export hue variable dikhao"),
+                (r"export\s+-f\s+(\S+)",
+                 r"export, \1 function bachcho process "
+                 r"ko do"),
+                (r"export\s+-n\s+(\S+)",
+                 r"export, \1 ka export hatao"),
+                (r"readonly\s+-p\b",
+                 "readonly, readonly variable dikhao"),
+                (r"declare\s+-p\s+(\S+)",
+                 r"declare, \1 ki ghoshna dikhao"),
+                (r"declare\s+-p\b",
+                 "declare, ghoshit variable dikhao"),
+                (r"local\s+-p\b",
+                 "local, local variable dikhao"),
+                (r"typeset\s+-p\b",
+                 "typeset, ghoshit variable dikhao"),
+                (r"unalias\s+-a\b",
+                 "unalias, saare alias hatao"),
+                (r"unalias\s+([A-Za-z_]\w*)\s*$",
+                 r"unalias, \1 alias hatao"),
+                (r"disown\s+-a\b",
+                 "disown, saare job shell se alag karo"),
+                (r"disown\s+-h\s+%(\d+)",
+                 r"disown, job \1 ko HUP signal se "
+                 r"bachao"),
+                (r"disown\s+%(\d+)",
+                 r"disown, job \1 shell se alag karo"),
+                (r"disown\s*$",
+                 "disown, current job shell se alag karo"),
+                (r"wait\s+-n\b",
+                 "wait, agle khatam hone wale job ka "
+                 "intezaar karo"),
+                (r"wait\s+%(\d+)",
+                 r"wait, job \1 ke khatam hone ka "
+                 r"intezaar karo"),
+                (r"wait\s+(\d+)\s*$",
+                 r"wait, process \1 ke khatam hone ka "
+                 r"intezaar karo"),
+                (r"wait\s*$",
+                 "wait, saare background job ke khatam "
+                 "hone ka intezaar karo"),
+                (r"shopt\s+-s\s+(\S+)",
+                 r"shopt, \1 option chalu karo"),
+                (r"shopt\s+-u\s+(\S+)",
+                 r"shopt, \1 option band karo"),
+                (r"shopt\s+-q\s+(\S+)",
+                 r"shopt, \1 option chalu hai ya nahi "
+                 r"jaancho"),
+                (r"shopt\s+-p\b",
+                 "shopt, option dobara chalane layak "
+                 "roop mein dikhao"),
+                (r"pkill\s+-f\s+(\S+)",
+                 r"pkill, poori command line mein \1 "
+                 r"mile to band karo"),
+                (r"pkill\s+-x\s+(\S+)",
+                 r"pkill, naam bilkul \1 ho to band karo"),
+                (r"pkill\s+-u\s+(\S+)",
+                 r"pkill, \1 user ke process band karo"),
+            ]
+            for _pat, _rep in _simple_flags:
+                line = re.sub(
+                    _pre + _pat,
+                    lambda m, r=_rep: m.group(1) + re.sub(
+                        r"\\(\d)",
+                        lambda g: m.group(
+                            int(g.group(1)) + 1), r),
+                    line)
+            line = re.sub(
+                _pre + r"enable\s+([A-Za-z_]\w*)\s*$",
+                r"\1enable, \2 builtin chalu karo", line)
+            # complete/compgen: tab completion.
+            line = re.sub(
+                _pre + r"complete\s+-F\s+(\S+)\s+(\S+)\s*$",
+                r"\1complete, \3 ke liye \2 function se "
+                r"tab completion", line)
+            line = re.sub(
+                _pre + r"complete\s+-W\s+('[^']*'|\"[^\"]*\")"
+                r"\s+(\S+)\s*$",
+                lambda m: m.group(1) + "complete, "
+                + m.group(3) + " ke liye in shabdon se "
+                "tab completion: "
+                + m.group(2).strip("'\""), line)
+            line = re.sub(
+                _pre + r"complete\s+-A\s+(\S+)\s+(\S+)\s*$",
+                r"\1complete, \3 ke liye \2 wali tab "
+                r"completion", line)
+            line = re.sub(
+                _pre + r"complete\s+-o\s+(\S+)\s+(\S+)\s*$",
+                r"\1complete, \3 ke liye \2 option ke "
+                r"saath tab completion", line)
+            line = re.sub(
+                _pre + r"complete\s+-p\s+(\S+)\s*$",
+                r"\1complete, \2 ki completion setting "
+                r"dikhao", line)
+            line = re.sub(
+                _pre + r"complete\s+-r\s+(\S+)\s*$",
+                r"\1complete, \2 ki completion setting "
+                r"hatao", line)
+            _compgen_words = {
+                "f": "file naam", "d": "directory naam",
+                "c": "command naam", "v": "variable naam",
+                "e": "export hue variable naam",
+                "k": "keyword", "u": "user naam",
+                "g": "group naam", "s": "service naam",
+                "b": "builtin naam", "a": "alias naam",
+            }
+            line = re.sub(
+                _pre + r"compgen\s+-A\s+(\S+)(?:\s+(\S+))?"
+                r"\s*$",
+                lambda m: m.group(1) + "compgen, " + m.group(2)
+                + " wale completion naam banao"
+                + (" jo " + m.group(3) + " se shuru hon"
+                   if m.group(3) else ""), line)
+            line = re.sub(
+                _pre + r"compgen\s+-([fdcvekugsba])"
+                r"(?:\s+(\S+))?\s*$",
+                lambda m: m.group(1) + "compgen, "
+                + _compgen_words.get(m.group(2), "naam")
+                + " banao"
+                + (" jo " + m.group(3) + " se shuru hon"
+                   if m.group(3) else ""), line)
+            line = re.sub(
+                _pre + r"compgen\s+-W\s+('[^']*'|\"[^\"]*\")"
+                r"(?:\s+(\S+))?\s*$",
+                lambda m: m.group(1) + "compgen, in shabdon "
+                "se completion naam banao: "
+                + m.group(2).strip("'\""), line)
+            # printf format: %05d "percent zero 5 d"
+            # nahi, asal matlab bolo.
+            def _printf_fmt(fmt):
+                fmt = fmt.strip().strip("'\"")
+                fmt = fmt.replace("backslash n", ", newline,")
+                fmt = fmt.replace("backslash t", ", tab,")
+                fmt = fmt.replace("backslash r",
+                                  ", carriage return,")
+                fmt = fmt.replace("\\n", ", newline,")
+                fmt = fmt.replace("\\t", ", tab,")
+                _conv = {
+                    "s": "string", "d": "number",
+                    "i": "number", "f": "decimal number",
+                    "F": "decimal number",
+                    "x": "hex number", "X": "bada hex number",
+                    "e": "scientific number",
+                    "E": "scientific number",
+                    "g": "general number",
+                    "G": "general number",
+                    "o": "octal number", "c": "akshar",
+                    "b": "escape wala string",
+                    "q": "quote wala roop",
+                }
+
+                def _spec(m):
+                    flags, width, prec, conv = m.groups()
+                    if conv == "%":
+                        return " percent nishan "
+                    words = []
+                    if "-" in flags:
+                        words.append("baayein taraf")
+                    if width and "0" in flags and "-" not in flags:
+                        words.append(width + " ank tak aage "
+                                     "zero wala")
+                    elif width:
+                        words.append(width + " chaudi jagah "
+                                     "wala")
+                    if prec:
+                        words.append(prec + " decimal tak")
+                    words.append(_conv.get(conv, conv))
+                    return " " + " ".join(words) + " "
+                fmt = re.sub(
+                    r"%([-+ #0]*)(\d*)(?:\.(\d+))?"
+                    r"([sdfiFxXeEgGocbq%])", _spec, fmt)
+                fmt = fmt.replace("|", ", khadi rekha,")
+                return " ".join(fmt.split()).strip(" ,")
+
+            def _printf_repl(m):
+                var, fmt, args = (m.group(2), m.group(3),
+                                  (m.group(4) or "").strip())
+                out = m.group(1) + "printf"
+                if var:
+                    out += ", result " + var + " variable " \
+                           "mein rakho"
+                out += ", format " + _printf_fmt(fmt)
+                if args:
+                    out += ", " + args
+                return out
+            line = re.sub(
+                _pre + r"printf\s+(?:-v\s+(\S+)\s+)?"
+                r"('[^']*'|\"[^\"]*\"|%\S+)\s*(.*)$",
+                _printf_repl, line)
+            # pushd/popd/builtin: path "by tmp" na bane.
+            line = re.sub(
+                _pre + r"pushd\s+([+-]\d+)\s*$",
+                r"\1pushd, stack mein \2 number wali "
+                r"directory upar lao", line)
+            line = re.sub(
+                _pre + r"pushd\s+(\S+)\s*$",
+                lambda m: m.group(1) + "pushd, "
+                + _path_words(m.group(2))
+                + " par jao aur purani directory stack "
+                  "mein rakho", line)
+            line = re.sub(
+                _pre + r"pushd\s*$",
+                r"\1pushd, stack ki upar wali do directory "
+                r"badlo", line)
+            line = re.sub(
+                _pre + r"popd\s+([+-]\d+)\s*$",
+                r"\1popd, stack mein \2 number wali "
+                r"directory hatao", line)
+            line = re.sub(
+                _pre + r"popd\s*$",
+                r"\1popd, stack se pichli directory par "
+                r"wapas jao", line)
+            line = re.sub(
+                _pre + r"builtin\s+",
+                r"\1builtin, builtin hi chalao, ", line)
+            line = re.sub(r"\s(/[\w./-]+)",
+                          lambda m: " " + _path_words(
+                              m.group(1)), line) \
+                if "builtin, builtin" in line else line
+            # alias/getopts/let/bind.
+            line = re.sub(
+                _pre + r"alias\s+([A-Za-z_]\w*)=('[^']*'"
+                r"|\"[^\"]*\"|\S+)\s*$",
+                lambda m: m.group(1) + "alias, " + m.group(2)
+                + " naam se " + _flag_letters(
+                    m.group(3).strip("'\"")) + " chalega",
+                line)
+            def _getopts_repl(m):
+                spec, var = m.group(2), m.group(3)
+                silent = spec.startswith(":")
+                if silent:
+                    spec = spec[1:]
+                parts, i = [], 0
+                while i < len(spec):
+                    ch = spec[i]
+                    if i + 1 < len(spec) \
+                            and spec[i + 1] == ":":
+                        parts.append(ch + " flag jiske "
+                                     "saath value aati hai")
+                        i += 2
+                    else:
+                        parts.append(ch + " flag")
+                        i += 1
+                return (m.group(1) + "getopts, "
+                        + ", ".join(parts) + ", " + var
+                        + " variable mein"
+                        + (", galti ka sandesh chup rakho"
+                           if silent else ""))
+            line = re.sub(
+                _pre + r"getopts\s+['\"]([^'\"]+)['\"]"
+                r"\s+([A-Za-z_]\w*)", _getopts_repl, line)
+            line = re.sub(
+                _pre + r"let\s+('[^']*'|\"[^\"]*\"|\S+)\s*$",
+                lambda m: m.group(1) + "let, arithmetic "
+                + m.group(2).strip("'\""), line)
+            def _bind_key(k):
+                k = k.replace("\\C-", "Ctrl ").replace(
+                    "\\M-", "Alt ").replace("\\e", "Escape")
+                return k.strip("'\"")
+            line = re.sub(
+                _pre + r"bind\s+-x\s+['\"]\"?([^'\"]+?)\"?"
+                r"\s*:\s*([^'\"]+)['\"]\s*$",
+                lambda m: m.group(1) + "bind, "
+                + _bind_key(m.group(2))
+                + " dabane par " + m.group(3).strip()
+                + " command chalao", line)
+            _bind_flags = [
+                (r"bind\s+-p\b",
+                 "bind, key binding dobara chalane layak "
+                 "roop mein dikhao"),
+                (r"bind\s+-l\b",
+                 "bind, readline function ke naam dikhao"),
+                (r"bind\s+-q\s+(\S+)",
+                 r"bind, \1 kis key se bandha hai batao"),
+                (r"bind\s+-u\s+(\S+)",
+                 r"bind, \1 ki key binding hatao"),
+                (r"bind\s+-r\s+(\S+)",
+                 r"bind, \1 key ki binding hatao"),
+            ]
+            for _pat, _rep in _bind_flags:
+                line = re.sub(
+                    _pre + _pat,
+                    lambda m, r=_rep: m.group(1) + re.sub(
+                        r"\\(\d)",
+                        lambda g: m.group(
+                            int(g.group(1)) + 1), r), line)
+            # kill signal: number/naam ka matlab bolo.
+            _signals = {
+                "1": "HUP, terminal band", "2": "INT, "
+                "Ctrl C jaisa roko", "3": "QUIT",
+                "6": "ABRT", "9": "KILL, turant band, "
+                "mana nahi kar sakta", "15": "TERM, "
+                "band hone ko kaho", "18": "CONT, "
+                "aage badho", "19": "STOP, roko",
+                "20": "TSTP, Ctrl Z jaisa roko",
+            }
+            _sig_names = {
+                "HUP": "1", "INT": "2", "QUIT": "3",
+                "ABRT": "6", "KILL": "9", "TERM": "15",
+                "CONT": "18", "STOP": "19", "TSTP": "20",
+                "USR1": "10", "USR2": "12", "PIPE": "13",
+                "ALRM": "14", "CHLD": "17",
+            }
+
+            def _kill_repl(m):
+                sig, rest = m.group(2), (m.group(3) or "")
+                rest = rest.strip()
+                if sig == "l":
+                    return (m.group(1) + "kill, signal ke "
+                            "naam dikhao")
+                name = sig[3:] if sig.startswith("SIG") \
+                    else sig
+                if name.isdigit():
+                    desc = _signals.get(name, name
+                                        + " number")
+                    head = ("kill, " + name + " number "
+                            "signal (" + desc + ")")
+                elif name in _sig_names:
+                    head = ("kill, " + name + " signal ("
+                            + _signals.get(
+                                _sig_names[name], name)
+                            + ")")
+                else:
+                    head = "kill, " + name + " signal"
+                if rest.startswith("%"):
+                    return (m.group(1) + head + " job "
+                            + rest[1:] + " ko bhejo")
+                return (m.group(1) + head
+                        + (" process " + rest + " ko bhejo"
+                           if rest else " bhejo"))
+            line = re.sub(
+                _pre + r"kill\s+-(\d+|SIG[A-Z]+|[A-Z]+|l)"
+                r"(?:\s+(%\d+|\d+))?\s*$", _kill_repl, line)
+            line = re.sub(
+                _pre + r"kill\s+-s\s+(\S+)\s+(%\d+|\d+)\s*$",
+                lambda m: _kill_repl(type("M", (), {
+                    "group": lambda self, n: (
+                        m.group(1) if n == 1 else
+                        m.group(2) if n == 2 else
+                        m.group(3))})()), line)
+            # test command: [ ] jaisa hi matlab.
+            _test_unary = {
+                "f": "file hai ya nahi",
+                "d": "directory hai ya nahi",
+                "e": "maujood hai ya nahi",
+                "z": "empty string hai ya nahi",
+                "n": "non-empty hai ya nahi",
+                "r": "padh sakte hain ya nahi",
+                "w": "likh sakte hain ya nahi",
+                "x": "execute kar sakte hain ya nahi",
+                "s": "khaali nahi hai ya nahi",
+                "L": "symlink hai ya nahi",
+                "h": "symlink hai ya nahi",
+            }
+            line = re.sub(
+                _pre + r"test\s+(!\s*)?-([fdeznrwxsLh])"
+                r"\s+(\S+)",
+                lambda m: m.group(1) + "test, "
+                + _path_words(m.group(4)) + " "
+                + ("not " if m.group(2) else "")
+                + _test_unary[m.group(3)], line)
+            _test_binary = {
+                "eq": "barabar hai", "ne": "barabar nahi hai",
+                "gt": "se bada hai", "lt": "se chhota hai",
+                "ge": "bada ya barabar hai",
+                "le": "chhota ya barabar hai",
+            }
+            line = re.sub(
+                r"\s-(eq|ne|gt|lt|ge|le)\s+",
+                lambda m: " " + _test_binary[m.group(1)]
+                + " ", line) \
+                if re.match(r"\s*test\s", stripped) else line
+            line = re.sub(
+                _pre + r"test\s+(?=\S+\s+(?:barabar|se ))",
+                r"\1test, ", line)
+        if arith_ctx:
+            def _arith_words(inner):
+                inner = inner.strip()
+                inner = re.sub(
+                    r"\b(\d+)#([0-9A-Za-z@_]+)",
+                    r"\2, base \1 mein", inner)
+                inner = re.sub(r"([A-Za-z_]\w*)\+\+",
+                               r"\1 increment", inner)
+                inner = re.sub(r"\+\+([A-Za-z_]\w*)",
+                               r"increment \1", inner)
+                inner = re.sub(r"([A-Za-z_]\w*)--",
+                               r"\1 decrement", inner)
+                inner = re.sub(r"--([A-Za-z_]\w*)",
+                               r"decrement \1", inner)
+                for _op, _word in (
+                        ("**", " power "), ("<=", " chhota "
+                         "ya barabar "), (">=", " bada ya "
+                         "barabar "), ("==", " barabar "),
+                        ("!=", " barabar nahi "),
+                        ("+=", " mein jodkar barabar "),
+                        ("-=", " mein se ghataakar barabar "),
+                        ("*=", " se guna karke barabar "),
+                        ("/=", " se bhaag karke barabar "),
+                        ("*", " guna "), ("/", " bhaag "),
+                        ("%", " modulo "),
+                        ("<", " chhota hai "),
+                        (">", " bada hai "),
+                        ("=", " barabar ")):
+                    inner = inner.replace(_op, _word)
+                inner = inner.replace("(", "bracket ")
+                inner = inner.replace(")", "")
+                return "arithmetic " + inner.strip()
+            line = re.sub(
+                r"\$\[([^\]]+)\]",
+                lambda m: _arith_words(m.group(1)), line)
+            line = re.sub(
+                r"\$\(\((.+?)\)\)",
+                lambda m: _arith_words(m.group(1)), line)
+            line = re.sub(
+                r"\(\((.+?)\)\)",
+                lambda m: _arith_words(m.group(1)), line)
+        if test_ctx:
+            _unary = {
+                "f": "file hai ya nahi",
+                "d": "directory hai ya nahi",
+                "e": "maujood hai ya nahi",
+                "z": "empty string hai ya nahi",
+                "n": "non-empty hai ya nahi",
+                "r": "padh sakte hain ya nahi",
+                "w": "likh sakte hain ya nahi",
+                "x": "execute kar sakte hain ya nahi",
+                "s": "khaali nahi hai ya nahi",
+                "L": "symlink hai ya nahi",
+                "h": "symlink hai ya nahi",
+            }
+            _binary = {
+                "-eq": "barabar hai",
+                "-ne": "barabar nahi hai",
+                "-gt": "se bada hai",
+                "-lt": "se chhota hai",
+                "-ge": "bada ya barabar hai",
+                "-le": "chhota ya barabar hai",
+            }
+
+            def _test_words(inner):
+                inner = inner.replace("&&", " aur ")
+                inner = inner.replace("||", " ya ")
+                inner = re.sub(
+                    r"(?<![\w-])-([fdez nrwxsLh])\s+"
+                    .replace(" ", ""),
+                    lambda m: _unary[m.group(1)] + " ",
+                    inner)
+                for _op, _word in _binary.items():
+                    inner = re.sub(
+                        r"\s" + _op + r"\s",
+                        " " + _word + " ", inner)
+                inner = inner.replace("=~",
+                                      " regex se match ")
+                inner = inner.replace("==", " barabar ")
+                inner = inner.replace("!=",
+                                      " barabar nahi ")
+                inner = re.sub(r"(?<![<>=!])=(?![=~])",
+                               " barabar ", inner)
+                inner = inner.replace("<", " se chhota hai ")
+                inner = inner.replace(">", " se bada hai ")
+                inner = re.sub(r"(?<![\w!])!\s+", "not ",
+                               inner)
+                return "test condition " + inner.strip()
+            line = re.sub(
+                r"\[\[\s+(.+?)\s+\]\]",
+                lambda m: _test_words(m.group(1)), line)
+            line = re.sub(
+                r"(?<![\w\[])\[\s+(.+?)\s+\](?!\])",
+                lambda m: _test_words(m.group(1)), line)
+        if subshell_ctx:
+            line = re.sub(
+                r"^(\s*)\(\s*(.*)\)"
+                r"(\s*(?:&&|\|\||;).*)?$",
+                r"\1subshell mein \2\3", line)
+        if param_ctx:
+            def _param_word(word, pattern=False):
+                word = word.strip().strip("'\"").strip()
+                if pattern:
+                    word = word.replace("*", " koi bhi ")
+                    word = word.replace(".", " dot ")
+                word = word.replace("/", " slash ")
+                return " ".join(word.split())
+
+            def _param_repl(match):
+                inner = match.group(1).strip()
+                special = {
+                    "@": "saare argument",
+                    "*": "saare argument",
+                    "#": "argument ki ginti",
+                    "?": "pichli command ka status",
+                    "$": "current process ID",
+                    "!": "background process ID",
+                    "-": "current shell ke flags",
+                }
+                if inner in special:
+                    return special[inner]
+                if re.fullmatch(r"\d+", inner):
+                    if inner == "0":
+                        return "script ka naam"
+                    return "argument " + inner
+                # ${var:=default} upar walrus niyam se
+                # "var walrus assignment default" ban
+                # chuka hota hai; wahi roop pakdo.
+                walrus = re.fullmatch(
+                    r"([A-Za-z_]\w*)\s+walrus assignment"
+                    r"\s+(.+)", inner)
+                if walrus:
+                    return (walrus.group(1)
+                            + " variable, na ho ya khaali "
+                            "ho to "
+                            + _param_word(walrus.group(2))
+                            + " set karke wahi")
+                length = re.fullmatch(
+                    r"#([A-Za-z_]\w*)"
+                    r"(\[@\]|\[\*\])?", inner)
+                if length:
+                    if length.group(2):
+                        return (length.group(1)
+                                + " array mein kul element "
+                                "ki ginti")
+                    return (length.group(1)
+                            + " variable ki lambai")
+                if re.fullmatch(r"#[@*]", inner):
+                    return "argument ki ginti"
+                keys = re.fullmatch(
+                    r"!([A-Za-z_]\w*)(\[@\]|\[\*\])",
+                    inner)
+                if keys:
+                    return (keys.group(1)
+                            + " array ki saari key")
+                prefix = re.fullmatch(
+                    r"!([A-Za-z_]\w*)[@*]", inner)
+                if prefix:
+                    return (prefix.group(1)
+                            + " se shuru hone wale "
+                            "variable ke naam")
+                indirect = re.fullmatch(
+                    r"!([A-Za-z_]\w*)", inner)
+                if indirect:
+                    return (indirect.group(1)
+                            + " variable mein rakhe naam "
+                            "wale variable ki value")
+                parsed = re.fullmatch(
+                    r"([A-Za-z_]\w*)"
+                    r"(?:\[([^\]]*)\])?(.*)", inner,
+                    flags=re.S)
+                if not parsed:
+                    return match.group(0)
+                name, index, rest = parsed.groups()
+                rest = rest or ""
+                is_all = index in ("@", "*")
+                if not rest:
+                    if is_all:
+                        return (name + " array ke saare "
+                                "element")
+                    if index is not None:
+                        if index == "-1":
+                            return (name + " array ka "
+                                    "aakhri element")
+                        return (name + " array ka index "
+                                + index.strip()
+                                + " wala element")
+                    return name + " variable"
+                base = name + (" array" if index
+                               is not None
+                               else " variable")
+                default_ops = (
+                    (":-", "na ho ya khaali ho to "),
+                    ("-", "na ho to "),
+                    (":=", "na ho ya khaali ho to "),
+                    ("=", "na ho to "),
+                    (":?", "na ho ya khaali ho to "
+                           "galti batao"),
+                    ("?", "na ho to galti batao"),
+                    (":+", "ho to "),
+                    ("+", "set ho to "),
+                )
+                for op, phrase in default_ops:
+                    if rest.startswith(op):
+                        word = _param_word(
+                            rest[len(op):])
+                        if op in (":?", "?"):
+                            return (base + ", " + phrase
+                                    + (", " + word
+                                       if word else ""))
+                        if op in (":+", "+"):
+                            return (base + ", " + phrase
+                                    + word
+                                    + ", warna khaali")
+                        tail = (" set karke wahi"
+                                if op in (":=", "=")
+                                else "")
+                        return (base + ", " + phrase
+                                + word + tail)
+                slice_m = re.fullmatch(
+                    r":\s*(-?\d+|[A-Za-z_]\w*"
+                    r"|\$[A-Za-z_]\w*)"
+                    r"(?::\s*(-?\d+|[A-Za-z_]\w*))?",
+                    rest)
+                if slice_m:
+                    offset, count = slice_m.groups()
+                    neg = offset.startswith("-") \
+                        and offset[1:].isdigit()
+                    if is_all:
+                        if neg and not count:
+                            return (name + " array ke "
+                                    "aakhri "
+                                    + offset[1:]
+                                    + " element")
+                        if count:
+                            return (name + " array ke "
+                                    "index " + offset
+                                    + " se " + count
+                                    + " element")
+                        return (name + " array ke index "
+                                + offset + " se aage ke "
+                                "saare element")
+                    if neg and not count:
+                        return (base + " ke aakhri "
+                                + offset[1:] + " akshar")
+                    if neg:
+                        return (base + " ke aakhir se "
+                                + offset[1:]
+                                + " pehle se " + count
+                                + " akshar")
+                    if count:
+                        return (base + " ke offset "
+                                + offset + " se "
+                                + count + " akshar")
+                    return (base + " ke offset "
+                            + offset + " se aakhir tak")
+                if rest.startswith("^^") \
+                        or rest.startswith(",,"):
+                    pat = _param_word(rest[2:],
+                                      pattern=True)
+                    word = ("bade aksharon mein"
+                            if rest[0] == "^"
+                            else "chhote aksharon mein")
+                    return (base + " " + word
+                            + (", pattern " + pat
+                               if pat else ""))
+                if rest.startswith("^") \
+                        or rest.startswith(","):
+                    pat = _param_word(rest[1:],
+                                      pattern=True)
+                    word = ("pehla akshar bada"
+                            if rest[0] == "^"
+                            else "pehla akshar chhota")
+                    return (base + " ka " + word
+                            + (", pattern " + pat
+                               if pat else ""))
+                if rest.startswith("/"):
+                    if rest.startswith("//"):
+                        scope, body = "saare ", rest[2:]
+                    elif rest.startswith("/#"):
+                        scope, body = "shuru ke ", rest[2:]
+                    elif rest.startswith("/%"):
+                        scope, body = "aakhir ke ", rest[2:]
+                    else:
+                        scope, body = "pehle ", rest[1:]
+                    if "/" in body:
+                        pat, repl = body.split("/", 1)
+                    else:
+                        pat, repl = body, ""
+                    pat = _param_word(pat, pattern=True)
+                    repl = _param_word(repl)
+                    if not repl:
+                        return (base + " mein se "
+                                + scope + pat + " hatao")
+                    return (base + " mein " + scope
+                            + pat + " ko " + repl
+                            + " se badlo")
+                for op, phrase in (
+                        ("##", "ke shuru se sabse lamba "
+                               "milta hissa hatao, "
+                               "pattern "),
+                        ("#", "ke shuru se chhota milta "
+                              "hissa hatao, pattern "),
+                        ("%%", "ke aakhir se sabse lamba "
+                               "milta hissa hatao, "
+                               "pattern "),
+                        ("%", "ke aakhir se chhota milta "
+                              "hissa hatao, pattern ")):
+                    if rest.startswith(op):
+                        return (base + " " + phrase
+                                + _param_word(
+                                    rest[len(op):],
+                                    pattern=True))
+                transform = re.fullmatch(
+                    r"@([QEPAKakULu])", rest)
+                if transform:
+                    words = {
+                        "Q": "quote karke",
+                        "E": "escape samajhkar",
+                        "P": "prompt ki tarah",
+                        "A": "assignment ke roop mein",
+                        "K": "key value jodon mein",
+                        "a": "ke flags",
+                        "k": "key value alag alag",
+                        "U": "bade aksharon mein",
+                        "L": "chhote aksharon mein",
+                        "u": "ka pehla akshar bada "
+                             "karke",
+                    }
+                    return (base + " "
+                            + words[transform.group(1)])
+                return match.group(0)
+
+            # Nested ${a:-${b}} mein pehle andar wala
+            # badlega, phir bahar wala; isliye dohrao.
+            for _ in range(4):
+                new_line = re.sub(
+                    r"\$\{([^{}]+)\}", _param_repl, line)
+                if new_line == line:
+                    break
+                line = new_line
+        if brace_ctx:
+            def _brace_repl(m):
+                if _quoted_before(m.string, m.start()):
+                    return m.group(0)
+                pre, body, suf = (m.group(1), m.group(2),
+                                  m.group(3))
+                rng = re.match(
+                    r"(-?[\w$]+)\.\.(-?[\w$]+)"
+                    r"(?:\.\.(-?\d+))?$", body)
+                if rng:
+                    core = ("brace expansion "
+                            + rng.group(1) + " se "
+                            + rng.group(2) + " tak")
+                    if rng.group(3):
+                        core += (" har " + rng.group(3)
+                                 + " par")
+                elif "," in body and all(
+                        body.split(",")):
+                    parts = [
+                        p.replace("/", " slash ")
+                         .replace(".", " dot ")
+                        for p in body.split(",")]
+                    core = ("brace expansion "
+                            + ", ".join(parts))
+                else:
+                    return m.group(0)
+                if pre.endswith("/"):
+                    out = (pre[:-1].replace("/", " slash ")
+                           + " slash " + core)
+                elif pre.endswith("."):
+                    out = pre[:-1] + " dot " + core
+                elif pre:
+                    out = (pre.replace("/", " slash ")
+                           + " " + core)
+                else:
+                    out = core
+                if suf.startswith("."):
+                    out += " dot " + suf[1:]
+                elif suf.startswith(("&", "|")):
+                    out += " " + suf
+                elif suf.startswith("/"):
+                    out += " slash" + (
+                        " " + suf[1:] if suf[1:] else "")
+                elif suf and (suf[0].isalnum()
+                              or suf[0] == "_"):
+                    out += " " + suf
+                elif suf:
+                    out += suf
+                if m.string[m.end():].startswith("{"):
+                    out += " "
+                return out
+            line = re.sub(
+                r"([^\s\"'{}]*)\{([^{}\s]+)\}"
+                r"([^\s\"'{}]*)", _brace_repl, line)
+        if home_ctx:
+            def _home_repl(m):
+                if _quoted_before(m.string, m.start()):
+                    return m.group(0)
+                user, path = m.group(1), m.group(2)
+                base = (user + " ke home" if user
+                        else "home")
+                if not path:
+                    return base
+                if path == "/":
+                    return base + " slash"
+                words = (path[1:].replace("/", " slash ")
+                         .replace(".", " dot "))
+                return base + " slash " + words.strip()
+            line = re.sub(
+                r"(?<![\w\"'\\])~([A-Za-z_]\w*)?"
+                r"(/[^\s;|&):,\"']*)?", _home_repl, line)
+        if assign_start or (start and start.group(1)
+                            == "export"):
+            line = re.sub(r":(?!\//)(?=\$|/|home\b)",
+                          " colon ", line)
+        if test_ctx or arith_ctx or for_ctx or ctrl_ctx:
+            line = re.sub(r";\s*(then|do|else|elif)\b",
+                          r", \1", line)
+            line = re.sub(r";\s*(fi|done)\b", r", \1",
+                          line)
+        if subst_ctx:
+            prev = None
+            while prev != line:
+                prev = line
+                line = re.sub(
+                    r"\$\(\s*((?:sudo\s+)?(?:(?:" + _cmd_alt
+                    + r")\b|\./[\w./-]+)[^()]*?)\)",
+                    r"\1 command ka output", line)
+            line = re.sub(
+                r"`((?:sudo\s+)?(?:(?:" + _cmd_alt
+                + r")\b|\./[\w./-]+)[^`]*)`",
+                r"\1 command ka output", line)
+        if var_ctx:
+            line = re.sub(r"\$\?",
+                          "pichli command ka status", line)
+            line = re.sub(r"\$\$",
+                          "current process ID", line)
+            line = re.sub(r"\$!",
+                          "background process ID", line)
+            line = re.sub(r"\$-", "current shell ke flags",
+                          line)
+            line = re.sub(r"\$#", "argument ki ginti", line)
+            line = re.sub(r"\$[@*]", "saare argument", line)
+            line = re.sub(r"\$0(?!\d)", "script ka naam",
+                          line)
+            line = re.sub(r"\$([1-9])(?!\d)",
+                          r"argument \1", line)
+            line = re.sub(r"\$\{([A-Za-z_]\w*)\}",
+                          r"\1 variable", line)
+            line = re.sub(r"\$([A-Za-z_]\w*)",
+                          r"\1 variable", line)
+        if job_ctx:
+            line = re.sub(r"%(\d+)\b", r"job \1", line)
+        if pipe_ctx:
+            prev = None
+            while prev != line:
+                prev = line
+                line = re.sub(
+                    r"\s*\|&\s*(?=(?:sudo\s+)?(?:"
+                    + _cmd_alt + r")\b)",
+                    " pipe error samet ", line)
+                line = re.sub(
+                    r"\s*\|\s*(?=(?:sudo\s+)?(?:"
+                    + _cmd_alt + r")\b)",
+                    " pipe ", line)
+        if redirect_ctx or pipe_ctx:
+            line = re.sub(r"\s*2>&1\b",
+                          " error output bhi normal "
+                          "output mein", line)
+            line = re.sub(r"\s*1>&2\b|\s*>&2\b",
+                          " output error mein", line)
+            line = re.sub(r"\s*&>>\s*",
+                          " saara output append redirect ",
+                          line)
+            line = re.sub(r"\s*&>\s*",
+                          " saara output redirect ", line)
+            line = re.sub(r"\s*2>>\s*",
+                          " error append redirect ", line)
+            line = re.sub(r"\s*2>\s*",
+                          " error redirect ", line)
+            line = re.sub(r"\s*>>\s*",
+                          " append redirect ", line)
+            line = re.sub(r"\s*<<<\s*",
+                          " herestring input ", line)
+            line = re.sub(r"\s*<<\s*'?(\w+)'?",
+                          r" heredoc \1", line)
+            line = re.sub(r"\s*>\s*",
+                          " output redirect ", line)
+            line = re.sub(r"\s*<\s*",
+                          " input redirect ", line)
+        if chain_ctx:
+            prev = None
+            while prev != line:
+                prev = line
+                line = re.sub(
+                    r"\s*&&\s*(?=(?:sudo\s+)?(?:(?:"
+                    + _cmd_alt + r")\b|\./[\w./-]+))",
+                    ", safal ho to phir ", line)
+                line = re.sub(
+                    r"\s*\|\|\s*(?=(?:sudo\s+)?(?:(?:"
+                    + _cmd_alt + r")\b|\./[\w./-]+))",
+                    ", fail ho to phir ", line)
+                line = re.sub(
+                    r"\s*;\s*(?=(?:sudo\s+)?(?:(?:"
+                    + _cmd_alt + r")\b|\./[\w./-]+))",
+                    "; phir ", line)
+        if bg_ctx:
+            line = re.sub(
+                r"\s*(?<![&>])&(?![&>])\s*;?\s*"
+                r"(?=(?:sudo\s+)?(?:(?:" + _cmd_alt
+                + r")\b|\./[\w./-]+))",
+                " background mein, phir ", line)
+            line = re.sub(r"\s*(?<![&>])&(?![&>])\s*$",
+                          " background mein chalao", line)
+        if glob_ctx or subst_ctx:
+            line = re.sub(r"(?<=[\s/])\*(?=[.\s]|$)",
+                          "star", line)
+        return line
+
+    text = "\n".join(_shell_line(ln)
+                     for ln in text.split("\n"))
     _sym_name = {"&": "ampersand", "|": "pipe", "^": "caret"}
     text = re.sub(r"\b(ampersand|pipe|caret)\s+([&|^])"
                   r"(\s+(?:symbol|chinh))?\b",
@@ -2681,7 +4849,12 @@ def _clean_for_speech(text):
     # Mumbai aur f(x) -> y mapping "se" hi rahe. **kwargs sirf
     # ( ya , ke baad wala pakdo aur band ** wala bold roop
     # (**important**) na phanse; 2 ** 10 power vaise hi rahe.
-    text = re.sub(r"\)\s*->\s*([A-Za-z_][\w\[\], ]*?)\s*:(?=\s|$)",
+    # Union return `-> dict | None:` aur ellipsis wala
+    # `-> tuple[int, ...]:` is charset se bahar tha, isliye
+    # "se dict ya None:" bolta tha. | aur . bhi chalega;
+    # colon ki shart vaise hi hai, mapping nahi phansta.
+    text = re.sub(r"\)\s*->\s*([A-Za-z_][\w\[\], |.'\"]*?)"
+                  r"\s*:(?=\s|$)",
                   r") returns \1:", text)
     text = re.sub(r"([(,\[]\s*)\*\*([A-Za-z_]\w*)(?!\w*\*\*)",
                   r"\1double star \2", text)
@@ -7401,6 +9574,29 @@ def _clean_for_speech(text):
     text = re.sub(r"\b([A-Za-z_]\w*(?: \d+)?): ([A-Z]\w*(?: [A-Z]\w*)?)"
                   r"(?=$|,|\)| [^A-Za-z])",
                   _annot_repl, text)
+    # `x: Optional of int = None` / `callback: Callable of
+    # int, str, returns bool` mein colon bachta tha, kyunki
+    # upar wala niyam "of" wala type nahi pakadta. "of"
+    # wala roop code ka pakka sanket hai; Note:/Result:
+    # prose head _annot_repl se bachega.
+    text = re.sub(r"\b([A-Za-z_]\w*): ((?:[A-Z]\w*|list|dict|"
+                  r"tuple|set|frozenset|deque|defaultdict)"
+                  r" of [\w]+)",
+                  _annot_repl, text)
+    # Return annotation wala def bracket/colon samet
+    # bachta tha: def fetch(url type str) returns dict ya
+    # None: — aam def niyam colon seedha ) ke baad maangta
+    # hai. Args ko "of" aur aakhri colon ko comma bolo;
+    # khaali args par "of" nahi.
+    def _def_returns_repl(match):
+        head = match.group(1) + " " + match.group(2)
+        args = match.group(3).strip().strip("'\"")
+        if args:
+            head += " of " + args
+        return head + " returns " + match.group(4).strip() + ","
+    text = re.sub(r"\b((?:async )?def) ([A-Za-z_]\w*)"
+                  r"\(([^()]{0,120})\) returns ([^:\n]{1,80}):",
+                  _def_returns_repl, text)
     text = re.sub(r"\btype (list|dict|tuple|set) index ",
                   r"type \1 of ", text)
     # Default/star argument wala def bracket samet bachta tha:
