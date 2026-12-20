@@ -302,6 +302,681 @@ def _clean_for_speech(text):
         # n"); colon ke baad comma pause ke liye rakho.
         inner = re.sub(r":\s+(backslash )", r":, \1", inner)
         return quote + inner + quote
+    # CSS rule vaise ka vaisa bachta tha: .btn:hover
+    # { color: #D32F2F; } ".btn:hover dictionary color
+    # colon hash D, 3, 2, F..." bolta tha (brace ko
+    # dictionary, hex rang akshar-akshar, ::before ko
+    # scope). Ab sirf pakka CSS roop pakdo: selector
+    # ke baad { } aur andar jaane-maani CSS property
+    # wali declaration (prop: value;) ho tabhi badlo.
+    # JS function, Python dict/set, if-block mein aisi
+    # property nahi hoti, isliye woh nahi phanste.
+    # Selector mein .class, #id, :hover, ::before,
+    # [type='text'], > + ~ aur descendant ko shabdon
+    # mein bolo; value mein hex rang, var(), calc(),
+    # rgb(), gradient, !important aur vh/fr jaise
+    # unit saaf bolo. @media/@keyframes/@supports ka
+    # bahari brace bhi shabdon mein.
+    _css_props = {
+        "color", "background", "background-color",
+        "background-image", "background-size",
+        "background-position", "background-repeat",
+        "font", "font-family", "font-size", "font-weight",
+        "font-style", "line-height", "letter-spacing",
+        "text-align", "text-decoration", "text-transform",
+        "text-shadow", "text-indent", "word-spacing",
+        "white-space", "vertical-align", "direction",
+        "margin", "margin-top", "margin-bottom",
+        "margin-left", "margin-right", "padding",
+        "padding-top", "padding-bottom", "padding-left",
+        "padding-right", "border", "border-top",
+        "border-bottom", "border-left", "border-right",
+        "border-radius", "border-color", "border-width",
+        "border-style", "outline", "box-shadow",
+        "box-sizing", "width", "height", "min-width",
+        "max-width", "min-height", "max-height", "display",
+        "position", "top", "bottom", "left", "right",
+        "z-index", "float", "clear", "overflow",
+        "overflow-x", "overflow-y", "visibility",
+        "opacity", "cursor", "content", "flex",
+        "flex-direction", "flex-wrap", "flex-grow",
+        "flex-shrink", "flex-basis", "justify-content",
+        "align-items", "align-content", "align-self",
+        "order", "gap", "row-gap", "column-gap", "grid",
+        "grid-template-columns", "grid-template-rows",
+        "grid-column", "grid-row", "grid-area",
+        "grid-gap", "place-items", "list-style",
+        "list-style-type", "object-fit", "object-position",
+        "transform", "transform-origin", "transition",
+        "transition-property", "transition-duration",
+        "animation", "animation-name",
+        "animation-duration", "filter", "backdrop-filter",
+        "pointer-events", "user-select", "resize",
+        "scroll-behavior", "aspect-ratio", "inset",
+        "src", "unicode-range", "font-display",
+        "border-collapse", "border-spacing",
+        "table-layout", "caption-side", "empty-cells",
+        "quotes", "counter-reset", "counter-increment",
+        "page-break-before", "page-break-after",
+        "word-break", "word-wrap", "overflow-wrap",
+        "text-overflow", "line-clamp", "clip-path",
+        "mask", "mix-blend-mode", "isolation",
+        "will-change", "touch-action", "appearance",
+        "accent-color", "caret-color", "fill", "stroke",
+    }
+
+    def _css_value(value):
+        value = value.strip()
+        if value in ("''", '""'):
+            return "khaali"
+        suffix = ""
+        if value.endswith("!important"):
+            value = value[:-10].strip()
+            suffix = ", sabse important"
+        # Hex rang: #D32F2F -> hex color d 3 2 f 2 f
+        # (bada F akele "farad" ban jata tha).
+        value = re.sub(
+            r"#([0-9A-Fa-f]{3,8})\b",
+            lambda m: "hex color " + " ".join(
+                m.group(1).lower()), value)
+        # var(--main-color) / var(--x, red)
+        def _var_repl(m):
+            name = m.group(1).replace("-", " ").strip()
+            out = name + " variable"
+            if m.group(2):
+                out += ", na mile to " + _css_value(
+                    m.group(2))
+            return out
+        value = re.sub(
+            r"var\(\s*--([\w-]+)\s*(?:,([^)]*))?\)",
+            _var_repl, value)
+        # url('photo.jpg') -> url photo.jpg
+        value = re.sub(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)",
+                       r"url \1", value)
+        # calc(100% - 20px): chinh shabdon mein.
+        def _calc_repl(m):
+            expr = m.group(1)
+            expr = re.sub(r"\s*-\s*", " minus ", expr)
+            expr = re.sub(r"\s*\+\s*", " plus ", expr)
+            expr = re.sub(r"\s*\*\s*", " guna ", expr)
+            expr = re.sub(r"\s*/\s*", " bhaag ", expr)
+            return "calc, " + expr.strip()
+        value = re.sub(r"calc\(([^()]*)\)", _calc_repl, value)
+        # rgb()/rgba()/hsl()/hsla(): akshar alag-alag.
+        value = re.sub(
+            r"\b(rgba?|hsla?)\(([^()]*)\)",
+            lambda m: " ".join(m.group(1)) + " "
+            + m.group(2).replace("/", ", alpha "),
+            value)
+        # Baaki function: linear-gradient(to right, red),
+        # rotate(0deg), translateX(-50%), repeat(3, 1fr).
+        def _func_repl(m):
+            name = m.group(1)
+            name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+            name = name.replace("-", " ")
+            args = m.group(2).strip()
+            args = re.sub(r"(?<=\s)-(?=\d)", "minus ", args)
+            if args.startswith("-"):
+                args = "minus " + args[1:]
+            return name + " " + args
+        for _ in range(3):
+            new = re.sub(r"\b([A-Za-z][\w-]*)\(([^()]*)\)",
+                         _func_repl, value)
+            if new == value:
+                break
+            value = new
+        # Quote hatao, hyphen wala shabd alag karo
+        # (sans-serif, border-box, space-between).
+        value = value.replace("'", "").replace('"', "")
+        value = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ",
+                       value)
+        # vh/vw/fr/ms unit akshar mein saaf sunai dein.
+        value = re.sub(
+            r"(\d)(vmin|vmax|vh|vw|fr|ms)\b",
+            lambda m: m.group(1) + " " + " ".join(
+                m.group(2)), value)
+        value = re.sub(r"(?<=\s)-(?=\d)", "minus ", value)
+        if value.startswith("-"):
+            value = "minus " + value[1:]
+        value = value.replace("%", " percent")
+        value = value.replace("/", " slash ")
+        return re.sub(r"\s+", " ", value).strip() + suffix
+
+    _html_tags = {
+        "html", "body", "head", "div", "span", "p", "a",
+        "ul", "ol", "li", "table", "thead", "tbody", "tr",
+        "td", "th", "form", "input", "button", "select",
+        "option", "textarea", "label", "img", "video",
+        "audio", "canvas", "svg", "nav", "header",
+        "footer", "main", "section", "article", "aside",
+        "h1", "h2", "h3", "h4", "h5", "h6", "strong", "em",
+        "small", "code", "pre", "blockquote", "figure",
+        "figcaption", "details", "summary", "dialog",
+        "fieldset", "legend", "hr", "br", "i", "b", "u",
+        "s", "sub", "sup", "mark", "time", "data",
+    }
+
+    def _css_compound(comp, allow_bare=False):
+        # Ek compound selector: div.btn#main:hover aadi.
+        # Pakka roop na ho to None (rule nahi badlega).
+        if comp == "*":
+            return "sab elements"
+        if comp == ":root":
+            return "root"
+        if comp in ("from", "to"):
+            return comp
+        if re.fullmatch(r"\d+%", comp):
+            return comp
+        pieces = []
+        rest = comp
+        m = re.match(r"([a-zA-Z][\w-]*)", rest)
+        if m:
+            # Akela ajnabee shabd (CSS mein .btn wala
+            # "mein") element nahi hai; jaana-maana tag,
+            # class/id ke saath wala naam, ya poora
+            # selector akela ho tabhi element maano.
+            if m.group(1).lower() not in _html_tags \
+                    and not allow_bare \
+                    and m.end() == len(rest):
+                return None
+            pieces.append(m.group(1))
+            rest = rest[m.end():]
+        pseudo_par = {
+            "hover": "hover par", "focus": "focus par",
+            "active": "active hone par",
+            "visited": "visited link par",
+            "disabled": "disabled hone par",
+            "enabled": "enabled hone par",
+            "checked": "checked hone par",
+            "first-child": "pehla child",
+            "last-child": "aakhri child",
+            "first-of-type": "apni type ka pehla",
+            "last-of-type": "apni type ka aakhri",
+            "only-child": "akela child",
+            "empty": "khaali hone par",
+            "required": "required hone par",
+            "root": "root",
+        }
+        pseudo_elem = {
+            "before": "ke pehle wala hissa",
+            "after": "ke baad wala hissa",
+            "placeholder": "placeholder",
+            "first-line": "pehli line",
+            "first-letter": "pehla akshar",
+            "selection": "select kiya hua hissa",
+            "marker": "marker",
+        }
+        while rest:
+            m = re.match(r"\.([\w-]+)", rest)
+            if m:
+                pieces.append(m.group(1) + " class")
+                rest = rest[m.end():]
+                continue
+            m = re.match(r"#([\w-]+)", rest)
+            if m:
+                pieces.append(m.group(1) + " id")
+                rest = rest[m.end():]
+                continue
+            m = re.match(r"::([a-z-]+)", rest)
+            if m:
+                pieces.append(pseudo_elem.get(
+                    m.group(1),
+                    m.group(1).replace("-", " ")))
+                rest = rest[m.end():]
+                continue
+            m = re.match(r":([a-z-]+)(?:\(([^)]*)\))?", rest)
+            if m:
+                name, arg = m.group(1), m.group(2)
+                if name in ("nth-child", "nth-of-type") \
+                        and arg:
+                    arg = arg.strip()
+                    if arg == "odd":
+                        pieces.append("odd number wala child")
+                    elif arg == "even":
+                        pieces.append("even number wala child")
+                    elif arg.isdigit():
+                        pieces.append(arg + "va child")
+                    else:
+                        pieces.append(
+                            arg.replace("+", " plus ")
+                               .replace("-", " minus ")
+                            + " wala child")
+                elif name in ("not", "is", "where",
+                              "has") and arg:
+                    inner = _css_selector(arg.strip())
+                    if inner is None:
+                        return None
+                    label = {"not": "ke alawa",
+                             "is": "mein se",
+                             "where": "mein se",
+                             "has": "jiske andar"}[name]
+                    pieces.append(label + " " + inner)
+                elif name in pseudo_par:
+                    pieces.append(pseudo_par[name])
+                else:
+                    pieces.append(
+                        name.replace("-", " ") + " par")
+                rest = rest[m.end():]
+                continue
+            m = re.match(
+                r"\[([\w-]+)(?:([~|^$*]?=)"
+                r"['\"]?([^'\]\"]+)['\"]?)?\]", rest)
+            if m:
+                attr, op, val = m.groups()
+                if not op:
+                    pieces.append(attr + " wala")
+                else:
+                    how = {"=": "value " + val + " wala",
+                           "^=": val + " se shuru wala",
+                           "$=": val + " par khatm wala",
+                           "*=": "mein " + val + " wala",
+                           "~=": "shabdon mein " + val
+                                 + " wala",
+                           "|=": val + " ya " + val
+                                 + " dash wala"}[op]
+                    pieces.append(attr + " " + how)
+                rest = rest[m.end():]
+                continue
+            return None
+        if not pieces:
+            return None
+        return " ".join(pieces)
+
+    def _css_selector(selector):
+        selector = selector.strip()
+        if not selector or len(selector) > 140:
+            return None
+        if selector.startswith("@"):
+            name = selector[1:].split()[0]
+            return name.replace("-", " ")
+        groups = []
+        for group in selector.split(","):
+            group = group.strip()
+            if not group:
+                return None
+            # Combinator aur descendant alag karo; bracket
+            # ke andar ke space se mat todo.
+            tokens = re.split(
+                r"\s*([>+~])\s*|\s+(?![^\[]*\])", group)
+            parts = []
+            pending = None
+            for tok in tokens:
+                if tok is None:
+                    if pending is None and parts:
+                        pending = "ke andar"
+                    continue
+                if tok in (">", "+", "~"):
+                    pending = {">": "ke seedhe andar",
+                               "+": "ke turant baad wala",
+                               "~": "ke baad wala"}[tok]
+                    continue
+                spoken = _css_compound(
+                    tok, allow_bare=(
+                        len(selector.split(",")) == 1
+                        and len(tokens) == 1))
+                if spoken is None:
+                    return None
+                if parts and pending:
+                    parts.append(pending)
+                elif parts:
+                    parts.append("ke andar")
+                parts.append(spoken)
+                pending = None
+            if not parts or len(parts) > 13:
+                return None
+            groups.append(" ".join(parts))
+        return " aur ".join(groups)
+
+    def _css_rule_repl(match):
+        selector, body = match.group(1), match.group(2)
+        # Selector se pehle wala aam text (line ki
+        # shuruaat ya vaakya) rule ka hissa nahi hai:
+        # aakhri line/semicolon ke baad wala hissa hi
+        # selector maano, pehle wala vaise hi rakho.
+        cut = max(selector.rfind("\n"),
+                  selector.rfind(";"))
+        prefix = ""
+        if cut >= 0:
+            prefix = selector[:cut + 1]
+            selector = selector[cut + 1:]
+        decls = []
+        for chunk in body.split(";"):
+            chunk = chunk.strip()
+            if not chunk:
+                continue
+            if ":" not in chunk:
+                return match.group(0)
+            prop, _, val = chunk.partition(":")
+            prop = prop.strip().lower()
+            if prop.startswith("--"):
+                if not re.fullmatch(r"--[\w-]+", prop):
+                    return match.group(0)
+                spoken_prop = (prop[2:].replace("-", " ")
+                               + " variable")
+            elif prop in _css_props:
+                spoken_prop = prop.replace("-", " ")
+            else:
+                return match.group(0)
+            if not val.strip():
+                return match.group(0)
+            decls.append(spoken_prop + " "
+                         + _css_value(val))
+        if not decls:
+            return match.group(0)
+        spoken_sel = _css_selector(selector)
+        if spoken_sel is None:
+            # Selector se pehle prose/@media/@keyframes
+            # wala hissa chipka ho sakta hai ("media
+            # query, ... par, .nav", "CSS mein .btn"):
+            # shuru ke shabd ek-ek karke chhodkar asal
+            # selector dhoondo, chhoda hissa vaise hi
+            # aage rakho.
+            words = list(re.finditer(r"\S+", selector))
+            for i in range(1, len(words)):
+                cand = selector[words[i].start():]
+                spoken_sel = _css_selector(cand)
+                if spoken_sel is not None:
+                    prefix += selector[:words[i].start()]
+                    break
+        if spoken_sel is None:
+            return match.group(0)
+        return (prefix + spoken_sel + ", "
+                + ", ".join(decls) + " ; ")
+
+    def _css_media_repl(match):
+        cond = match.group(1).strip()
+        cond = re.sub(r"\(([\w-]+)\s*:\s*([^)]+)\)",
+                      lambda m: m.group(1).replace(
+                          "-", " ") + " " + _css_value(
+                          m.group(2)), cond)
+        cond = cond.replace(" and ", " aur ")
+        cond = re.sub(r"\s*,\s*", " ya ", cond)
+        return "media query, " + cond + " par, "
+
+    def _css_supports_repl(match):
+        cond = match.group(1).strip()
+        cond = re.sub(r"\(([\w-]+)\s*:\s*([^)]+)\)",
+                      lambda m: m.group(1).replace(
+                          "-", " ") + " " + _css_value(
+                          m.group(2)), cond)
+        return "supports, " + cond + " ho to, "
+
+    # Regex pattern vaise ka vaisa bachta tha: ^\d{10}$
+    # "power backslash d kul 10 baar dollars", \d+ "backslash
+    # d plus", [A-Z][a-z]+ mein chipka "taka se", .* mein star
+    # gayab, \bword\b mein seema gayab ho jati thi. Sirf pakka
+    # regex roop pakdo: \d \w \s \b jaise escape, ^...$ bandha
+    # pattern, class ke baad quantifier, .* , ya re.match /
+    # r'...' ke andar wala pattern. colou?r / x* jaisa kamzor
+    # roop sirf tab jab line mein regex/pattern/spelling shabd
+    # ho. Prose "2 * 3", "a+b", "price $10", "Note: color"
+    # nahi phanste.
+    def _regex_class_words(inner):
+        neg = inner.startswith("^")
+        if neg:
+            inner = inner[1:]
+        parts = []
+        i = 0
+        esc = {"d": "ank", "w": "akshar ya ank", "s": "space",
+               "D": "ank ke alawa", "W": "akshar-ank ke alawa",
+               "S": "space ke alawa", ".": "dot", "-": "dash"}
+        while i < len(inner):
+            c = inner[i]
+            if c == "\\" and i + 1 < len(inner):
+                parts.append(esc.get(inner[i + 1], inner[i + 1]))
+                i += 2
+            elif (i + 2 < len(inner) and inner[i + 1] == "-"
+                  and inner[i + 2] != "]"):
+                lo, hi = c, inner[i + 2]
+                if lo.isupper() and hi.isupper():
+                    parts.append("bade akshar %s se %s tak"
+                                 % (lo, hi))
+                elif lo.islower() and hi.islower():
+                    parts.append("chhote akshar %s se %s tak"
+                                 % (lo, hi))
+                elif lo.isdigit() and hi.isdigit():
+                    parts.append("ank %s se %s tak" % (lo, hi))
+                else:
+                    parts.append("%s se %s tak" % (lo, hi))
+                i += 3
+            else:
+                parts.append(c)
+                i += 1
+        body = " ya ".join(parts)
+        if neg:
+            return body + " ke alawa koi bhi ek akshar"
+        return body + " mein se koi ek"
+
+    def _regex_words(pat):
+        out = []
+        i = 0
+        esc = {"d": "ank", "D": "ank ke alawa koi akshar",
+               "w": "akshar ya ank",
+               "W": "akshar-ank ke alawa koi akshar",
+               "s": "space", "S": "space ke alawa koi akshar",
+               "b": "shabd ki seema", "B": "shabd ke beech",
+               ".": "dot", "\\": "backslash", "n": "nayi line",
+               "t": "tab", "r": "carriage return",
+               "A": "string ki shuruaat", "Z": "string ka aakhir"}
+        while i < len(pat):
+            c = pat[i]
+            if c == "^" and (i == 0 or pat[i - 1] in "(|"):
+                out.append("shuru se")
+                i += 1
+            elif c == "$" and (i == len(pat) - 1
+                               or pat[i + 1] in ")|"):
+                out.append("aakhir tak")
+                i += 1
+            elif c == "\\" and i + 1 < len(pat):
+                nxt = pat[i + 1]
+                if nxt.isdigit() and nxt != "0":
+                    out.append("pehle wala group %s phir se"
+                               % nxt)
+                else:
+                    out.append(esc.get(nxt, nxt))
+                i += 2
+            elif c == "[":
+                j = pat.find("]", i + 1)
+                if j == -1:
+                    out.append(c)
+                    i += 1
+                else:
+                    out.append(_regex_class_words(pat[i + 1:j]))
+                    i = j + 1
+            elif c == "(":
+                # group: andar ka hissa alag shabdon mein,
+                # | par "ya" banta hai
+                depth = 1
+                j = i + 1
+                while j < len(pat) and depth:
+                    if pat[j] == "\\":
+                        j += 1
+                    elif pat[j] == "(":
+                        depth += 1
+                    elif pat[j] == ")":
+                        depth -= 1
+                    j += 1
+                inner = pat[i + 1:j - 1]
+                named = re.match(r"\?P<(\w+)>", inner)
+                if named:
+                    inner = inner[named.end():]
+                    prefix = named.group(1) + " naam wala group, "
+                elif inner.startswith("?:"):
+                    inner = inner[2:]
+                    prefix = "group, "
+                elif inner.startswith("?="):
+                    inner = inner[2:]
+                    prefix = "aage dekh kar, "
+                elif inner.startswith("?!"):
+                    inner = inner[2:]
+                    prefix = "aage ye na ho, "
+                else:
+                    prefix = "group, "
+                alts = [a for a in inner.split("|")]
+                out.append(prefix + " ya ".join(
+                    _regex_words(a) for a in alts))
+                i = j
+            elif c == ".":
+                out.append("koi bhi ek akshar")
+                i += 1
+            elif c in "+*?":
+                q = {"+": "ek ya zyada baar",
+                     "*": "zero ya zyada baar",
+                     "?": "ho ya na ho"}[c]
+                if out:
+                    out[-1] = out[-1] + ", " + q
+                else:
+                    out.append(q)
+                i += 1
+                if i < len(pat) and pat[i] == "?":
+                    i += 1  # lazy chinh, matlab wahi
+            elif c == "{":
+                m = re.match(r"\{(\d+)(?:,(\d*))?\}", pat[i:])
+                if not m:
+                    out.append(c)
+                    i += 1
+                else:
+                    if m.group(2) is None:
+                        q = "kul %s baar" % m.group(1)
+                    elif m.group(2) == "":
+                        q = "kam se kam %s baar" % m.group(1)
+                    else:
+                        q = "%s se %s baar" % (m.group(1),
+                                               m.group(2))
+                    if out:
+                        out[-1] = out[-1] + ", " + q
+                    else:
+                        out.append(q)
+                    i += m.end()
+                    if i < len(pat) and pat[i] == "?":
+                        i += 1
+            elif c == "|":
+                out.append("ya")
+                i += 1
+            else:
+                # chipke akshar ek shabd ki tarah rakho
+                j = i
+                while j < len(pat) and pat[j] not in \
+                        "\\[](){}+*?|^$.":
+                    j += 1
+                if j == i:
+                    out.append(c)
+                    i += 1
+                else:
+                    # aakhri akshar par quantifier lage to use
+                    # alag rakho: colou?r -> colo, u ho ya na ho
+                    word = pat[i:j]
+                    if (j < len(pat) and pat[j] in "+*?{"
+                            and len(word) > 1):
+                        out.append(word[:-1])
+                        out.append(word[-1])
+                    else:
+                        out.append(word)
+                    i = j
+        return ", ".join(p for p in out if p)
+
+    _regex_strong = re.compile(
+        r"\\[dDwWsSbB.]|\^\S+\$|\[[^\]]+\][+*?{]|\.\*"
+        r"|\[[A-Za-z0-9]-[A-Za-z0-9]\]")
+
+    def _regex_token_repl(match):
+        tok = match.group(0)
+        # chipki viram-chinh aakhir se hata kar wapas lagao
+        trail = ""
+        while tok and tok[-1] in ",;:)" and \
+                tok.count("(") < tok.count(")"):
+            trail = tok[-1] + trail
+            tok = tok[:-1]
+        if tok.endswith((".", ",")) and not tok.endswith(".*"):
+            trail = tok[-1] + trail
+            tok = tok[:-1]
+        if not _regex_strong.search(tok):
+            return match.group(0)
+        return _regex_words(tok) + trail
+
+    # re.match(r'...') / pattern = r'...' ke andar wala
+    # pattern pehle shabdon mein, taaki raw string wala
+    # niyam use "raw string power backslash" na banaye.
+    def _regex_raw_repl(match):
+        inner = match.group(2)
+        if not _regex_strong.search(inner):
+            return match.group(0)
+        return "regex pattern, " + _regex_words(inner)
+
+    # URL/host:port sabse pehle shabdon mein: baad wale niyam
+    # query ke & ko "bitwise and" (url = 'https://...?q=x&lang=hi'
+    # mein), IP:port ke : ko "anupaat" aur /admin ko "by admin"
+    # bana dete the, localhost:3000 ka colon chupchaap gayab
+    # hota tha. Sirf pakka roop: scheme wala URL, ya
+    # localhost/IP/domain ke saath :port. Aam ratio 3:2, samay
+    # 12:30, chapter 3: aur bina port wala localhost nahi
+    # phanste; email purane niyam par hi rehta hai.
+    def _url_words(match):
+        token = match.group(0)
+        trail = ""
+        while token and token[-1] in ".,;:!?)]":
+            trail = token[-1] + trail
+            token = token[:-1]
+        token = re.sub(r"^https?://", "", token, flags=re.I)
+        token = re.sub(r":(\d{2,5})(?=/|$|[?#])",
+                       r" port \1 ", token)
+        token = token.replace("?", " question mark ")
+        token = token.replace("&", " and ")
+        token = token.replace("=", " barabar ")
+        token = token.replace("+", " plus ")
+        token = token.replace("#", " hash ")
+        token = token.replace("%", " percent ")
+        token = token.replace("~", " tilde ")
+        token = token.replace("-", " dash ")
+        token = token.replace("_", " underscore ")
+        token = token.replace(".", " dot ")
+        token = token.replace("/", " slash ")
+        token = re.sub(r"\s+", " ", token).strip()
+        return token + trail
+    text = re.sub(r"https?://[^\s'\"<>()\[\]{}]+",
+                  _url_words, text, flags=re.I)
+    text = re.sub(
+        r"(?<![\w@.-])(?:localhost|(?:\d{1,3}\.){3}\d{1,3}|"
+        r"(?:[A-Za-z0-9-]+\.)+(?:com|in|org|net|io|dev|app|"
+        r"edu|gov|co|me|info|xyz|online|site|tech|ai))"
+        r":\d{2,5}(?:/[^\s'\"<>()\[\]{}]*)?",
+        _url_words, text, flags=re.I)
+    text = re.sub(r"(?<![\w'\"])r(['\"])((?:(?!\1).){1,120}?)\1",
+                  _regex_raw_repl, text, flags=re.I)
+    text = re.sub(
+        r"\b(?:re\.(?:match|search|fullmatch|findall|finditer"
+        r"|sub|split|compile))\s*\(\s*(['\"])"
+        r"((?:(?!\1).){1,120}?)\1",
+        lambda m: m.group(0).split("(")[0] + "(regex pattern, "
+        + _regex_words(m.group(2)), text)
+    # bina quote wala pattern: space se alag token jisme
+    # pakka regex chinh ho
+    text = re.sub(r"(?<!\S)\S*(?:\\[dDwWsSbB.]|\.\*"
+                  r"|\[[^\]\s]+\][+*?{])\S*",
+                  _regex_token_repl, text)
+    text = re.sub(r"(?<!\S)\^\S+\$(?!\S)",
+                  _regex_token_repl, text)
+    # kamzor roop colou?r / x* sirf regex-sandarbh wali
+    # line mein
+    def _regex_weak_line(line):
+        if not re.search(r"\b(regex|pattern|spelling)\b",
+                         line, re.I):
+            return line
+        return re.sub(r"(?<!\S)[A-Za-z]+[?*](?!\S)|"
+                      r"(?<!\S)[A-Za-z]*[A-Za-z][?*][A-Za-z]+"
+                      r"(?!\S)",
+                      lambda m: _regex_words(m.group(0)), line)
+    text = "\n".join(_regex_weak_line(ln)
+                     for ln in text.split("\n"))
+
+    text = re.sub(r"@media\s+([^{]+)\{", _css_media_repl,
+                  text)
+    text = re.sub(r"@supports\s+([^{]+)\{",
+                  _css_supports_repl, text)
+    text = re.sub(r"@keyframes\s+([\w-]+)\s*\{",
+                  r"keyframes \1, ", text)
+    text = re.sub(r"([^{}]+)\{([^{}]*)\}", _css_rule_repl,
+                  text)
     text = re.sub(
         r"(['\"])((?:\\.|(?!\1)[^\\\n]){0,200}?)\1",
         _quoted_escape_words, text)
@@ -312,6 +987,16 @@ def _clean_for_speech(text):
     # bytes ,c"). Isliye prefix ke peeche shabd-akshar ya
     # quote dono mana hain; asli f"..."/b"..." ke peeche
     # space, bracket, barabar ya comma hota hai.
+    # f''(x) / f'''(x) ganit ka double/triple prime hai,
+    # khaali f-string nahi: bracket se pehle wala f'' pehle
+    # shabdon mein badlo, warna neeche wala f-string niyam
+    # use "f-string of x" bana deta tha. Bina bracket wala
+    # f'' (x = f'', print(f'')) code wala khaali f-string
+    # hi raha, f'Hello {name}' bhi nahi phansta.
+    text = re.sub(r"(?<![\w'\"])f('''|'')(?=\s*\()",
+                  lambda m: "f " + ("triple prime"
+                  if m.group(1) == "'''" else "double prime")
+                  + " ", text)
     text = re.sub(r"(?<![\w'\"])f(['\"])"
                   r"((?:(?!\1).){0,120}?)\1",
                   _fstring_repl, text)
@@ -4425,10 +5110,16 @@ def _clean_for_speech(text):
         if prefix:
             return prefix + " " + inner
         return "dictionary " + inner
+    # Compact JSON/object {"name":"Ankit","age":21} aur
+    # {debug:false} mein colon ke baad space nahi hota,
+    # isliye quoted/naam wali key par space lazmi mat
+    # rakho; ank wali key {3:2} ratio aur {12:30} samay
+    # hi rahe, isliye unpar space wali shart barkarar.
     _pair = (r"(?:double star [A-Za-z_]\w*"
+             r"|(?:(?:'[^']+'|\"[^\"]+\"|[A-Za-z_]\w*)"
+             r"\s*:\s*"
              r"|(?:tuple [^:,{}]+(?:\s*,\s*[^:,{}]+?)+"
-             r"|'[^']+'|\"[^\"]+\"|[A-Za-z_]\w*|\d+)"
-             r"\s*:\s+"
+             r"|\d+)\s*:\s+)"
              r"(?:\([^,{}()]+(?:\s*,\s*[^,{}()]+?)*\s*,?\s*\)"
              r"|tuple [^,{}]+(?:\s*,\s*[^,{}]+?)+"
              r"|dictionary [^,{}]+(?:\s*,\s*[^,{}]+?)+"
@@ -4447,6 +5138,10 @@ def _clean_for_speech(text):
     # (dictionary/colon gayab, quote bacha). Khaali brace ko
     # dict chakkar se pehle "empty set" karo; dict/dictionary
     # shabd ke baad wala {} "empty dictionary" hi rahe.
+    # JSON/object sandarbh mein {} empty set nahi,
+    # empty dictionary/object hai.
+    text = re.sub(r"\b(JSON|object)(\s+hai)?\s*\{\s*\}",
+                  r"\1 empty dictionary", text, flags=re.I)
     text = re.sub(r"(?<!dict )(?<!dictionary )\{\s*\}",
                   "empty set", text)
     for _ in range(5):
@@ -5393,7 +6088,14 @@ def _clean_for_speech(text):
                   r"\1 C \2", text)
     text = re.sub(r"\bP\(\s*(n|N|\d+)\s*,\s*(r|k|R|K|\d+)\s*\)",
                   r"\1 P \2", text)
-    text = re.sub(r"\b(n|N|\d+)([CP])(r|k|R|K|\d+)\b", r"\1 \2 \3", text)
+    # Class/Section/bus/room/train ke baad wala 10C2/5C2
+    # kaksha/route ka naam hai, combination nahi; use vaise
+    # hi chhodo (coulomb bhi nahi banta, C ke baad ank hai).
+    text = re.sub(r"(?<!Class )(?<!class )(?<!Section )"
+                  r"(?<!section )(?<!bus )(?<!Bus )"
+                  r"(?<!room )(?<!Room )(?<!train )"
+                  r"(?<!Train )\b(n|N|\d+)([CP])"
+                  r"(r|k|R|K|\d+)\b", r"\1 \2 \3", text)
     text = re.sub(r"\(\s*([\w\s+\-*/^]{1,30}?)\)!",
                   lambda m: "(%s) factorial" % m.group(1)
                   if re.search(r"\d|[+\-*/^]", m.group(1))
@@ -5526,6 +6228,16 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<=[\w)\]]) \?\? (?=[\w(\[\"'])",
                   " nullish coalescing ", text)
     text = re.sub(r"(?<![\w~])~(?=[A-Za-z(])", "bitwise not ", text)
+    # log10(100) / log_10(100) / log_{10}(100) mein bracket
+    # bachta tha ("log base 10(100)"); ank wale base par
+    # bracket ko "of" bolo, jaise log_a(x) pehle se bolta hai.
+    text = re.sub(r"\blog base ([A-Za-z0-9]+)\s*"
+                  r"\(([^()]{1,40})\)",
+                  r"log base \1 of \2", text, flags=re.I)
+    text = re.sub(r"\blog_(\d+)\s*\(([^()]{1,40})\)",
+                  r"log base \1 of \2", text, flags=re.I)
+    text = re.sub(r"\blog\s*(2|10)\s*\(([^()]{1,40})\)",
+                  r"log base \1 of \2", text, flags=re.I)
     text = re.sub(r"\blog_(\d+)\b", r"log base \1", text, flags=re.I)
     text = re.sub(r"\blog\s*(2|10)\b", r"log base \1", text, flags=re.I)
     # Function ke bracket professor na bole: sqrt(16) "square root
@@ -8511,6 +9223,29 @@ def _clean_for_speech(text):
                        ("g", "gram"), ("t", "tonne"),
                        ("m", "metre"), ("s", "second")):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
+    # Bachi ikaiyaan: 5 C "5 C" (coulomb gayab), 2h/5 h hour
+    # nahi, 5 wk, 10 kohm/Mohm, 100 vh/vw, 12 pt vaise ke vaise
+    # bachte the. C sirf ank ke baad coulomb hai; tapman wala
+    # sandarbh (25 C tapman) degree Celsius, aur Class/Section
+    # 5 C wala section-akshar nahi phansta.
+    text = re.sub(r"(\d)\s*C\b(?=\s+(?:tapman|temperature|"
+                  r"garmi|thand)\b)",
+                  r"\1 degree Celsius", text, flags=re.I)
+    text = re.sub(r"((?:tapman|temperature)\s+\d+)\s*C\b",
+                  r"\1 degree Celsius", text, flags=re.I)
+    # C ke baad space+ank ho to woh combination hai
+    # (5C2 upar "5 C 2" ban chuka hai), coulomb nahi;
+    # bina ank wala 5 C / charge 5C coulomb hi raha.
+    text = re.sub(r"(?<!Class )(?<!class )(?<!Section )"
+                  r"(?<!section )(\d)\s*C\b(?!\s+\d)",
+                  r"\1 coulomb", text)
+    for abbr, word in (("kohm", "kilo ohm"), ("Mohm", "mega ohm"),
+                       ("wk", "weeks"), ("vh", "viewport height"),
+                       ("vw", "viewport width"),
+                       ("vmin", "viewport minimum"),
+                       ("vmax", "viewport maximum"),
+                       ("pt", "point"), ("h", "hour")):
+        text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # km/h aur m/s mein slash pehle "by" ban chuka hai; raftaar ko
     # "per hour/per second" bolo, "by h/by s" nahi. Shabd-seema
     # zaroori hai: bina uske km/hr "hourr" aur m/sec "secondec"
@@ -9507,8 +10242,53 @@ def _clean_for_speech(text):
             (r"J by kg", "joules per kilogram"),
             (r"W by m square", "watts per square metre"),
             (r"mol by litre", "moles per litre"),
-            (r"mol by L", "moles per litre")):
+            (r"mol by L", "moles per litre"),
+            # Unicode superscript wala roop (kg/m³, g/cm³,
+            # m³/s) ank wale roop se alag banta hai: kg pehle
+            # kilogram/gram ban chuka hota hai aur ³ "cube"
+            # ban jata hai, isliye "kilogram by m cube" upar
+            # wale "kg by m cube" se nahi pakda jata tha.
+            # Dot wali compound ikai (N·m, J·s, J/kg·K) mein
+            # "dot" bachta tha aur J/s, km/L, ₹50/kg mein
+            # "by" reh jata tha; sab poore shabdon mein bolo.
+            (r"newton dot m square by kg square",
+             "newton square metre per square kilogram"),
+            (r"newton square metre by kg square",
+             "newton square metre per square kilogram"),
+            (r"cubic metre by s", "cubic metres per second"),
+            (r"kilogram by m cube", "kilograms per cubic metre"),
+            (r"gram by cm cube", "grams per cubic centimetre"),
+            (r"metre cube by s", "cubic metres per second"),
+            (r"metre cube by second", "cubic metres per second"),
+            (r"joules per kilogram dot K",
+             "joules per kilogram kelvin"),
+            (r"joule by mol dot K", "joules per mole kelvin"),
+            (r"joule by g degree Celsius",
+             "joules per gram degree Celsius"),
+            (r"joule by s", "joules per second"),
+            (r"joule dot s", "joule second"),
+            (r"newton dot m", "newton metre"),
+            (r"kilometre by L", "kilometres per litre"),
+            (r"rupees by m 2", "rupees per square metre"),
+            (r"rupees by kg", "rupees per kilogram"),
+            (r"rupees by m", "rupees per metre")):
         text = re.sub(r"\b" + _bare + r"\b", _full, text)
+    # Akeli superscript ikai (25 m², 5 m³, 100 cm²) "metre
+    # square / metre cube" bolti thi jabki ank wala roop
+    # (25 m2, 5 m3) "square metre / cubic metre" bolta hai;
+    # dono ek jaise bolo. Upar wali compound ikaiyaan pehle
+    # badal chuki hain, isliye ve nahi bigadti.
+    for _bare, _full in (
+            (r"millimetre square", "square millimetre"),
+            (r"centimetre square", "square centimetre"),
+            (r"kilometre square", "square kilometre"),
+            (r"metre square", "square metre"),
+            (r"centimetre cube", "cubic centimetre"),
+            (r"metre cube", "cubic metre")):
+        text = re.sub(r"\b" + _bare + r"\b", _full, text)
+    # Ank ke baad Ω resistance hai, Greek akshar nahi:
+    # "10 Ω" ko "10 omega" bolta tha.
+    text = re.sub(r"(\d)\s*omega\b", r"\1 ohm", text)
     # Geometry ke bindu-naam chipke bachte the: angle ABC,
     # triangle PQR, line XY, radius OA ko professor ek shabd
     # ki tarah padh sakta hai. Sirf geometry shabd ke baad
@@ -9674,6 +10454,24 @@ def _clean_for_speech(text):
     text = re.sub(r"\bVALUES\s+(\([^()]{1,60}\)"
                   r"(?:\s*,\s*\([^()]{1,60}\))*)",
                   _values_repl, text, flags=re.I)
+    # SQL column-list bracket bachte the: INSERT INTO users
+    # (name, email) VALUES ... aur CREATE TABLE users (id INT
+    # PRIMARY KEY, name VARCHAR of 50) mein bracket vaise ke
+    # vaise, VARCHAR(50) "VARCHAR of 50" bolta tha (lambai ka
+    # matlab gayab). Sirf bade akshar wale SQL keyword pakdo;
+    # prose "create table manners", "The table (wooden)" aur
+    # akela VARCHAR shabd nahi phanste.
+    text = re.sub(r"\b(VARCHAR|NVARCHAR|CHAR) of (\d+)\b",
+                  r"\1 \2 characters tak", text)
+    text = re.sub(r"\b(DECIMAL|NUMERIC) of (\d+), (\d+)\b",
+                  r"\1 kul \2 ank, \3 decimal tak", text)
+    text = re.sub(r"\bINSERT INTO ([A-Za-z_]\w*) \(([^()]{1,120})\)",
+                  r"INSERT INTO \1, columns \2,", text)
+    text = re.sub(r"\bCREATE TABLE (IF NOT EXISTS )?"
+                  r"([A-Za-z_]\w*) \(([^()]{1,200})\)",
+                  lambda m: "CREATE TABLE "
+                  + ("agar na ho to " if m.group(1) else "")
+                  + m.group(2) + ", columns " + m.group(3), text)
     # Returns wala annotated def bracket/colon samet
     # bachta tha: def greet(name type str) returns str:
     # — bracket khol kar of, akhiri colon comma.
@@ -9682,6 +10480,92 @@ def _clean_for_speech(text):
                   r"def \1 of \2, returns \3,", text)
     text = re.sub(r"\b(def [A-Za-z_]\w*(?: of [^:]{1,90})?"
                   r" returns [A-Za-z_]\w*):", r"\1,", text)
+    # Ank ke saath wala m³/s aur N·m²/kg² upar wale compound
+    # niyam ke baad banta hai ("cubic metre by s", "newton
+    # square metre by kg square"), isliye aakhir mein pakdo.
+    text = re.sub(r"\bcubic metre\s+by s\b",
+                  "cubic metres per second", text)
+    text = re.sub(r"\bnewton square metre\s+by kg square\b",
+                  "newton square metre per square kilogram", text)
+    # Resistor ki value vaise ki vaisi bachti thi: 10k ohm,
+    # 4.7k resistor, 1M ohm, 10K "10 kay ohm", 100R resistor.
+    # Sirf ohm/resistor/resistance/potentiometer sandarbh mein
+    # kilo/mega ohm bolo; class/model wala 10k nahi phansta.
+    def _ohm_word(match, prefix):
+        tail = match.group(2)
+        return (match.group(1) + " " + prefix + " ohm"
+                + ("" if tail == "ohm" else " " + tail))
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*(?:k|kay)\s+"
+                  r"(ohm|resistor|resistance)\b",
+                  lambda m: _ohm_word(m, "kilo"), text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*M\s+"
+                  r"(ohm|resistor|resistance)\b",
+                  lambda m: _ohm_word(m, "mega"), text)
+    text = re.sub(r"\b(resistor|resistance|potentiometer)\s+"
+                  r"(\d+(?:\.\d+)?)\s*k\b",
+                  r"\1 \2 kilo ohm", text)
+    text = re.sub(r"\b(resistor|resistance|potentiometer)\s+"
+                  r"(\d+(?:\.\d+)?)\s*M\b",
+                  r"\1 \2 mega ohm", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*R\s+(resistor|ohm)\b",
+                  lambda m: m.group(1) + " ohm"
+                  + ("" if m.group(2) == "ohm"
+                     else " " + m.group(2)), text)
+    # HTTP/2 "H T T P by 2" bolta tha — version bolo.
+    text = re.sub(r"\bH T T P by (\d+(?:\.\d+)?)\b",
+                  r"H T T P version \1", text)
+    # Blood group mein AB-/A- chipka bachta tha aur plus/minus
+    # bolta tha; sirf blood sandarbh mein positive/negative.
+    # Grade A- aur section B- nahi phanste.
+    text = re.sub(r"\b(AB|A|B|O)-(?=\s+blood\b)",
+                  r"\1 negative", text)
+    text = re.sub(r"\b(blood group (?:AB|A|B|O))-",
+                  r"\1 negative", text)
+    text = re.sub(r"\b(AB|A|B|O) plus(?=\s+blood\b)",
+                  r"\1 positive", text)
+    text = re.sub(r"\b(AB|A|B|O) minus(?=\s+blood\b)",
+                  r"\1 negative", text)
+    text = re.sub(r"\b(blood group (?:AB|A|B|O)) plus\b",
+                  r"\1 positive", text)
+    text = re.sub(r"\b(blood group (?:AB|A|B|O)) minus\b",
+                  r"\1 negative", text)
+    # Pata wala r/o "r by o" bolta tha (c/o pehle se care of
+    # hai). Bada R/O, ya chhota r/o naam se pehle, hi pakdo —
+    # ganit wala r/o x nahi phansta.
+    text = re.sub(r"\bR by O\b", "care of", text)
+    text = re.sub(r"\br by o(?=\s+[A-Z])", "care of", text)
+    # Chhota l wala 5 l/min "litre by min" bachta tha (bada L
+    # sahi tha); aakhri safai mein per minute/hour/day bolo.
+    for old, new in (("litre by min", "litres per minute"),
+                     ("millilitre by min",
+                      "millilitres per minute"),
+                     ("litre by hr", "litres per hour"),
+                     ("litre by day", "litres per day"),
+                     ("millilitre by hr",
+                      "millilitres per hour")):
+        text = text.replace(old, new)
+    # Sona/daud wala k alag hai: 24k gold karat, 5k race
+    # kilometre; aam ginati wala k/M/B thousand/million/
+    # billion, aur ₹10k "10 rupeesk" chipka bachta tha.
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*k\s+gold\b",
+                  r"\1 karat gold", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*k\s+"
+                  r"(race|run|marathon)\b",
+                  r"\1 kilometre \2", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*(rupees|dollars)k\b",
+                  r"\1 thousand \2", text)
+    _count_nouns = (r"(followers|subscribers|views|likes|"
+                    r"rupees|students|users|people|downloads|"
+                    r"comments|shares)\b")
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*k\s+" + _count_nouns,
+                  r"\1 thousand \2", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*M\s+" + _count_nouns,
+                  r"\1 million \2", text)
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*B\s+" + _count_nouns,
+                  r"\1 billion \2", text)
+    text = re.sub(r"\b(salary|price|budget|cost)\s+"
+                  r"(\d+(?:\.\d+)?)k\b",
+                  r"\1 \2 thousand", text)
     return " ".join(text.split())
 
 
