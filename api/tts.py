@@ -941,6 +941,255 @@ def _clean_for_speech(text):
         r"edu|gov|co|me|info|xyz|online|site|tech|ai))"
         r":\d{2,5}(?:/[^\s'\"<>()\[\]{}]*)?",
         _url_words, text, flags=re.I)
+    # LaTeX ganit regex niyam se pehle chinh/shabdon mein:
+    # \sum "space, um", \beta "shabd ki seema, eta", \Delta
+    # "ank ke alawa koi akshar, elta", \sin "space, in"
+    # bolta tha kyunki \s/\b/\D regex-strong hain; \cdot,
+    # \leq, \text, \left vaise ke vaise bachte the aur
+    # $x^2$ "dollars x square dollars" banta tha. Professor
+    # ke jawab mein LaTeX aam hai, isliye jaane-maane command
+    # pehle badlo. Command se pehle akshar/ank ho to mat
+    # pakdo (docs\sum jaisa path), \d/\w regex class aur
+    # price $5 se $10 nahi phanste.
+    text = re.sub(r"\$\$(.{1,300}?)\$\$", r" \1 ", text,
+                  flags=re.S)
+    def _dollar_math(match):
+        inner = match.group(1)
+        if re.search(r"[\\^_=]", inner):
+            return " " + inner + " "
+        return match.group(0)
+    text = re.sub(r"\$([^$\n]{1,120}?)\$", _dollar_math, text)
+    for _ in range(2):
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\sqrt\[3\]\{([^{}]{1,60})\}",
+            r"∛(\1)", text)
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\sqrt\[4\]\{([^{}]{1,60})\}",
+            r"∜(\1)", text)
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\sqrt\{([^{}]{1,60})\}",
+            r"√(\1)", text)
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\[dt]?frac\{([^{}]{1,60})\}"
+            r"\{([^{}]{1,60})\}", r" \1 / \2 ", text)
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\[dt]?binom\{([^{}]{1,40})\}"
+            r"\{([^{}]{1,40})\}", r" \1 choose \2 ", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\sqrt\s*([0-9A-Za-z])",
+                  r"√\1", text)
+    # Index wala root: \sqrt[n]{x} "space, qrt, n mein se koi
+    # ek" aur √[3]{27} "square root, 3 mein se koi ek, kul 27
+    # baar" bolta tha (bracket regex-class aur brace set ban
+    # jata tha); ³√27 "cube square root 27", ⁴√16 "power 4
+    # square root 16", ⁿ√x mein ⁿ vaise ka vaisa bachta tha.
+    # \sqrt[3]/[4] upar ∛/∜ ban chuke hain. Plain 3√27
+    # coefficient (3 guna √27) bhi ho sakta hai, use mat
+    # chhedo — sirf superscript/bracket index pakdo.
+    def _root_prefix(idx):
+        names = {"2": "square", "3": "cube", "4": "fourth",
+                 "5": "fifth", "6": "sixth", "7": "seventh",
+                 "8": "eighth", "9": "ninth", "10": "tenth"}
+        if idx in names:
+            return names[idx]
+        if idx.isdigit():
+            return _ordinal_word(int(idx))
+        return idx + "-th"
+    def _root_words(idx, inner):
+        inner = inner.strip()
+        return " %s root of %s%s " % (
+            _root_prefix(idx), inner,
+            " poora" if re.search(r"[-+*/^]", inner) else "")
+    text = re.sub(
+        r"(?<![A-Za-z0-9])\\sqrt\[([0-9]+|[A-Za-z])\]"
+        r"\{([^{}]{1,60})\}",
+        lambda m: _root_words(m.group(1), m.group(2)), text)
+    text = re.sub(
+        r"√\[([0-9]+|[A-Za-z])\]\{([^{}]{1,60})\}",
+        lambda m: _root_words(m.group(1), m.group(2)), text)
+    text = re.sub(
+        r"√\[([0-9]+|[A-Za-z])\]\(([^()]{1,60})\)",
+        lambda m: _root_words(m.group(1), m.group(2)), text)
+    text = re.sub(
+        r"√\[([0-9]+|[A-Za-z])\]\s*"
+        r"([0-9]+(?:\.[0-9]+)?|[A-Za-z]\b)",
+        lambda m: _root_words(m.group(1), m.group(2)), text)
+    _sup_idx = {"²": "2", "³": "3", "⁴": "4", "⁵": "5",
+                "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+                "ⁿ": "n", "ᵏ": "k"}
+    text = re.sub(
+        r"([²³⁴⁵⁶⁷⁸⁹ⁿᵏ])√\s*(?:\(([^()]{1,60})\)|"
+        r"([0-9]+(?:\.[0-9]+)?|[A-Za-z]\b))",
+        lambda m: _root_words(_sup_idx[m.group(1)],
+                              m.group(2) or m.group(3)), text)
+    # Asymptotic notation: Ω(n) "omega (n)", Θ(n log n)
+    # "theta (n log n)", o(n) sirf "o of n" bolta tha aur
+    # nested O(g(n))/Ω(g(n)) mein band bracket bach jata
+    # tha. Balanced scan karke big Omega/big Theta/little
+    # omega/little o/big O of bolo. Chhota ω/omega/theta/o
+    # sirf complexity-jaisa arg (n/log/^/1/x) ho tabhi
+    # asymptotic hai — ω(t) angular velocity function
+    # "omega of t" hi rahe, θ(x)/φ(x) bhi "theta/phi of x"
+    # (pehle bracket bach jata tha). Bina bracket wala
+    # Ω resistance/ohm wala roop nahi phansta.
+    def _asymp_words(text):
+        labels = {"Ω": "big Omega", "Θ": "big Theta",
+                  "O": "big O", "Omega": "big Omega",
+                  "Theta": "big Theta"}
+        small = {"ω": "little omega", "omega": "little omega",
+                 "theta": "big Theta", "o": "little o"}
+        greek = {"ω": "omega", "θ": "theta", "φ": "phi",
+                 "ψ": "psi", "λ": "lambda", "μ": "mu"}
+        out, i = [], 0
+        pat = re.compile(
+            r"(Ω|Θ|ω|θ|φ|ψ|λ|μ|Omega|Theta|theta|omega|O|o)"
+            r"(\s?)\(")
+        while i < len(text):
+            m = pat.match(text, i)
+            if m and i > 0 and (text[i - 1].isalnum()
+                                or text[i - 1] == "_"):
+                m = None
+            if m:
+                tok = m.group(1)
+                # Shabd/akshar wala roop chipka bracket par
+                # hi pakdo, chinh par ek space chalega.
+                if tok.isascii() and m.group(2):
+                    m = None
+            if m:
+                open_at = m.end() - 1
+                depth, close_at = 0, -1
+                for j in range(open_at,
+                               min(len(text), open_at + 120)):
+                    if text[j] == "(":
+                        depth += 1
+                    elif text[j] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            close_at = j
+                            break
+                if close_at > open_at:
+                    inner = text[open_at + 1:close_at].strip()
+                    if inner and len(inner) <= 60:
+                        complex_arg = bool(
+                            re.search(r"\bn\b|\blog\b|\^", inner)
+                            or inner in ("1", "x"))
+                        if tok in labels:
+                            label = labels[tok]
+                        elif tok in small and complex_arg:
+                            label = small[tok]
+                        elif tok in greek:
+                            label = greek[tok]
+                        elif tok in ("theta", "omega"):
+                            label = tok
+                        else:
+                            label = None
+                        if label:
+                            out.append(" %s of %s " % (label, inner))
+                            i = close_at + 1
+                            continue
+            out.append(text[i]); i += 1
+        return "".join(out)
+    text = _asymp_words(text)
+    text = re.sub(
+        r"(?<![A-Za-z0-9])\\(?:text|textbf|textit|mathrm|"
+        r"mathbf|mathit|operatorname|mbox)\{([^{}]{1,60})\}",
+        r" \1 ", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\vec\{([^{}]{1,20})\}",
+                  r" vector \1 ", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\vec\s*([A-Za-z])",
+                  r" vector \1 ", text)
+    for _cmd, _word in (("hat", "hat"), ("bar", "bar"),
+                        ("tilde", "tilde"), ("dot", "dot"),
+                        ("ddot", "double dot"),
+                        ("overline", "bar"),
+                        ("underline", "underline")):
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\" + _cmd +
+            r"\{([^{}]{1,20})\}",
+            r" \1 " + _word + " ", text)
+        text = re.sub(
+            r"(?<![A-Za-z0-9])\\" + _cmd + r"\s*([A-Za-z])",
+            r" \1 " + _word + " ", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\(?:left|right)\s*"
+                  r"([()\[\]|])", r"\1", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\(?:left|right)\s*\\"
+                  r"([{}])", r"\1", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\(?:left|right)\s*\.",
+                  " ", text)
+    text = re.sub(r"(?<![A-Za-z0-9])\\(?:begin|end)\{"
+                  r"[A-Za-z*]{1,20}\}", " ", text)
+    _latex_sym = {
+        "alpha": "α", "beta": "β", "gamma": "γ",
+        "delta": "δ", "epsilon": "ε", "varepsilon": "ε",
+        "zeta": "ζ", "eta": "η", "theta": "θ",
+        "vartheta": "θ", "iota": "ι", "kappa": "κ",
+        "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ",
+        "pi": "π", "rho": "ρ", "sigma": "σ", "tau": "τ",
+        "upsilon": "υ", "phi": "φ", "varphi": "φ",
+        "chi": "χ", "psi": "ψ", "omega": "ω",
+        "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ",
+        "Lambda": "Λ", "Xi": "Ξ", "Pi": "Π", "Sigma": "Σ",
+        "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+        "int": "∫", "iint": "∫∫", "iiint": "∭",
+        "oint": "∮", "sum": "∑", "prod": "∏",
+        "partial": "∂", "nabla": "∇", "infty": "∞",
+        "cdot": "·", "times": "×", "div": "÷", "pm": "±",
+        "mp": "∓", "leq": "≤", "le": "≤", "geq": "≥",
+        "ge": "≥", "neq": "≠", "ne": "≠", "approx": "≈",
+        "equiv": "≡", "propto": "∝", "sim": "∼",
+        "cong": "≅", "perp": "⊥", "parallel": "∥",
+        "angle": "∠", "triangle": "△", "in": "∈",
+        "notin": "∉", "subset": "⊂", "subseteq": "⊆",
+        "supset": "⊃", "supseteq": "⊇", "cup": "∪",
+        "cap": "∩", "emptyset": "∅", "varnothing": "∅",
+        "forall": "∀", "exists": "∃", "neg": "¬",
+        "land": "∧", "lor": "∨", "to": "→",
+        "rightarrow": "→", "leftarrow": "←",
+        "Rightarrow": "⇒", "Leftarrow": "⇐",
+        "Leftrightarrow": "⇔", "leftrightarrow": "↔",
+        "mapsto": "↦", "implies": "⇒",
+        "ldots": " aur aage ", "cdots": " aur aage ",
+        "dots": " aur aage ",
+        "quad": " ", "qquad": " ", "displaystyle": " ",
+        "textstyle": " ", "limits": " ", "nolimits": " ",
+        "hline": " ",
+        "sin": " sin ", "cos": " cos ", "tan": " tan ",
+        "sec": " sec ", "csc": " csc ", "cot": " cot ",
+        "arcsin": " arcsin ", "arccos": " arccos ",
+        "arctan": " arctan ", "sinh": " sinh ",
+        "cosh": " cosh ", "tanh": " tanh ",
+        "log": " log ", "ln": " ln ", "exp": " exp ",
+        "lim": " lim ", "min": " min ", "max": " max ",
+        "sup": " sup ", "inf": " inf ", "det": " det ",
+        "gcd": " gcd ", "lcm": " lcm ", "deg": " deg ",
+        "arg": " arg ",
+    }
+    text = re.sub(
+        r"(?<![A-Za-z0-9])\\(" +
+        "|".join(sorted(_latex_sym, key=len, reverse=True)) +
+        r")(?![A-Za-z])",
+        lambda m: _latex_sym[m.group(1)], text)
+    text = re.sub(r"\\[,;:!]", " ", text)
+    # Double/triple integral aur differential: ∫∫ "integral
+    # integral", ∭ vaise ka vaisa aur ∮ F · dr mein dr
+    # "Doctor" bolta tha. Integral wali line mein hi dx/dr
+    # ko "d x"/"d r" bolo; dy/dx aur aam shabd nahi phanste.
+    text = text.replace("∫∫∫", " triple integral ")
+    text = text.replace("∫∫", " double integral ")
+    text = text.replace("∭", " triple integral ")
+    def _diff_line(line):
+        if not re.search(r"[∫∮]|integral", line):
+            return line
+        line = re.sub(r"\bd([xyztrsuvVAS])(?![A-Za-z])",
+                      r"d \1", line)
+        line = re.sub(r"\bd([θφ])", r"d \1", line)
+        return line
+    text = "\n".join(_diff_line(ln) for ln in text.split("\n"))
+    # Ganit wala .../… "aur aage": 1 + 2 + ... + n mein
+    # khaali pause aur 1, 2, 3, … mein sirf "." bachta tha.
+    # Prose "Wait..." nahi phansta (peeche akshar hai).
+    text = re.sub(r"(?<=[0-9+,])\s*(?:\.\.\.|…)\s*"
+                  r"(?=[+,0-9A-Za-z]|$)", " aur aage ", text)
+    text = text.replace("î", " i hat ").replace("ĵ", " j hat ")
     text = re.sub(r"(?<![\w'\"])r(['\"])((?:(?!\1).){1,120}?)\1",
                   _regex_raw_repl, text, flags=re.I)
     text = re.sub(
@@ -1824,14 +2073,62 @@ def _clean_for_speech(text):
     # nahi phansta tha: bracket gayab hokar "interval 0, 1,"
     # ya "(0, 1" bachta tha, matlab hi kho jata tha. Kaun sa
     # sira band/khula hai saaf bolo.
-    text = re.sub(r"\b(interval|antaral)\s*\[\s*([^,\]]{1,20}),"
-                  r"\s*([^\)]{1,20})\)",
-                  r"\1 \2 se \3 tak, left band right khula",
-                  text, flags=re.I)
-    text = re.sub(r"\b(interval|antaral)\s*\(\s*([^,)]{1,20}),"
-                  r"\s*([^\]]{1,20})\]",
-                  r"\1 \2 se \3 tak, left khula right band",
-                  text, flags=re.I)
+    # Sirf interval/antaral shabd par aadha-band roop banta
+    # tha; x ∈ [0, 5] mein band hona gayab ("belongs to
+    # 0, 5"), x ∈ (0, 5) mein bracket vaise ke vaise,
+    # domain (-∞, ∞) aur range [-1, 1] bhi toote the.
+    # Ab ∈/∉, belongs to aur interval/antaral/domain/range
+    # (is/hai ke saath bhi) ke baad wala do-sira bracket
+    # chaaron roop mein bolo. Sira sirf ank/akshar/infinity
+    # ho tabhi, taaki list [1, 2, 3], point (3, 4),
+    # f(2, 3), pages [5, 6] aur range(1, 10) na phansein;
+    # -∞ ka minus bhi yahin shabdon mein karo.
+    def _interval_repl(m):
+        kind = {("[", "]"): "band", ("(", ")"): "khula",
+                ("[", ")"): "left band right khula",
+                ("(", "]"): "left khula right band"}[
+                    (m.group("open"), m.group("close"))]
+        ends = [e.replace("-∞", "minus infinity")
+                  .replace("∞", "infinity")
+                for e in (m.group("a"), m.group("b"))]
+        ctx = m.group("ctx") or m.group("ctx2")
+        return (f"{ctx} {ends[0]} se {ends[1]} "
+                f"tak, {kind}")
+    # Shabd wale sandarbh ke baad space lazmi hai, warna
+    # code wala range(1, 10) bhi interval ban jata tha;
+    # ∈/∉ chipka hua bhi interval hi hota hai.
+    text = re.sub(
+        r"(?:(?P<ctx>\b(?:interval|antaral|domain|range)"
+        r"(?:\s+(?:is|hai))?|\bbelongs to)\s+"
+        r"|(?P<ctx2>[∈∉])\s*)"
+        r"(?P<open>[\[(])\s*"
+        r"(?P<a>-?(?:\d+(?:\.\d+)?|[A-Za-z]|∞|π))\s*,\s*"
+        r"(?P<b>-?(?:\d+(?:\.\d+)?|[A-Za-z]|∞|π))\s*"
+        r"(?P<close>[\])])",
+        _interval_repl, text, flags=re.I)
+    # Bina sandarbh shabd ke infinity-sira wala interval
+    # (-∞, 0) / [0, ∞) / (-∞, ∞) bracket samet bachta tha.
+    # Ek sira ∞ ho to ye point/list ho hi nahi sakta, isliye
+    # bina ctx ke bhi wahi band/khula roop bolo; point
+    # (3, 4) aur list [1, 2, 3] nahi phanste.
+    def _inf_interval_repl(m):
+        kind = {("[", "]"): "band", ("(", ")"): "khula",
+                ("[", ")"): "left band right khula",
+                ("(", "]"): "left khula right band"}[
+                    (m.group("open"), m.group("close"))]
+        ends = [e.replace("-∞", "minus infinity")
+                  .replace("∞", "infinity")
+                for e in (m.group("a"), m.group("b"))]
+        return f"{ends[0]} se {ends[1]} tak, {kind}"
+    text = re.sub(
+        r"(?P<open>[\[(])\s*"
+        r"(?P<a>-?(?:\d+(?:\.\d+)?|[A-Za-z]|∞|π))\s*,\s*"
+        r"(?P<b>-?(?:\d+(?:\.\d+)?|[A-Za-z]|∞|π))\s*"
+        r"(?P<close>[\])])",
+        lambda m: (_inf_interval_repl(m)
+                   if "∞" in (m.group("a") + m.group("b"))
+                   else m.group(0)),
+        text)
     # Point/coordinate ke bracket vaise ke vaise bachte the:
     # point (3, 4), point A(2, 3), origin (0, 0), ordered
     # pair (a, b), tuple (1, 2, 3). Sirf in sandarbh shabdon
@@ -2459,8 +2756,15 @@ def _clean_for_speech(text):
         ("arrow", "→"),
     ]
     for _word, _symbol in _dup_pairs:
+        # Greek chhota akshar re.I mein bade se bhi milta
+        # hai: "sigma Σ_{i=1}^n" mein Σ summation operator
+        # hai, dohra shabd nahi — use hatane se limit toot
+        # kar "sigma i barabar 1 power n" banta tha. Limit
+        # wala _/^ peeche ho to chinh mat hatao (pi Π bhi).
+        _limit_guard = (r"(?!\s*[_^])"
+                        if _symbol in "σπΩω" else "")
         text = re.sub(r"\b(" + _word + r")\s*[:\-]?\s*\(?\s*" +
-                      re.escape(_symbol) + r"\s*\)?",
+                      re.escape(_symbol) + r"\s*\)?" + _limit_guard,
                       r"\1 ", text, flags=re.I)
         # Ank ke turant baad chinh ho (30° degree, 50% percent)
         # to shabd ank se chipak na jaye, pehle space do.
@@ -2741,7 +3045,7 @@ def _clean_for_speech(text):
             _deriv_word(m.group(1))),
         text)
     _limit_name = {"∫": "integral", "∮": "contour integral",
-                   "∑": "sigma", "Σ": "sigma",
+                   "∑": "summation", "Σ": "summation",
                    "∏": "product", "Π": "product"}
     def _limit_repl(match):
         lower = match.group(2).replace("=", " barabar ")
@@ -2792,6 +3096,115 @@ def _clean_for_speech(text):
     text = re.sub(_wl + r"_([-+0-9A-Za-z∞]{1,10})\^([-+0-9A-Za-z∞]{1,10})",
                   _word_limit_repl, text)
     text = text.replace("∮", " contour integral ")
+    # Limit bina wala Σx/Σf/Πx "sigma x / pi x" bolta tha,
+    # jabki stats mein ye summation/product hai (mean = Σx/n,
+    # Σf x / Σf). Chipka akshar (Σxy bhi) ya space ke baad
+    # akela akshar/subscript hi pakdo; "Σ hai capital sigma"
+    # aur limit wala Σ_{i=1}^{n} (upar ban chuka) nahi phanste.
+    for _op_sym, _op_word in (("Σ", "summation"), ("Π", "product")):
+        text = re.sub(_op_sym + r"([A-Za-z]{1,3}(?:_[A-Za-z0-9]+)?)"
+                      r"(?![A-Za-z_])",
+                      _op_word + r" of \1", text)
+        text = re.sub(_op_sym + r"\s+([A-Za-z](?:_[A-Za-z0-9]+)?)"
+                      r"(?![A-Za-z])",
+                      _op_word + r" of \1", text)
+    # Bracket ke baad wala unicode square/cube (a+b)²
+    # "bracket a plus b guna square" bolta tha; ^2 roop mein
+    # badlo taaki "ka square" wala niyam lage. a²/x³/Fe²⁺
+    # bracket ke baad nahi hain, ve vaise hi rahenge.
+    text = text.replace(")²", ")^2").replace(")³", ")^3")
+    # Vector ke angle bracket galat bolte the: v = <1, 2, 3>
+    # "chhota hai 1, 2, 3 bada hai" aur ⟨u, v⟩ ke bracket
+    # gayab hokar sirf "u, v" bachta tha. Sirf pakke sandarbh
+    # pakdo: barabar ke baad, vector/point shabd ke baad, ya
+    # inner product ke saath. x < 2, y > 3, List<Integer> aur
+    # Map<String, Integer> nahi phanste.
+    _vec_comp = r"(-?[\w.]+(?:\s*,\s*-?[\w.]+)+)"
+    text = re.sub(r"(?:inner product\s*)?⟨\s*" + _vec_comp + r"\s*⟩",
+                  r"inner product of \1", text, flags=re.I)
+    text = re.sub(r"<\s*" + _vec_comp + r"\s*>\s+inner product\b",
+                  r"inner product of \1", text, flags=re.I)
+    text = re.sub(r"\bpoint\s+<\s*" + _vec_comp + r"\s*>",
+                  r"point \1", text, flags=re.I)
+    text = re.sub(r"\bvector\s+(?:([A-Za-z])\s*=\s*)?<\s*"
+                  + _vec_comp + r"\s*>",
+                  lambda m: "vector " + ((m.group(1) + " = ")
+                                         if m.group(1) else "")
+                  + m.group(2), text, flags=re.I)
+    text = re.sub(r"=\s*<\s*" + _vec_comp + r"\s*>",
+                  r"= vector \1", text)
+    # Pehle darje ka derivative dy/dx "dy by dx", dv/dt
+    # "dv by dt" aur dr/dt "Doctor by dt" bolta tha — d aur
+    # variable chipke rehte the. Upar unchi derivative
+    # (d2y/dx2) pehle hi banti hai; ab dy/dx, dθ/dt aur
+    # d/dx ko "d y by d x" / "d by d x" bolo. Shabd ki
+    # seema lazmi hai taaki and/or, ad/bd, 3d/2d aur akela
+    # dx na phansein; ∂f/∂x pehle se sahi hai.
+    text = re.sub(
+        r"\bd([A-Za-zθφωλμ])\s*/\s*d([A-Za-zθφωλμ])"
+        r"(?![A-Za-z])",
+        r"d \1 by d \2", text)
+    text = re.sub(r"\bd\s*/\s*d([A-Za-zθφωλμ])(?![A-Za-z])",
+                  r"d by d \1", text)
+    # Vector calculus aur inverse/composition notation
+    # galat bolte the: ∇f "nabla f", ∇·F "nabla dot F",
+    # ∇×F "nabla guna F", ∇²f "nabla square f",
+    # f⁻¹(x) "f power minus 1 (x)", f^-1(x) "inverse f (x)"
+    # bracket samet, (g∘f)(x) "subshell mein ..." aur
+    # △ABC ~ △DEF mein similarity ka ~ gayab bolta tha.
+    # Operand sirf akela akshar/Greek pakdo taaki akela ∇
+    # ("∇ ko del kehte hain") nabla hi rahe; shabd roop
+    # grad/div/curl bhi sirf akela akshar operand par
+    # (curl https://..., <div>, graduation nahi phanste).
+    _vec_op = r"([A-Za-z\u0370-\u03ff])(?![A-Za-z\u0370-\u03ff])"
+    text = re.sub(r"∇\s*(?:²|\^\s*(?:\{\s*2\s*\}|2(?![0-9])))\s*"
+                  + _vec_op, r"Laplacian of \1", text)
+    text = re.sub(r"∇\s*[·.]\s*" + _vec_op,
+                  r"divergence of \1", text)
+    text = re.sub(r"∇\s*(?:×|x(?=\s+[A-Z]))\s*" + _vec_op,
+                  r"curl of \1", text)
+    text = re.sub(r"∇\s*" + _vec_op, r"gradient of \1", text)
+    text = re.sub(r"\bgrad\s+([a-z\u0370-\u03ff])"
+                  r"(?![A-Za-z\u0370-\u03ff])",
+                  r"gradient of \1", text)
+    text = re.sub(r"\bdiv\s+([A-Z])(?![A-Za-z])",
+                  r"divergence of \1", text)
+    text = re.sub(r"\bcurl\s+([A-Z])(?![A-Za-z])",
+                  r"curl of \1", text)
+    # Pehle se wahi shabd likha ho to dohra mat bolo:
+    # "Laplacian ∇²f" -> "Laplacian Laplacian of f" na bane.
+    text = re.sub(r"\b(gradient|divergence|curl|Laplacian)\s+\1 of\b",
+                  r"\1 of", text, flags=re.I)
+    def _inv_func_repl(m):
+        arg = m.group(2).strip()
+        return "%s inverse of %s%s" % (
+            m.group(1), arg,
+            " poora" if re.search(r"[-+*/^]", arg) else "")
+    text = re.sub(r"\b([fgh])\s*(?:⁻¹|\^\s*(?:\{\s*-1\s*\}|-1))"
+                  r"\s*\(([^()]{1,30})\)", _inv_func_repl, text)
+    text = re.sub(r"\b([fgh])⁻¹(?![0-9])", r"\1 inverse", text)
+    def _comp_repl(m):
+        arg = m.group(3).strip()
+        return "%s composition %s of %s%s" % (
+            m.group(1), m.group(2), arg,
+            " poora" if re.search(r"[-+*/^]", arg) else "")
+    text = re.sub(r"\(\s*([A-Za-z])\s*∘\s*([A-Za-z])\s*\)"
+                  r"\s*\(([^()]{1,30})\)", _comp_repl, text)
+    text = re.sub(r"\b([A-Za-z])\s*∘\s*([A-Za-z])"
+                  r"\s+composition\b",
+                  r"\1 composition \2", text, flags=re.I)
+    # Similarity aur parallel/perpendicular/congruent mein
+    # sambandh wala shabd gayab tha: △ABC ~ △DEF sirf do
+    # triangle bolta tha, AB ∥ CD "AB parallel CD".
+    text = re.sub(r"(△\s*[A-Z]{1,3})\s*[~∼]\s*(△\s*[A-Z]{1,3})",
+                  r"\1 similar to \2", text)
+    text = re.sub(
+        r"(?<![A-Za-z0-9])([A-Za-z]{1,3}\d?)\s*(∥|⊥|≅)\s*"
+        r"([A-Za-z]{1,3}\d?)(?![A-Za-z0-9])",
+        lambda m: "%s %s to %s" % (
+            m.group(1),
+            {"∥": "parallel", "⊥": "perpendicular",
+             "≅": "congruent"}[m.group(2)], m.group(3)), text)
     # Norm, inverse trig aur limit notation galat bolte the:
     # ||v|| "ya mod v ya", ||x - y|| "or x minus y or",
     # sin^-1 x "sin power -1 x" aur lim x->0 "lim x se 0"
@@ -2804,8 +3217,257 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<![\w)\]])(?:\|\||‖)(\S(?:[^|‖]{0,38}?\S)?)"
                   r"(?:\|\||‖)(?:_\{?([A-Za-z0-9])\}?)?",
                   lambda m: " norm of " + m.group(1) +
+                  (" poora" if re.search(r"[-+*/^]", m.group(1))
+                   else "") +
                   ((" subscript " + m.group(2)) if m.group(2) else ""),
                   text)
+    # Band-scope wale ganit roop: √(x+1) + 2 "square root
+    # bracket x plus 1 plus 2", ⌊x+1⌋ + 2 "floor x plus 1
+    # plus 2", |x+1| + 2 "mod x plus 1 plus 2" bolta tha —
+    # sunne wale ko pata hi nahi chalta root/floor/mod kahan
+    # khatm hua aur bahar wala +2 andar hai ya bahar.
+    # √(c) mein bracket bach bhi jata tha aur nested
+    # √((x2-x1)^2 + (y2-y1)^2) ke bracket vaise ke vaise
+    # rehte the. Ab balanced bracket scan karke: andar
+    # operator ho to aakhir mein "poora" bolkar scope band
+    # karo, akela ank/akshar ho to sirf "of" (√(c) ->
+    # square root of c). Floor/ceiling chinh aur
+    # floor()/ceil()/abs() function roop bhi yahi niyam.
+    # Mod sirf ganit-roop andar (operator wala chhota
+    # operand) pakdo; table wali | Name | Age |, bitwise
+    # a | b, pipe ls | grep nahi phanste.
+    def _scope_words(inner):
+        return " poora" if re.search(r"[-+*/^=<>()]", inner) else ""
+    def _balanced(text, start, opener, closer):
+        depth = 0
+        for i in range(start, min(len(text), start + 120)):
+            if text[i] == opener:
+                depth += 1
+            elif text[i] == closer:
+                depth -= 1
+                if depth == 0:
+                    return i
+        return -1
+    def _root_scope(text):
+        out, i = [], 0
+        names = {"√": "square root", "∛": "cube root",
+                 "∜": "fourth root"}
+        while i < len(text):
+            m = re.match(r"(√|∛|∜)\s*\(", text[i:])
+            if m:
+                open_at = i + m.end() - 1
+                close_at = _balanced(text, open_at, "(", ")")
+                if close_at > open_at:
+                    inner = text[open_at + 1:close_at].strip()
+                    if inner:
+                        out.append(" %s of %s%s " % (
+                            names[m.group(1)], inner,
+                            _scope_words(inner)))
+                        i = close_at + 1
+                        continue
+            out.append(text[i]); i += 1
+        return "".join(out)
+    text = _root_scope(text)
+    def _pair_scope(text, opener, closer, name):
+        out, i = [], 0
+        while i < len(text):
+            if text[i] == opener:
+                close_at = _balanced(text, i, opener, closer)
+                if close_at > i:
+                    inner = text[i + 1:close_at].strip()
+                    if inner and len(inner) <= 60:
+                        out.append(" %s of %s%s " % (
+                            name, inner, _scope_words(inner)))
+                        i = close_at + 1
+                        continue
+            out.append(text[i]); i += 1
+        return "".join(out)
+    text = _pair_scope(text, "⌊", "⌋", "floor")
+    text = _pair_scope(text, "⌈", "⌉", "ceiling")
+    def _func_scope(text):
+        out, i = [], 0
+        names = {"floor": "floor", "ceil": "ceiling",
+                 "ceiling": "ceiling", "abs": "absolute value"}
+        while i < len(text):
+            m = re.match(r"\b(floor|ceil|ceiling|abs)\s*\(",
+                         text[i:])
+            if m and (i == 0 or not (text[i - 1].isalnum()
+                                     or text[i - 1] == "_")):
+                open_at = i + m.end() - 1
+                close_at = _balanced(text, open_at, "(", ")")
+                if close_at > open_at:
+                    inner = text[open_at + 1:close_at].strip()
+                    if inner and _scope_words(inner):
+                        out.append(" %s of %s poora " % (
+                            names[m.group(1)], inner))
+                        i = close_at + 1
+                        continue
+            out.append(text[i]); i += 1
+        return "".join(out)
+    text = _func_scope(text)
+    text = re.sub(
+        r"(?<![\w\)\]\|])\|\s*(-?[A-Za-z0-9]{1,3}"
+        r"(?:\s*[-+*/^]\s*-?[A-Za-z0-9]{1,3})+)\s*\|"
+        r"(?![\w\|])", r" mod \1 poora ", text)
+    text = re.sub(r"\bpoora\s*-\s*(?=\d)", "poora minus ", text)
+    # Chipka guna aur derivative ka bracket-scope galat
+    # bolte the: P(x)y "P of xy" (y chipka, guna gayab),
+    # f(x)g(x) "f of xg of x", sin(x)cos(x) "sin of xcos
+    # of x", 2f(x)/3sin(x) bracket samet vaise ke vaise,
+    # xf(x) "xf of x", f(t)dt "f of tdt" aur d/dx (x^2+3x)
+    # "d by d x guna bracket x square plus 3x" (scope ka
+    # ant gayab, d/dx (sin x) mein bracket bachta tha).
+    # Bracket abhi asal roop mein hai, isliye yahin guna
+    # jodo — baad mein P(x)y aur P(xy) ek jaise ban jaate
+    # hain. Sirf ganit-roop andar wala bracket pakdo;
+    # P(xy), asin(x), blog(x), print(x), Section 5(a),
+    # student(s), f(x)hai jaise prose/code nahi phanste.
+    _func_names = {"sin", "cos", "tan", "sec", "csc", "cot",
+                   "sinh", "cosh", "tanh", "log", "ln", "exp",
+                   "sqrt", "floor", "ceil", "abs"}
+
+    def _math_inner(inner):
+        if not inner or len(inner) > 80:
+            return False
+        if not re.fullmatch(
+                r"[A-Za-z0-9\s+\-*/^().,θφωλμπ∞_']+", inner):
+            return False
+        return all(len(w) == 1 or w.lower() in _func_names
+                   or w.lower() in ("pi", "infinity", "lim")
+                   for w in re.findall(r"[A-Za-z]+", inner))
+
+    def _deriv_scope(text):
+        pats = [
+            (re.compile(r"\bd by d ([A-Za-zθφωλμ])\s*[\(\[]"),
+             lambda m: "d by d " + m.group(1)),
+            (re.compile(r"\bd (square|cube) by d ([A-Za-z]) \1\s*[\(\[]"),
+             lambda m: "d %s by d %s %s" % (
+                 m.group(1), m.group(2), m.group(1))),
+            (re.compile(r"∂\s*/\s*∂\s*([A-Za-zθφ])\s*[\(\[]"),
+             lambda m: "partial by partial " + m.group(1)),
+            (re.compile(r"\bpartial (square|cube) by partial "
+                        r"([A-Za-z]) \1\s*[\(\[]"),
+             lambda m: "partial %s by partial %s %s" % (
+                 m.group(1), m.group(2), m.group(1))),
+        ]
+        out, i = [], 0
+        while i < len(text):
+            done = False
+            for pat, fmt in pats:
+                m = pat.match(text, i)
+                if not m:
+                    continue
+                open_at = m.end() - 1
+                _closer = ")" if text[open_at] == "(" else "]"
+                close_at = _balanced(text, open_at,
+                                     text[open_at], _closer)
+                if close_at <= open_at:
+                    continue
+                inner = text[open_at + 1:close_at].strip()
+                if not _math_inner(inner):
+                    continue
+                out.append(" %s bracket %s%s " % (
+                    fmt(m), inner, _scope_words(inner)))
+                i = close_at + 1
+                done = True
+                break
+            if not done:
+                out.append(text[i])
+                i += 1
+        return "".join(out)
+
+    text = _deriv_scope(text)
+    # Coefficient chipka function: 2f(x), 3sin(x), 2sin x,
+    # xf(x), ysin(x) mein guna jodo. asin/acos/atan (inverse
+    # trig), blog, if(x) code aur of(x) prose nahi phanste.
+    text = re.sub(
+        r"(?<=\d)(?=(?:sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|"
+        r"log|exp|sqrt)(?=[\s(])|ln(?=[\s(\d]))",
+        " guna ", text, flags=re.I)
+    text = re.sub(r"(?<=\d)(?=[A-Za-z]\()", " guna ", text)
+
+    def _letter_coef(m):
+        letter, name = m.group(1), m.group(2)
+        if letter == "a" and name.lower() in (
+                "sin", "cos", "tan", "sec", "csc", "cot"):
+            return m.group(0)
+        if letter == "b" and name.lower() == "log":
+            return m.group(0)
+        return letter + " guna " + name
+
+    text = re.sub(
+        r"(?<![A-Za-z])([a-z])"
+        r"(sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|log|ln|exp|"
+        r"sqrt)(?=\()",
+        _letter_coef, text)
+    text = re.sub(
+        r"(?<![A-Za-z])([a-z])([fgh])(?=\()",
+        lambda m: m.group(0) if (m.group(1), m.group(2)) in (
+            ("o", "f"), ("i", "f"))
+        else m.group(1) + " guna " + m.group(2), text)
+
+    def _juxta_guna(text):
+        out, i = [], 0
+        while i < len(text):
+            if (text[i] == ")" and i + 1 < len(text)
+                    and (text[i + 1].isalnum()
+                         or text[i + 1] == "(")):
+                depth, open_at = 0, -1
+                for j in range(i, -1, -1):
+                    if text[j] == ")":
+                        depth += 1
+                    elif text[j] == "(":
+                        depth -= 1
+                        if depth == 0:
+                            open_at = j
+                            break
+                if open_at >= 0:
+                    inner = text[open_at + 1:i].strip()
+                    name_m = re.search(
+                        r"([A-Za-z\u0370-\u03ff]+)$",
+                        text[:open_at])
+                    name = name_m.group(1) if name_m else ""
+                    is_func = (len(name) == 1
+                               or name.lower() in _func_names)
+                    is_group = bool(
+                        re.search(r"[-+*/^]", inner))
+                    is_wrapped = bool(re.fullmatch(
+                        r"[A-Za-z]\([^()]*\)", inner))
+                    follow_ok = True
+                    word_m = re.match(r"[A-Za-z]+", text[i + 1:])
+                    if word_m:
+                        word = word_m.group(0)
+                        if (len(word) > 2
+                                and word.lower()
+                                not in _func_names):
+                            follow_ok = False
+                    if (_math_inner(inner)
+                            and (is_func or is_group
+                                 or is_wrapped)):
+                        # f(x)hai / sin(x)mein jaise chipke
+                        # Hindi shabd par guna nahi, sirf
+                        # space do taaki "xhai" na bole.
+                        if word_m and word_m.group(0).lower() in (
+                                "hai", "hain", "hota", "hoti",
+                                "mein", "ko", "ka", "ki", "ke",
+                                "se", "par", "aur", "ya"):
+                            out.append(") ")
+                            i += 1
+                            continue
+                        if follow_ok:
+                            out.append(") guna ")
+                            i += 1
+                            continue
+            out.append(text[i])
+            i += 1
+        return "".join(out)
+
+    text = _juxta_guna(text)
+    # f(t)dt / g(x)dx mein differential bhi alag bolo:
+    # "guna dt" ki jagah "guna d t" (integral wala dx
+    # pehle se "d x" banta hai).
+    text = re.sub(r"\bguna d([a-z])(?![A-Za-z])",
+                  r"guna d \1", text)
     text = re.sub(r"\b(sin|cos|tan|sec|csc|cot|sinh|cosh|tanh)"
                   r"\s*\^\s*(?:\{\s*-1\s*\}|-1(?![0-9]))",
                   r"inverse \1", text, flags=re.I)
@@ -2873,15 +3535,26 @@ def _clean_for_speech(text):
                   r"\1 inverse ", text)
     text = re.sub(_inv_base + r"⁻¹(?![0-9])",
                   r"\1 inverse ", text)
-    text = re.sub(r"\blog_\{([A-Za-z0-9]{1,6})\}",
-                  r"log base \1", text, flags=re.I)
-    text = re.sub(r"\blog_([A-Za-z])(?![A-Za-z0-9])",
-                  r"log base \1", text, flags=re.I)
+    # Base ke baad space lazmi hai, warna bina bracket wala
+    # log₂8 "log base 28", log₁₀100 "log base 10100" aur
+    # logₐx "log base ax" chipka bolta tha (matlab hi badal
+    # jata tha). Coefficient chipka ho (2log₃9) to bhi pakdo;
+    # blog/catalog jaise shabd mein pehle akshar hai, wo
+    # (?<![A-Za-z]) se nahi phanste.
+    text = re.sub(r"(?<![A-Za-z])log_\{([A-Za-z0-9]{1,6})\}",
+                  r" log base \1 ", text, flags=re.I)
+    text = re.sub(r"(?<![A-Za-z])log_([A-Za-z])(?![A-Za-z0-9])",
+                  r" log base \1 ", text, flags=re.I)
     _sub_map = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₐₑₓₙ", "0123456789aexn")
-    text = re.sub(r"\blog([₀₁₂₃₄₅₆₇₈₉ₐₑₓₙ]{1,6})",
-                  lambda m: "log base " +
-                  m.group(1).translate(_sub_map),
+    text = re.sub(r"(?<![A-Za-z])log([₀₁₂₃₄₅₆₇₈₉ₐₑₓₙ]{1,6})",
+                  lambda m: " log base " +
+                  m.group(1).translate(_sub_map) + " ",
                   text, flags=re.I)
+    # Coefficient chipka saada log/ln (2log x, 3ln 2) bhi alag
+    # karo, warna "2log" ek shabd bachta tha; baad wala ln
+    # niyam phir use natural log bana deta hai.
+    text = re.sub(r"(?<=\d)log(?=[\s(])", " log", text, flags=re.I)
+    text = re.sub(r"(?<=\d)ln(?=[\s(\d])", " ln", text, flags=re.I)
     text = re.sub(r"\b(floor|ceil|round|sign)\(([^(),]{1,40})\)",
                   r"\1 of \2", text, flags=re.I)
     text = re.sub(r"\babs\(([^(),]{1,40})\)",
@@ -4738,6 +5411,73 @@ def _clean_for_speech(text):
         lambda m: _fn_name.get(m.group(1).lower(),
                                m.group(1).lower()) +
         " of " + m.group(2), text, flags=re.I)
+    # Set wale brace chipak jate the: max{a, b} "maxset a, b",
+    # gcd{a, b} "gcdset", span{v1, v2} "spanset" bolta tha.
+    # ∃!x "exists not x" bolta tha jabki matlab exists exactly
+    # one hai (! wala not niyam baad mein hai, isliye pehle
+    # pakdo). tr(A)/ker(T)/im(T)/dim(V) akshar-akshar bachte
+    # the aur det A / rank A / sup S / inf S bina "of" ke the.
+    # max_{x} "max x" mein over gayab tha. X ~ N(mu, sigma^2)
+    # "lagbhag N( mu , sigma square)" bracket samet bolta tha.
+    # Space wala anupaat a : b = 3 : 4 colon samet bachta tha
+    # (bina space wala pehle se banta hai); sirf barabari wala
+    # poora roop ya anupaat shabd ke saath wala pakdo taaki
+    # Note : ..., time 10 : 30, set {x : x > 0} aur mapping
+    # f : R -> R na phansein.
+    text = re.sub(r"∃\s*!", " exists exactly one ", text)
+    text = re.sub(
+        r"\b(max|min|gcd|lcm|hcf|span)\s*\{([^{}]{1,40})\}",
+        lambda m: ((" ".join(m.group(1).upper())
+                    if m.group(1).lower() in ("gcd", "lcm", "hcf")
+                    else m.group(1).lower())
+                   + " of " + m.group(2)), text, flags=re.I)
+    _fn_name2 = {"tr": "trace", "ker": "kernel",
+                 "dim": "dimension", "sup": "supremum",
+                 "inf": "infimum"}
+    text = re.sub(
+        r"\b(tr|ker|dim|sup|inf)\s*\(([^()]{1,40})\)",
+        lambda m: _fn_name2[m.group(1).lower()] + " of "
+        + m.group(2), text, flags=re.I)
+    # im(T) sirf chhote akshar wala image hai; bade I wala
+    # Im(z) complex ka imaginary part hai (neeche banta hai),
+    # re.I se woh bhi image ban jata tha.
+    text = re.sub(r"\bim\s*\(([^()]{1,40})\)",
+                  r"image of \1", text)
+    text = re.sub(
+        r"\b(det|rank|tr|dim|sup|inf)\s+([A-Z])\b",
+        lambda m: {"det": "determinant", "tr": "trace",
+                   "dim": "dimension", "sup": "supremum",
+                   "inf": "infimum"}.get(m.group(1).lower(),
+                                         m.group(1).lower())
+        + " of " + m.group(2), text, flags=re.I)
+    text = re.sub(
+        r"\b(max|min|sup|inf|argmax|argmin)"
+        r"\s*_\s*(?:\{([^{}]{1,30})\}|([A-Za-z]))",
+        lambda m: {"max": "maximum", "min": "minimum",
+                   "sup": "supremum", "inf": "infimum"}.get(
+                       m.group(1).lower(), m.group(1).lower())
+        + " over " + (m.group(2) or m.group(3)), text,
+        flags=re.I)
+    text = re.sub(r"~\s*N\s*\(([^(),]{1,30}),\s*([^()]{1,30})\)",
+                  r" normal distribution, mean \1, variance \2",
+                  text)
+    text = re.sub(r"\bN\s*\(\s*0\s*,\s*1\s*\)",
+                  "standard normal distribution", text)
+    for _dist, _dist_name in (("Bin", "binomial"),
+                              ("Poisson", "Poisson"),
+                              ("Bernoulli", "Bernoulli"),
+                              ("Uniform", "uniform"),
+                              ("Exp", "exponential")):
+        text = re.sub(r"~\s*" + _dist + r"\s*\(([^()]{1,40})\)",
+                      " " + _dist_name + " distribution of "
+                      + r"\1", text)
+    _op = r"(?:[A-Za-z]|\d+(?:\.\d+)?)"
+    text = re.sub(r"\b(" + _op + r")\s+:\s+(" + _op + r")"
+                  r"\s*=\s*(" + _op + r")\s+:\s+(" + _op + r")\b",
+                  r"\1 anupaat \2 barabar \3 anupaat \4", text)
+    text = re.sub(r"\b(" + _op + r")\s+:\s+(" + _op + r")"
+                  r"\s+(?:anupaat|ratio)\b",
+                  r"\1 anupaat \2", text, flags=re.I)
     text = re.sub(r"\b(transpose|inverse|complement)\s+\1\b",
                   r"\1", text, flags=re.I)
     text = re.sub(r"([A-Za-z0-9\)])\s*\^\s*(\d+)\s*-\s*([A-Za-z])",
@@ -4775,6 +5515,25 @@ def _clean_for_speech(text):
                   r"variance of \1", text)
     text = re.sub(r"\bCov\(([^()]{1,60})\)",
                   r"covariance of \1", text)
+    # Stats/complex ke baaki function naam bracket samet
+    # bachte the: Corr(X, Y) "Corr of", SD(X) "SD of",
+    # Re(z) "Re of", Im(z) "image of" (linear algebra wala
+    # im(T) se takraav), arg(z)/conj(z) vaise ke vaise.
+    # Im sirf bade I wala (im(T) image hi rahe), SD sirf
+    # bracket wala (akela SD card bhi hota hai), argparse
+    # mein arg ke turant baad bracket nahi hota.
+    text = re.sub(r"\b[Cc]orr\(([^()]{1,60})\)",
+                  r"correlation of \1", text)
+    text = re.sub(r"\b(?:SD|Std\s?Dev)\(([^()]{1,60})\)",
+                  r"standard deviation of \1", text)
+    text = re.sub(r"\bRe\(([^()]{1,60})\)",
+                  r"real part of \1", text)
+    text = re.sub(r"\bIm\(([^()]{1,60})\)",
+                  r"imaginary part of \1", text)
+    text = re.sub(r"\barg\(([^()]{1,60})\)",
+                  r"argument of \1", text)
+    text = re.sub(r"\bconj\(([^()]{1,60})\)",
+                  r"conjugate of \1", text)
     text = re.sub(r"\{\s*([A-Za-z](?:\s*,\s*[A-Za-z])*)\s*\|\s*",
                   r"\1 jahan ", text)
     text = re.sub(r"\{\s*([A-Za-z](?:\s*,\s*[A-Za-z])*)\s*:\s*"
@@ -5039,6 +5798,20 @@ def _clean_for_speech(text):
             return match.group(0)
         return "set " + body.replace("'", "").replace(
             '"', "").strip()
+    # Brace wala ank-exponent/subscript set ban jata tha:
+    # 2^{10} "2 power set 10", x^{2} "x power set 2",
+    # a_{10} "a set 10", x_{1} + x_{2} dono "set" bolta tha,
+    # kyunki akela ank wala {10} neeche set niyam pakad leta
+    # hai aur asli ^{...} power niyam bahut baad mein hai.
+    # ^ ya _ ke turant baad wala ank-brace power/subscript
+    # hi hai, set nahi; use set niyam se pehle shabdon mein
+    # badlo. A = {10} aur {1, 2, 3} asli set hi rahenge
+    # (unke pehle ^/_ nahi hai), x^{-1}/x^{1/2}/a_{n+1}
+    # pehle se sahi the, woh is ank-only roop mein nahi aate.
+    text = re.sub(r"\^\s*\{\s*(\d+(?:\.\d+)?)\s*\}",
+                  r" power \1 ", text)
+    text = re.sub(r"_\s*\{\s*(\d+(?:\.\d+)?)\s*\}",
+                  r" \1 ", text)
     text = re.sub(r"(?<!set )\{\s*([^{}]{1,140}?)\s*\}",
                   _set_repl, text)
     # Dict literal ke brace gayab aur quote/colon bachte the:
@@ -5559,13 +6332,46 @@ def _clean_for_speech(text):
     # upar pehle hi aisa banta hai). Delhi -> Mumbai aur
     # A -> B reaction mein target shabd/akshar hai, wo "se"
     # hi rahe; ptr->data pointer upar pakda ja chuka hai.
-    text = re.sub(r"(?<![\w])([A-Za-z])\s*(?:->|→)\s*"
-                  r"(-\s*(?:∞|infinity)|∞|infinity|"
-                  r"-?\d+(?:\.\d+)?)(?![\w])",
-                  lambda m: m.group(1) + " tends to "
-                  + m.group(2).replace("-", "minus ", 1)
-                  .replace("∞", "infinity"), text)
+    # Bache roop bhi "se" bolte the: x→a / x→c / u→v (chhota
+    # akshar se chhota akshar), f(x)→L / f(x)→5, a_n→L /
+    # s_n→S, Δx→0 / θ→0, x→π, x→-a aur ek-tarfa x→0+ /
+    # x→a- / x→0^+ (0 plus bolta tha, plus side nahi).
+    # Ulta 20°C → 30°C mein C ko variable samajh kar
+    # "Celsius tends to 30" bolta tha — degree chinh ke
+    # baad wala akshar variable nahi hai. Sirf pakke ganit
+    # roop: chhota-akshar/function/sequence/Greek baayein,
+    # daayein ank/infinity/chhota akshar/L/S/pi; bade akshar
+    # sirf ank/infinity par (T→300), A→B/P→Q "se" hi rahe.
+    # f: x → y mapping (colon ke turant baad) nahi phansta.
+    def _limit_arrow_repl(match):
+        target = match.group(2)
+        side = match.group(3) or ""
+        target = (target.replace("-", "minus ", 1)
+                  .replace("+", "plus ", 1)
+                  .replace("∞", "infinity").replace("π", "pi"))
+        if side.endswith("+"):
+            target += " plus side"
+        elif side.endswith("-"):
+            target += " minus side"
+        return match.group(1) + " tends to " + target
+    _limit_rhs = (r"([-+]?\s*(?:∞|infinity)|∞|infinity|"
+                  r"[-+]?\d+(?:\.\d+)?|-?[a-z]|L|S|π)")
+    text = re.sub(
+        r"(?<![\w°])(?<!:\s)([A-Za-z]\s*\([^()]{1,30}\)|"
+        r"[A-Za-z]_[A-Za-z0-9]+|Δ[A-Za-z]|"
+        r"[θεδαβγλμφ]|[a-z])\s*(?:->|→)\s*"
+        + _limit_rhs + r"(\^?[+-])?(?![\w])",
+        _limit_arrow_repl, text)
+    text = re.sub(r"(?<![\w°])([A-Z])\s*(?:->|→)\s*"
+                  r"([-+]\s*(?:∞|infinity)|∞|infinity|"
+                  r"[-+]?\d+(?:\.\d+)?)(\^?[+-])?(?![\w])",
+                  _limit_arrow_repl, text)
     text = text.replace("->", " se ").replace("=>", " isliye ")
+    # Akela -∞ "- infinity" bolta tha (x < -∞ mein bhi).
+    # Limit-teer niyam ke baad rakho taaki x→-∞ ka "tends
+    # to minus infinity" na toote; interval wala roop upar
+    # pehle hi shabdon mein ban chuka hai.
+    text = re.sub(r"-\s*∞", "minus infinity", text)
     # Compound assignment sabse pehle: b -= 3 "- barabar", c *= 2
     # sirf "barabar" (* gayab) aur d /= 4 "by barabar" banta tha.
     # Lambe roop (**=, //=, <<=, >>=) chhote se pehle, warna
@@ -5783,6 +6589,12 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<![\w\)\]])(?:%[-+0#]*\d*(?:\.\d+)?"
                   r"(?:hh|ll|[hlLztj])?[diouxXeEfFgGcsapn%]"
                   r"(?![A-Za-z]))+", _format_repl, text)
+    # Akshar wala percent "x% of y / r% of P" modulo ban jata
+    # tha, jabki "of" ke saath ye hamesha percent hai. Sirf
+    # % ke turant baad "of" ho tabhi badlo; a % b modulo hi
+    # rahega.
+    text = re.sub(r"(\b[A-Za-z]\w*|\))\s*%\s+of\b",
+                  r"\1 percent of", text)
     # Modulo wala % percent nahi hai: a % b / 10 % 3 ko "modulo"
     # bolo. Ank ke baad shabd aaye (50% marks) to percent hi rahe.
     text = re.sub(r"(\b[a-zA-Z_]\w*|\)|\])\s*%\s*(?=[a-zA-Z_]\w*|\d)",
@@ -6280,7 +7092,7 @@ def _clean_for_speech(text):
     text = re.sub(r"\b(ratio|anupaat)\s+(\d+)\s*:\s*(\d+)\b",
                   r"\1 \2 anupaat \3", text, flags=re.I)
     text = re.sub(r"\b(\d+)\s*:\s*(\d+)\s+(ratio|anupaat)\b",
-                  r"\1 anupaat \2 \3", text, flags=re.I)
+                  r"\1 anupaat \2", text, flags=re.I)
     # Khel ka score wala colon bhi bachta tha: score 3:2,
     # 3:2 se jeeta. Sirf score/result/match shabd ke saath ya
     # jeet/haar se pehle badlo, taaki samay 3:45 na phanse.
@@ -6486,8 +7298,17 @@ def _clean_for_speech(text):
     # Q1-Q5 / Q.1-Q.5 aur 9th-12th / 1st-3rd range mein hyphen
     # vaise ka vaisa bachta tha ("Question 1-Question 5",
     # "ninth-twelfth"); range hai, "se" bolo.
+    def _q_range_repl(m):
+        # IQR = Q3 - Q1 range nahi, quartile ka antar hai;
+        # aas-paas IQR ho to quartile bolo (neeche wala
+        # quartile niyam iske baad kabhi lagta hi nahi tha).
+        if (m.group(1), m.group(2)) == ("3", "1") and re.search(
+                r"\bIQR\b",
+                text[max(0, m.start() - 40):m.end() + 40]):
+            return "quartile 3 se quartile 1"
+        return "Question %s se Question %s" % m.groups()
     text = re.sub(r"\bQ\.?\s*(\d+)\s*[-–—]\s*Q\.?\s*(\d+)\b",
-                  r"Question \1 se Question \2", text)
+                  _q_range_repl, text)
     text = re.sub(r"\b(\d+(?:st|nd|rd|th))\s*[-–—]\s*"
                   r"(\d+(?:st|nd|rd|th))\b",
                   r"\1 se \2", text, flags=re.I)
@@ -8209,6 +9030,28 @@ def _clean_for_speech(text):
     # Chhota no. (roll no. 21), Q1 aur vol./ed./art. ank se pehle
     # poore shabdon mein; bina ank ke ye aise hi rehte hain.
     text = re.sub(r"\bno\.(?=\s*\d)", "number", text, flags=re.I)
+    # Stats ke quartile Q1/Q2/Q3 "Question 1/2/3" ban jate
+    # the. Sirf pakke quartile sandarbh pakdo: teeno ek saath
+    # quartile shabd ke paas, IQR wale hisaab mein, ya quartile
+    # shabd ke turant paas. Exam wala Q1/Q2/Q3 questions aur
+    # akela Q1 nahi phanste.
+    text = re.sub(r"\bQ1\s*,\s*Q2\s*,\s*Q3\b"
+                  r"(?=[^.]{0,30}\bquartiles?\b)",
+                  "quartile 1, quartile 2, quartile 3", text,
+                  flags=re.I)
+    # IQR hisaab tak Q3 "Q 3 se Q 1" ban chuka hota hai,
+    # isliye Q aur ank ke beech space bhi chalega.
+    text = re.sub(r"(\bIQR\b[^.]{0,40})",
+                  lambda m: re.sub(r"\bQ\s*([123])\b",
+                                   r"quartile \1", m.group(1)),
+                  text)
+    text = re.sub(r"\bQ\s*3\s*(?:-|se)\s*Q\s*1\b"
+                  r"(?=[^.]{0,30}\bIQR\b)",
+                  "quartile 3 se quartile 1", text)
+    text = re.sub(r"\bquartile\s+Q\s*([123])\b", r"quartile \1",
+                  text, flags=re.I)
+    text = re.sub(r"\bQ\s*([123])\s+quartile\b", r"quartile \1",
+                  text, flags=re.I)
     text = re.sub(r"\bQ\.?\s*(\d+)\b", r"Question \1", text)
     text = re.sub(r"\bvol\.(?=\s*\d)", "volume", text, flags=re.I)
     text = re.sub(r"\bed\.(?=\s*\d)", "edition", text, flags=re.I)
@@ -8613,6 +9456,26 @@ def _clean_for_speech(text):
     text = text.replace("×", " guna ").replace("÷", " bhaag ").replace("−", " minus ")
     text = re.sub(r"°\s*C\b", " degree Celsius", text)
     text = re.sub(r"°\s*F\b", " degree Fahrenheit", text)
+    # Coordinate disha shabdon mein: 28.6°N pehle "28.6 degree N",
+    # 28°36′N "28 degree 36 minuteN" chipka bolta tha. Ank ke
+    # saath ° aur turant baad N/S/E/W ho tabhi disha bolo; aam
+    # angle 45° aur tapman °C/°F upar pehle pakde ja chuke.
+    _direction = {"N": "north", "S": "south",
+                  "E": "east", "W": "west"}
+
+    def _dms_word(match):
+        word = (match.group(1) + " degree " + match.group(2)
+                + " minute")
+        if match.group(3):
+            word += " " + match.group(3) + " second"
+        return word + " " + _direction[match.group(4)]
+
+    text = re.sub(r"(\d{1,3})°\s*(\d{1,2})['′]"
+                  r"(?:\s*(\d{1,2})[\"″])?\s*([NSEW])\b",
+                  _dms_word, text)
+    text = re.sub(r"(\d+(?:\.\d+)?)°\s*([NSEW])\b",
+                  lambda m: (m.group(1) + " degree "
+                             + _direction[m.group(2)]), text)
     text = text.replace("°", " degree ").replace("•", " ")
     # Roz-marra ke chinh galat bolte the: scale 1:100 ka colon
     # bachta tha, 24/7 "24 by 7", 1000s of students mein s
@@ -8747,6 +9610,29 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<![\d.])(\d{1,3}(?:\s*(?:\.|dot)\s*"
                   r"\d{1,3}){3})\s*/\s*(\d{1,2})(?![\d/])",
                   _cidr_repl, text)
+    # Sahi bhinn (proper fraction) Hindi class mein "bata"
+    # bolte hain: 1/2 "1 bata 2", 3/4 "3 bata 4" — pehle
+    # "1 by 2" bolta tha. Sirf ansh < har, har 2-16 pakdo;
+    # marks/rating/page/score sandarbh (5/10 marks, page
+    # 5/20, 10/10 rating) aur date/24-7 (upar nipat chuke)
+    # nahi phanste.
+    def _fraction_repl(m):
+        _num, _den = int(m.group(1)), int(m.group(2))
+        if not (1 <= _num < _den <= 16):
+            return m.group(0)
+        _before = m.string[max(0, m.start() - 24):m.start()].lower()
+        _after = m.string[m.end():m.end() + 24].lower()
+        if re.search(r"\b(page|pages|marks?|score|rating|rank|"
+                     r"question|chapter|unit|level|step|dot)\s*$",
+                     _before):
+            return m.group(0)
+        if re.match(r"\s*(marks?|score|rating|percent|%)\b",
+                    _after):
+            return m.group(0)
+        return m.group(1) + " bata " + m.group(2)
+
+    text = re.sub(r"(?<![\d./])(\d{1,2})\s*/\s*(\d{1,2})"
+                  r"(?![\d/])", _fraction_repl, text)
     # Bache chinh bhi shabdon mein: chhota/bada, slash, pipe, dollar, at.
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
@@ -8790,6 +9676,76 @@ def _clean_for_speech(text):
         text = text.replace(symbol, " " + word + " ")
     # Fractions, square/cube aur logic chinh shabdon mein; Dr./Prof.
     # jaise sankshipt shabd professor akshar-akshar na bole.
+    # Superscript akshar power shabdon mein: aⁿ, eˣ, 2ˣ, e⁻ˣ,
+    # aⁿ⁺¹, x²ⁿ pehle vaise ke vaise bachte the (e⁻ˣ mein sirf
+    # minus bolta, ˣ reh jata). Ank ke baad wala ordinal
+    # 1ˢᵗ/2ⁿᵈ/3ʳᵈ/4ᵗʰ power nahi, 1st/2nd/3rd/4th bolo.
+    # Sirf akshar wala superscript run pakdo; akela ²/³ square/
+    # cube aur ion charge (Fe²⁺) neeche apne niyam se chalenge.
+    text = re.sub(r"(\d)ˢᵗ\b", r"\1st", text)
+    text = re.sub(r"(\d)ⁿᵈ\b", r"\1nd", text)
+    text = re.sub(r"(\d)ʳᵈ\b", r"\1rd", text)
+    text = re.sub(r"(\d)ᵗʰ\b", r"\1th", text)
+    _sup_letter = dict(zip(
+        "ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ"
+        "ᴬᴮᴰᴱᴳᴴᴵᴶᴷᴸᴹᴺᴼᴾᴿᵀᵁⱽᵂ",
+        "abcdefghijklmnoprstuvwxyzABDEGHIJKLMNOPRTUVW"))
+    _sup_digit_map = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
+    _sup_letters = "".join(_sup_letter)
+    _sup_digits = "".join(_sup_digit_map)
+
+    def _sup_letter_word(match):
+        tokens = []
+        for char in match.group(1):
+            if char in _sup_digit_map:
+                if tokens and tokens[-1].isdigit():
+                    tokens[-1] += _sup_digit_map[char]
+                else:
+                    tokens.append(_sup_digit_map[char])
+            elif char == "⁻":
+                tokens.append("minus")
+            elif char == "⁺":
+                tokens.append("plus")
+            else:
+                tokens.append(_sup_letter[char])
+        # x²ⁿ ka "power 2 n" baad mein "square n" ban jata tha
+        # (matlab badal jata); ank ke baad akshar guna hai,
+        # isliye "power 2 guna n" bolo.
+        if (len(tokens) > 1 and tokens[0].isdigit()
+                and len(tokens[1]) == 1 and tokens[1].isalpha()):
+            # "power 2 guna n" bhi baad mein "square guna n"
+            # banta hai, isliye 2/3 shabd mein bolo.
+            tokens[0] = {"2": "do", "3": "teen"}.get(
+                tokens[0], tokens[0])
+            tokens.insert(1, "guna")
+        return " power " + " ".join(tokens) + " "
+
+    text = re.sub(
+        r"(?<=[A-Za-z0-9\)\]])([⁻⁺]?(?:[" + _sup_letters + r"]"
+        r"[" + _sup_letters + _sup_digits + r"⁻⁺]*|"
+        r"[" + _sup_digits + r"]+[" + _sup_letters + r"]"
+        r"[" + _sup_letters + _sup_digits + r"⁻⁺]*))",
+        _sup_letter_word, text)
+    # Ion charge wala superscript (Fe²⁺, SO₄²⁻, Na⁺, Cl⁻, e⁻)
+    # pehle "Fe square ⁺", "S O 4 square-", "Na⁺" (chinh gayab)
+    # aur "Cl power minus" bolta tha. Charge chinh superscript
+    # kataar ke aakhir mein ho aur pehle akshar/ank/subscript/
+    # bracket ho tabhi "2 plus / 2 minus / plus / minus" bolo;
+    # 10⁻³ aur 2⁻¹ mein chinh ke baad superscript ank hai, isliye
+    # wo power hi rahenge, sin⁻¹/A⁻¹ upar pehle pakde ja chuke.
+    _charge_digit = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
+
+    def _charge_word(match):
+        digits = match.group(1).translate(_charge_digit)
+        sign = "plus" if match.group(2) == "⁺" else "minus"
+        if digits in ("", "1"):
+            return " " + sign + " "
+        return " " + digits + " " + sign + " "
+
+    text = re.sub(r"(?<=[A-Za-z0-9₀₁₂₃₄₅₆₇₈₉ₐₑₕₖₗₘₙₚᵣₛₜᵤᵥₓ\)\]])"
+                  r"([⁰¹²³⁴⁵⁶⁷⁸⁹]*)([⁺⁻])"
+                  r"(?![⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻])",
+                  _charge_word, text)
     # Superscript ank power shabdon mein (x⁴, 10⁻³); akela ²/³ square/
     # cube hi rahe. Ye ²/³ wale replace se pehle chale, warna 10⁻³
     # ka ³ pehle cube ban kar power toot jata hai.
@@ -8839,7 +9795,7 @@ def _clean_for_speech(text):
     # pehle hi pakde ja chuke hain, wo nahi phanste.
     text = text.replace("∧", " and ").replace("∨", " or ")
     text = text.replace("¬", " not ").replace("∉", " belongs nahi karta ")
-    text = text.replace("⇒", " isliye ").replace("⇐", " kyunki ")
+    text = text.replace("⇒", " implies ").replace("⇐", " implied by ")
     text = text.replace("⇔", " if and only if ")
     text = text.replace("↦", " maps to ").replace("⟼", " maps to ")
     text = text.replace("⅔", " do tihai ").replace("⅕", " ek bata paanch ")
@@ -9188,7 +10144,7 @@ def _clean_for_speech(text):
         text = re.sub(r"(\d)\s*" + abbr + r"\b", r"\1 " + word, text)
     # Lambe teer, disha chinh aur bache aakriti chinh bhi shabdon
     # mein bolo, warna professor inhe bina bole aage badh jata tha.
-    text = text.replace("⟹", " isliye ").replace("⟸", " kyunki ")
+    text = text.replace("⟹", " implies ").replace("⟸", " implied by ")
     text = text.replace("⟺", " if and only if ")
     text = text.replace("⤴", " upar ").replace("⤵", " neeche ")
     text = text.replace("↩", " wapas ").replace("↪", " aage ")
@@ -10010,6 +10966,43 @@ def _clean_for_speech(text):
         text = re.sub(_pat, _word, text)
     text = re.sub(r"\b(sin|cos|tan|cot|sec|cosec)2\b",
                   r"\1 square", text)
+    # Hyperbolic/inverse trig aur sec/csc/cot ke chhote naam
+    # vaise ke vaise bachte the: sinh(x) "sinh of x", arcsin(x)
+    # "arcsin of x", sec(x) "sec of x", exp(x) "exp of x" —
+    # awaaz inhe ajnabee shabd ki tarah padh sakti thi. Poora
+    # naam bolo; sirf "of" wala ya ek-akshar/Greek arg wala roop
+    # pakdo taaki 5 sec (second), cot bed, exp growth, asin(x)
+    # code aur second/section/cotton na phansein. sin^2(x) /
+    # tan^2(theta) / ln^2(x) mein bracket bachta tha ("sin
+    # square(x)"), saada arg par bracket hata kar bolo;
+    # sin^2(x+1) wala operator arg pehle se "of" banta hai.
+    text = re.sub(
+        r"\b(sin|cos|tan|sec|csc|cot|sinh|cosh|tanh|coth|sech|"
+        r"csch|ln|log|exp)\s+(square|cube)\s*"
+        r"\(([A-Za-z0-9θφωλμπ]{1,12})\)",
+        r"\1 \2 \3", text, flags=re.I)
+    _trig_full = {
+        "sinh": "hyperbolic sine", "cosh": "hyperbolic cosine",
+        "tanh": "hyperbolic tangent",
+        "coth": "hyperbolic cotangent",
+        "sech": "hyperbolic secant",
+        "csch": "hyperbolic cosecant",
+        "arcsinh": "arc hyperbolic sine",
+        "arccosh": "arc hyperbolic cosine",
+        "arctanh": "arc hyperbolic tangent",
+        "arcsin": "arc sine", "arccos": "arc cosine",
+        "arctan": "arc tangent", "arcsec": "arc secant",
+        "arccsc": "arc cosecant", "arccot": "arc cotangent",
+        "sec": "secant", "csc": "cosecant", "cot": "cotangent",
+        "exp": "exponential"}
+    text = re.sub(
+        r"\b(arcsinh|arccosh|arctanh|arcsin|arccos|arctan|"
+        r"arcsec|arccsc|arccot|sinh|cosh|tanh|coth|sech|csch|"
+        r"sec|csc|cot|exp)(?=\s+(?:of|square|cube)\b|"
+        r"\s+(?:[A-Za-zθφωλμπ]|theta|alpha|beta|gamma|phi|pi|"
+        r"\d+(?:\.\d+)?[xyz]?)(?![A-Za-z0-9]))",
+        lambda m: _trig_full[m.group(1).lower()], text,
+        flags=re.I)
     text = re.sub(r"\bmc2\b", "m c square", text)
     text = re.sub(r"\)\s*2\b", ") square", text)
     text = re.sub(r"\)\s*3\b", ") cube", text)
@@ -10069,7 +11062,14 @@ def _clean_for_speech(text):
     # "iff a <=> b" ko "a iff b" aur "implies a => b" ko
     # "a implies b" bolo; akela <=> spaceship aur akela =>
     # isliye vaise hi rahen.
-    text = re.sub(r"\b(summation|sum)\s+sigma\b", r"\1", text,
+    text = re.sub(r"\b(summation|sum)\s+(?:sigma|summation)\b",
+                  r"\1", text, flags=re.I)
+    # "sigma Σ_{i=1}^n" / "pi Π_{i=1}^n" mein chinh ab
+    # summation/product banta hai, pehle wala naam dohra
+    # hai — sirf operator wala shabd rakho.
+    text = re.sub(r"\bsigma\s+summation\b", "summation", text,
+                  flags=re.I)
+    text = re.sub(r"\bpi\s+product\b", "product", text,
                   flags=re.I)
     text = re.sub(r"\b(product)\s+pi\b", r"\1", text, flags=re.I)
     text = re.sub(r"\b(limit)\s+limit\b", r"\1", text, flags=re.I)
