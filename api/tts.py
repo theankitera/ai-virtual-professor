@@ -1015,12 +1015,80 @@ def _clean_for_speech(text):
     # price $5 se $10 nahi phanste.
     text = re.sub(r"\$\$(.{1,300}?)\$\$", r" \1 ", text,
                   flags=re.S)
+    # Saada $...$ ganit bhi: $x$, $a + b$, $f(x)$, $2x + 3$,
+    # $theta$, $sin x$, $1/2$ "dollars x dollars" bolte the
+    # kyunki sirf \\ ^ _ = wala andar unwrap hota tha. Price
+    # jodi $5 aur $10 / $10-$20 / $5, $10 nahi phansni
+    # chahiye: andar prose shabd (3+ akshar, ganit naam
+    # chhod kar), aakhir mein operator/comma, ya akela
+    # poornank ho to dollars wala roop hi rakho. Ek akela
+    # shabd ($name$) variable hai, price nahi. \(...\) bhi
+    # LaTeX hai — "(x )" bracket bachta tha, use bhi kholo;
+    # C:\(folder) jaisa path colon ki wajah se nahi phansta.
+    _math_words = {
+        "sin", "cos", "tan", "sec", "csc", "cot", "log", "ln",
+        "exp", "lim", "min", "max", "det", "gcd", "lcm",
+        "alpha", "beta", "gamma", "delta", "theta", "lambda",
+        "mu", "pi", "sigma", "phi", "omega", "rho", "tau",
+        "epsilon", "zeta", "eta", "kappa", "nu", "xi", "psi",
+        "chi"}
     def _dollar_math(match):
         inner = match.group(1)
         if re.search(r"[\\^_=]", inner):
             return " " + inner + " "
-        return match.group(0)
+        s = inner.strip()
+        if not s or len(s) > 60:
+            return match.group(0)
+        if re.fullmatch(r"[A-Za-z]+", s):
+            return " " + s + " "
+        if re.fullmatch(r"\d+", s):
+            return match.group(0)
+        if not re.fullmatch(r"[A-Za-z0-9\s+\-*/()<>,.!'%|]+", s):
+            return match.group(0)
+        if s[-1] in "+-*/<>,(":
+            return match.group(0)
+        if not re.search(r"[A-Za-z+\-*/<>!%|]|\d\.\d", s):
+            return match.group(0)
+        # Sirf shabdon wala $...$ (\text jaisa) bhi kholo:
+        # $hello world$, $x and y$, $force is mass times
+        # acceleration$ "dollars ... dollars" bolte the.
+        # Price jodi nahi phansni chahiye: band $ ke turant
+        # baad ank ho ($5 and $10 mein dusra $ rakam kholta
+        # hai), andar ank-shabd/mudra/per ho ($five and
+        # $ten, $per kg and $per litre), ya shell variable
+        # naam ho ($HOME and $USER) to dollars hi rakho.
+        if re.fullmatch(r"[A-Za-z]+(?:[-'][A-Za-z]+)?"
+                        r"(?: [A-Za-z]+(?:[-'][A-Za-z]+)?)+", s):
+            _next = match.string[match.end():match.end() + 1]
+            _block = {
+                "zero", "one", "two", "three", "four", "five",
+                "six", "seven", "eight", "nine", "ten",
+                "eleven", "twelve", "thirteen", "fourteen",
+                "fifteen", "sixteen", "seventeen", "eighteen",
+                "nineteen", "twenty", "thirty", "forty",
+                "fifty", "sixty", "seventy", "eighty",
+                "ninety", "hundred", "thousand", "lakh",
+                "crore", "million", "billion", "dollar",
+                "dollars", "rupee", "rupees", "euro", "euros",
+                "pound", "pounds", "yen", "per", "home",
+                "user", "path", "pwd", "shell", "term",
+                "lang", "hostname", "editor", "display",
+                "appdata", "systemroot", "username",
+                "computername"}
+            if _next.isdigit() or any(
+                    _w.lower() in _block
+                    for _w in re.findall(r"[A-Za-z]+", s)):
+                return match.group(0)
+            return " " + s + " "
+        for _w in re.findall(r"[A-Za-z]+", s):
+            if len(_w) >= 3 and _w.lower() not in _math_words:
+                return match.group(0)
+        if re.match(r"\d+(?:\.\d+)?\s+[A-Za-z]", s):
+            return match.group(0)
+        return " " + s + " "
     text = re.sub(r"\$([^$\n]{1,120}?)\$", _dollar_math, text)
+    text = re.sub(r"(?<![A-Za-z0-9:])(?<!regex )(?<!pattern )"
+                  r"\\\(([^()\n]{1,120}?)\\\)", r" \1 ", text)
     for _ in range(2):
         text = re.sub(
             r"(?<![A-Za-z0-9])\\sqrt\[3\]\{([^{}]{1,60})\}",
@@ -1231,6 +1299,49 @@ def _clean_for_speech(text):
         r")(?![A-Za-z])",
         lambda m: _latex_sym[m.group(1)], text)
     text = re.sub(r"\\[,;:!]", " ", text)
+    # Function mapping f: R → R mein colon kabhi comma banta
+    # tha, kabhi vaise ka vaisa bachta tha (R^2/R+/ℝ wale
+    # roop mein), aur "R se R" mein "tak" gayab tha. Sirf
+    # ek-akshar naam + set-akshar (power/plus samet) domain
+    # aur codomain ho tabhi "f, R se R tak" bolo; note:/time:/
+    # Chapter 5: aur f: x → y (chhota akshar) nahi phanste.
+    _set_tok = (r"(?:ℝ|ℤ|ℚ|ℕ|ℂ|[A-Z])"
+                r"(?:\^\{?[A-Za-z0-9]+\}?|\+)?")
+    # Interval domain/codomain bhi: f: [0, 1] → R mein colon
+    # bachta tha aur bracket gayab, f: (a, b) → R "type tuple"
+    # banta tha, f: R → [0, ∞) mein "tends to" aa jata tha.
+    # Interval ko yahin shabdon mein bolo taaki baad wale
+    # interval/list niyam use na bigaadein; aam [0, 1] list,
+    # point (2, 3) aur x ∈ [0, 1] nahi phanste (mapping
+    # wala colon + teer dono chahiye).
+    _end_tok = r"(?:-?∞|-?\d+(?:\.\d+)?|[A-Za-z])"
+    _int_tok = (r"[\[(]\s*" + _end_tok + r"\s*,\s*"
+                + _end_tok + r"\s*[\])]")
+    def _mapping_words(match):
+        def side(tok):
+            m = re.fullmatch(
+                r"([\[(])\s*(.+?)\s*,\s*(.+?)\s*([\])])",
+                tok)
+            if not m:
+                return tok, False
+            lo = m.group(2).replace("∞", "infinity")
+            hi = m.group(3).replace("∞", "infinity")
+            kind = {("[", "]"): "band",
+                    ("(", ")"): "khula",
+                    ("[", ")"): "left band right khula",
+                    ("(", "]"): "left khula right band"}[
+                        (m.group(1), m.group(4))]
+            return (lo + " se " + hi + " tak " + kind
+                    + " interval"), True
+        dom, _ = side(match.group(2))
+        cod, cod_int = side(match.group(3))
+        tail = "" if cod_int else " tak"
+        return match.group(1) + ", " + dom + " se " + cod + tail
+    text = re.sub(
+        r"\b([A-Za-z])\s*:\s*(" + _set_tok + r"|"
+        + _int_tok + r")\s*(?:->|→)\s*(" + _set_tok
+        + r"|" + _int_tok + r")(?![\w^+\])])",
+        _mapping_words, text)
     # Double/triple integral aur differential: ∫∫ "integral
     # integral", ∭ vaise ka vaisa aur ∮ F · dr mein dr
     # "Doctor" bolta tha. Integral wali line mein hi dx/dr
@@ -1252,6 +1363,71 @@ def _clean_for_speech(text):
     text = re.sub(r"(?<=[0-9+,])\s*(?:\.\.\.|…)\s*"
                   r"(?=[+,0-9A-Za-z]|$)", " aur aage ", text)
     text = text.replace("î", " i hat ").replace("ĵ", " j hat ")
+    # Windows/UNC/relative backslash path regex niyam se pehle
+    # shabdon mein: C:\Users\anpur\Desktop\notes.pdf mein \D
+    # ko regex "ank ke alawa" aur \n ko "nayi line" samajh
+    # kar poora path tod deta tha ("C:, U, sers, a, npur..."),
+    # \\server\share aur .\src\main.py bhi bigadte the, jabki
+    # aakhir wala path niyam sahi bolta tha — bas wahan tak
+    # path bachta hi nahi tha. Sirf pakka path roop pakdo:
+    # drive akshar + :\ ya :/, UNC \\server\share, ./ ../ ~/
+    # wala, do ya zyada backslash wala relative, ya extension
+    # par khatm hone wala relative (src\main.py,
+    # src/components/Header.jsx). hello\nworld (ek backslash,
+    # extension nahi), regex \d+/\w+, LaTeX \alpha + \beta,
+    # ratio/samay aur a/b bhaag nahi phanste; segment LaTeX
+    # command ho to relative roop chhod do.
+    _seg = r"[\w.\-()]+(?: +[\w.\-()]+(?=[\\/]))*"
+    def _win_path_words(match):
+        token = match.group(0)
+        trail = ""
+        while token and token[-1] in ".,;:!?":
+            trail = token[-1] + trail
+            token = token[:-1]
+        if not token:
+            return match.group(0)
+        token = re.sub(r"^([A-Za-z]):([\\/])",
+                       lambda m: m.group(1) + " drive "
+                       + ("backslash " if m.group(2) == "\\"
+                          else "slash "), token)
+        token = token.replace("\\\\", "double backslash ")
+        token = token.replace("\\", " backslash ")
+        token = token.replace("/", " slash ")
+        token = token.replace(".", " dot ")
+        token = token.replace("~", "home")
+        return re.sub(r"\s+", " ", token).strip() + trail
+    # Quote ke andar wala path vaise ka vaisa bachta tha;
+    # shabdon mein badal kar double-quote mein rakho taaki
+    # open('C:\data\input.csv') "open of C drive..." bane
+    # aur r'C:\notes' raw-string niyam se sahi bole.
+    def _quoted_path_words(match):
+        class _M:
+            def group(self, _n=0):
+                return match.group(2)
+        return '"' + _win_path_words(_M()) + '"'
+    for _core in (
+            r"\\\\" + _seg + r"(?:\\" + _seg + r")+",
+            r"[A-Za-z]:[\\/]" + _seg
+            + r"(?:[\\/]" + _seg + r")*",
+            r"(?:\.\.?|~)[\\/]" + _seg
+            + r"(?:[\\/]" + _seg + r")*"):
+        text = re.sub(r"(['\"])(" + _core + r")\1",
+                      _quoted_path_words, text)
+        text = re.sub(r"(?<![\w\\/.])" + _core,
+                      _win_path_words, text)
+    def _rel_path_words(match):
+        token = match.group(0)
+        if any(part in _latex_cmds
+               for part in re.split(r"[\\/]", token)):
+            return token
+        return _win_path_words(match)
+    text = re.sub(
+        r"(?<![\w\\/.])" + _seg + r"(?:\\" + _seg + r"){2,}",
+        _rel_path_words, text)
+    text = re.sub(
+        r"(?<![\w\\/.])" + _seg + r"(?:[\\/]" + _seg + r")+"
+        + r"\.[A-Za-z]{1,8}(?![\w])",
+        _rel_path_words, text)
     text = re.sub(r"(?<![\w'\"])r(['\"])((?:(?!\1).){1,120}?)\1",
                   _regex_raw_repl, text, flags=re.I)
     text = re.sub(
@@ -1291,6 +1467,59 @@ def _clean_for_speech(text):
     text = re.sub(
         r"(['\"])((?:\\.|(?!\1)[^\\\n]){0,200}?)\1",
         _quoted_escape_words, text)
+    # Dict literal ki single-quote key ke andar ka colon/
+    # hyphen: {'a:b': 1} mein b ko bytes-prefix samajh kar
+    # "a colon bytes colon 1", {'a-b': 1} "a minus b" aur
+    # {'max-size': 5} mein hyphen vaise ka vaisa bachta tha,
+    # jabki index key d['a:b']/d['max-size'] sahi bolta hai.
+    # Sirf { ya comma ke baad wali key (aage colon pakka)
+    # ke quote hata kar andar ka colon/hyphen shabdon mein
+    # bolo; value wali string, set {'a', 'b'}, asli
+    # b'hello'/{'k': b'hello'} aur prose quote nahi
+    # phanste. Comma/bracket wali key chhod do.
+    def _dict_key_repl(match):
+        key = re.sub(r"(?<=\w)-(?=\w)", " hyphen ",
+                     match.group(2))
+        key = re.sub(r"\s*:\s*", " colon ", key).strip()
+        # Double-quote key rakho taaki aage wala dictionary
+        # niyam use pehchane; quote poori tarah hatane se
+        # "dictionary ... colon" ki jagah kaccha colon
+        # bach jata tha.
+        # Band quote se pehle space: "a colon b" mein aakhri
+        # b ko bytes-prefix niyam b" samajh leta tha.
+        return match.group(1) + '"' + key + ' "' + match.group(3)
+    text = re.sub(
+        r"([\{,]\s*)'([^'\n,\{\}\[\]()]{1,60})'(\s*:)",
+        _dict_key_repl, text)
+    # Container (list/tuple/set/call) ke andar colon wali
+    # string: ['a:b', 'c'] "list a:bytes ,c" (b bytes-prefix
+    # samjha gaya), ('db:host', ...) aur {'a:b', ...} mein
+    # colon vaise ka vaisa bachta tha, jabki dict/index key
+    # mein "colon" shabd bolta hai. Sirf [({ ya comma ke
+    # baad aur comma/band-bracket se pehle wali quoted
+    # string ke andar ka chipka colon (akshar ke dono ore,
+    # space nahi) shabdon mein bolo. Samay/ratio wala
+    # ank:ank (['10:30']) aur prose colon+space
+    # ('Error: ...') nahi phanste; akeli x = 'a:b' bhi
+    # vaise hi rahi (container sandarbh nahi).
+    def _container_colon_repl(match):
+        inner = match.group(3)
+        if not re.search(r"[A-Za-z]:|:\d*[A-Za-z]", inner):
+            return match.group(0)
+        inner = re.sub(r"(?<=[\w])\s*:\s*(?=[\w])",
+                       " colon ", inner).strip()
+        # Dict key ki tarah double-quote + band quote se
+        # pehle space, taaki aakhri b/r/f prefix na bane
+        # aur aage wale list/tuple niyam string pehchanen.
+        return match.group(1) + '"' + inner + ' "'
+    # Suffix lookahead mein rakho: comma kha lene se agli
+    # string ka peeche wala comma gayab ho jata tha aur
+    # ['a:b', 'x:y'] mein dusri string nahi pakdi jati thi.
+    text = re.sub(
+        r"([\[\(\{,]\s*)(['\"])"
+        r"([^'\"\n,\{\}\[\]()]{0,60}?[\w]:[\w][^'\"\n,\{\}\[\]()]{0,60}?)"
+        r"\2(?=\s*[,\)\]\}])",
+        _container_colon_repl, text)
     # Prefix se turant pehle quote ho to woh prefix nahi,
     # quote ke andar ka akshar hai: ["f", "g"] mein f ko
     # f-string aur ["a", "b", "c"] mein b ko bytes samajh
@@ -1423,6 +1652,50 @@ def _clean_for_speech(text):
                                 m.group(2))
                    else m.group(0)),
         text, flags=re.M)
+    # Label shabd ke baad wala bracket-marker comma-list mein
+    # function-call ban jata tha: "point (a), point (b)" mein
+    # pehla bracket bachta aur baaki "point of b" bolte the,
+    # "sub-part (b)"/"sub-section (b)" bhi "of b", "part
+    # (a)(i)" dono bracket samet aur "section 5(a)" vaise ka
+    # vaisa bachta tha — marker niyam sirf band-bracket ke
+    # baad space+shabd par chalta hai. Label shabd (part/
+    # section/clause/option/choice/answer/point/step/
+    # question/exercise/example/figure/diagram/rule, sub-
+    # wala roop samet) ke baad ek akshar/roman/ank wala
+    # bracket, uske chipka dusra aisa bracket aur ank ke
+    # chipka bracket (section 5(a)) yahin kholo; aage shabd
+    # ho to marker jaisa comma lagao. point (2, 3) coordinate
+    # (comma andar), f(x)/sin(x)/print(x) call, formula
+    # (a+b) aur (hello) nahi phanste.
+    def _label_bracket_repl(match):
+        word = match.group("word")
+        labels = [match.group("lab")]
+        if match.group("lab2"):
+            labels.append(match.group("lab2"))
+        spoken = word + " " + " ".join(labels)
+        rest = match.string[match.end():]
+        if re.match(r"\s+[A-Za-z]", rest):
+            spoken += ","
+        return spoken
+    text = re.sub(
+        r"\b(?P<word>(?:sub[- ]?)?(?:part|section|clause|"
+        r"option|choice|answer|point|step|question|exercise|"
+        r"example|figure|diagram|rule))\s+"
+        r"\(\s*(?P<lab>\d{1,2}|[a-zA-Z]|"
+        r"i{1,3}|iv|vi{1,3}|ix)\s*\)"
+        r"(?:\s*\(\s*(?P<lab2>\d{1,2}|[a-zA-Z]|"
+        r"i{1,3}|iv|vi{1,3}|ix)\s*\))?",
+        _label_bracket_repl, text, flags=re.I)
+    text = re.sub(
+        r"\b(?P<word>section|clause|part|rule)\s+"
+        r"(?P<num>\d{1,2})\s*"
+        r"\(\s*(?P<lab>[a-zA-Z]|i{1,3}|iv|vi{1,3}|ix)\s*\)",
+        lambda m: (m.group("word") + " " + m.group("num") +
+                   " " + m.group("lab") +
+                   ("," if re.match(
+                       r"\s+[A-Za-z]",
+                       m.string[m.end():]) else "")),
+        text, flags=re.I)
     # Spacing wala code roop bracket/dot samet bachta
     # tha: `result = fetch_data (url)` "fetch data
     # (url)", `obj . method ()` poora vaise ka vaisa,
@@ -2114,6 +2387,20 @@ def _clean_for_speech(text):
                   flags=re.I)
     text = re.sub(r"\bdeterminant\s*\|\s*([A-Z])\s*\|",
                   r"determinant of \1", text, flags=re.I)
+    # mod/modulus/absolute value ke saath wali khadi rekha
+    # bhi table samajh kar "mod, x" ban jati thi. Shabd ke
+    # baad ganit-roop andar wala |...| ho to "mod of x"
+    # bolo; table wali | Name | Age | aur akela |x| nahi
+    # phanste kyunki unke pehle ye shabd nahi hote.
+    def _mod_word_repl(m):
+        word = m.group(1).lower()
+        if word == "abs":
+            word = "absolute value"
+        return word + " of " + m.group(2)
+    text = re.sub(
+        r"\b(mod|modulus|absolute value|abs)(?:\s+of)?\s*"
+        r"\|\s*(-?[\w.]+(?:\s*[-+*/^]\s*-?[\w.]+)*)\s*\|",
+        _mod_word_repl, text, flags=re.I)
     def _table_line(line):
         stripped = line.strip()
         if stripped.count("|") < 2:
@@ -2877,7 +3164,8 @@ def _clean_for_speech(text):
     text = re.sub(r"°\s*F\b\s*degree\b", " degree Fahrenheit",
                   text, flags=re.I)
     for _sign, _word in (("₹", "rupees"), ("$", "dollars"),
-                         ("€", "euros"), ("£", "pounds")):
+                         ("€", "euros"), ("£", "pounds"),
+                         ("¥", "yen")):
         text = re.sub(re.escape(_sign) +
                       r"\s*(\d[\d,.]*)\s+" + _word + r"?\b",
                       r"\1 " + _word, text, flags=re.I)
@@ -2920,7 +3208,8 @@ def _clean_for_speech(text):
         ("not in", "∉"), ("degree", "°"),
         ("percent", "%"), (r"rupees?", "₹"),
         (r"dollars?", "$"), (r"euros?", "€"),
-        (r"pounds?", "£"), ("double dagger", "‡"),
+        (r"pounds?", "£"), ("yen", "¥"),
+        ("double dagger", "‡"),
         ("dagger", "†"), (r"if and only if", "⇔"),
         ("iff", "⇔"), ("there exists", "∃"),
         ("not", "¬"), ("and", "∧"), ("or", "∨"),
@@ -2936,7 +3225,13 @@ def _clean_for_speech(text):
         # kar "sigma i barabar 1 power n" banta tha. Limit
         # wala _/^ peeche ho to chinh mat hatao (pi Π bhi).
         _limit_guard = (r"(?!\s*[_^])"
-                        if _symbol in "σπΩω" else "")
+                        if _symbol in "σπΩω" else
+                        # square root √(x+1) mein chinh hatane
+                        # se bracket-scope (poora) kho jata tha;
+                        # chinh rakho, neeche root-scope use
+                        # "square root of ... poora" banayega aur
+                        # dohra shabd wahin saaf hoga.
+                        r"(?!\s*\()" if _symbol in "√∛∜" else "")
         text = re.sub(r"\b(" + _word + r")\s*[:\-]?\s*\(?\s*" +
                       re.escape(_symbol) + r"\s*\)?" + _limit_guard,
                       r"\1 ", text, flags=re.I)
@@ -2955,7 +3250,7 @@ def _clean_for_speech(text):
     # hain, isliye bacha hua roop seedha poora shabd banao.
     text = re.sub(r"√\s*root\b", "square root ", text,
                   flags=re.I)
-    text = re.sub(r"\broot\s*√", "square root ", text,
+    text = re.sub(r"\broot\s*√(?!\s*\()", "square root ", text,
                   flags=re.I)
     text = re.sub(r"∅\s*set\b", "empty set ", text, flags=re.I)
     text = re.sub(r"\b(?:set|empty)\s*∅", "empty set ", text,
@@ -3092,7 +3387,7 @@ def _clean_for_speech(text):
     _known_formula = {"NaCl", "HCl", "NaOH", "KOH", "CaO", "MgO",
                       "ZnO", "CuO", "FeS", "KCl", "NaBr", "AgCl",
                       "NH3", "CH4"}
-    def _formula_word(token):
+    def _formula_word(token, _after_digit=False):
         charge = ""
         body = token
         m = re.search(r"\^?(\d*)([+-])$", body)
@@ -3108,6 +3403,13 @@ def _clean_for_speech(text):
             body = body[m.end():]
         if not body:
             return None
+        # Akela C (5C charge, 5C2 combination) formula nahi
+        # maana jata — use C hi rakho taaki neeche coulomb/
+        # combination niyam lagein. Formula ke andar ank ke
+        # baad wala C (H2CO3, 2CO2, Fe2Cl6) coulomb ban jata
+        # tha, isliye use "see" likho; awaaz wahi rehti hai.
+        _lone_c = bool(re.fullmatch(r"C\d*", body))
+        _prev_digit = _after_digit or bool(coeff)
         parts = []
         i = 0
         while i < len(body):
@@ -3115,7 +3417,8 @@ def _clean_for_speech(text):
                 j = body.find(")", i)
                 if j < 0:
                     return None
-                inner = _formula_word(body[i + 1:j])
+                inner = _formula_word(body[i + 1:j],
+                                      _prev_digit)
                 if inner is None:
                     return None
                 parts.append(inner)
@@ -3124,6 +3427,9 @@ def _clean_for_speech(text):
                 if m:
                     parts.append("whole " + m.group(0))
                     i += m.end()
+                    _prev_digit = True
+                else:
+                    _prev_digit = inner.split()[-1].isdigit()
                 continue
             m = re.match(r"[A-Z][a-z]?", body[i:])
             if not m or m.group(0) not in _elements:
@@ -3133,13 +3439,17 @@ def _clean_for_speech(text):
             # isliye in aksharon ko dhwani mein likho.
             _sound = {"H": "aitch", "S": "ess", "N": "en",
                       "K": "kay", "F": "eff"}
+            if _prev_digit and not _lone_c:
+                _sound["C"] = "see"
             parts.append(" ".join(
                 _sound.get(ch, ch) for ch in m.group(0)))
             i += m.end()
+            _prev_digit = False
             m = re.match(r"\d+", body[i:])
             if m:
                 parts.append(m.group(0))
                 i += m.end()
+                _prev_digit = True
         if not parts:
             return None
         word = coeff + " ".join(parts)
@@ -3504,6 +3814,18 @@ def _clean_for_speech(text):
             out.append(text[i]); i += 1
         return "".join(out)
     text = _func_scope(text)
+    # Shabd ke saath wahi chinh ho to dohra bolta tha:
+    # norm ||v|| "norm norm of v", norm of ||v||, floor
+    # ⌊x⌋, ceiling ⌈x⌉, ceil ⌈x⌉, square root √(x+1)
+    # sab dohre. Upar chinh shabdon mein badal chuka hai,
+    # isliye dohra shabd yahin ek karo; akela ||v||/⌊x⌋/
+    # √(x+1) aur norm of v/floor of x nahi phanste.
+    text = re.sub(
+        r"\b(norm|floor|ceiling|square root|cube root|"
+        r"fourth root)\s+(?:of\s+)?\1\s+of\b",
+        r"\1 of", text, flags=re.I)
+    text = re.sub(r"\bceil\s+(?:of\s+)?ceiling\s+of\b",
+                  "ceiling of", text, flags=re.I)
     text = re.sub(
         r"(?<![\w\)\]\|])\|\s*(-?[A-Za-z0-9]{1,3}"
         r"(?:\s*[-+*/^]\s*-?[A-Za-z0-9]{1,3})+)\s*\|"
@@ -5846,6 +6168,35 @@ def _clean_for_speech(text):
                    "inf": "infimum"}.get(m.group(1).lower(),
                                          m.group(1).lower())
         + " of " + m.group(2), text, flags=re.I)
+    # MAX_VALUE/max_size jaise code naam subscript niyam se
+    # "maximum over VALUE" bolte the (ek akshar pakad kar
+    # baaki shabd chipak jata tha). Bade aksharon wala
+    # MAX_<SHABD> aur angrezi naap-shabd wala max_value
+    # pehchan-naam hai, ganit subscript nahi: "maximum
+    # value" bolo. max_x/max_{x}/max_theta subscript hi
+    # rahenge, isliye akela akshar aur greek naam nahi liye.
+    _maxmin_name = {"max": "maximum", "min": "minimum",
+                    "sup": "supremum", "inf": "infimum"}
+    text = re.sub(
+        r"\b(MAX|MIN|SUP|INF|ARGMAX|ARGMIN)"
+        r"_([A-Z][A-Z0-9]{1,}(?:_[A-Z0-9]+)*)\b",
+        lambda m: _maxmin_name.get(m.group(1).lower(),
+                                   m.group(1).lower())
+        + " " + m.group(2).replace("_", " "), text)
+    text = re.sub(
+        r"\b(max|min|sup|inf|argmax|argmin)_"
+        r"((?:value|size|count|length|width|depth|height|weight|"
+        r"age|price|score|marks?|limit|capacity|retries|retry|"
+        r"temp|temperature|level|rate|amount|total|number|"
+        r"items?|users?|connections?|threads?|buffer|stack|"
+        r"queue|points?|percent(?:age)?|distance|speed|"
+        r"voltage|current|power|pressure|rainfall|name|"
+        r"salary|income|balance|quantity|volume|area|radius|"
+        r"diameter|time|duration|delay|timeout|attempts?)s?)"
+        r"(?![A-Za-z])",
+        lambda m: _maxmin_name.get(m.group(1).lower(),
+                                   m.group(1).lower())
+        + " " + m.group(2).lower(), text, flags=re.I)
     text = re.sub(
         r"\b(max|min|sup|inf|argmax|argmin)"
         r"\s*_\s*(?:\{([^{}]{1,30})\}|([A-Za-z]))",
@@ -6112,13 +6463,14 @@ def _clean_for_speech(text):
     # [0,1] (comma wala) aur index arr[0] nahi phanste.
     def _char_class_words(match):
         # arr[n-1] / dp[i-1][j-1] index hai, character
-        # class nahi: akshar-ank wala akela range naam se
-        # chipka ya naam-[...] chain ke baad ho to chhodo,
-        # index niyam "index n minus 1" bolega. [a-z] /
-        # [0-9] aur akela [n-1] class hi rahenge.
+        # class nahi: akela range naam se chipka ya
+        # naam-[...] chain ke baad ho to chhodo, index
+        # niyam "index n minus 1" bolega. a[n-m] aur
+        # x[a-z] bhi index-ghataav hain ("an se m tak"
+        # banta tha). Space wala [a-z] / [0-9] aur akela
+        # [n-1] class hi rahenge.
         inner = match.group(2)
-        if re.fullmatch(r"(?:[A-Za-z]-[0-9]|[0-9]-[A-Za-z])",
-                        inner):
+        if re.fullmatch(r"[A-Za-z0-9]-[A-Za-z0-9]", inner):
             before = match.string[:match.start()]
             if re.search(r"[A-Za-z_]\w*$", before) or \
                     re.search(r"[A-Za-z_]\w*(?:\[[^\]]*\])+$",
@@ -6491,7 +6843,36 @@ def _clean_for_speech(text):
         spoken = [match.group(1)]
         for inner in re.findall(r"\[([^\[\]]{1,40})\]", match.group(2)):
             inner = inner.strip()
-            if ":" in inner and "?" not in inner:
+            # Index ke andar hyphen ghataav hai, range nahi:
+            # arr[1-n]/arr[10-20]/a[len-1]/arr[len(arr)-1]
+            # mein hyphen vaise ka vaisa ya "10 se 20" banta
+            # tha (baad wala range niyam). Operand ke beech
+            # wala hyphen yahin "minus" karo; shuru wala
+            # minus (arr[-1], slice step -1) aur quote wali
+            # key nahi phanste. Slice ke har hisse par bhi
+            # yahi (a[1-n:2-m], a[1:10-2]).
+            if "'" not in inner and '"' not in inner:
+                inner = re.sub(
+                    r"(?<=[\w\)])\s*-\s*(?=[\w\(])",
+                    " minus ", inner)
+            # Quote wali key: d['a-b'] mein "a minus b prime"
+            # banta tha (band quote derivative samjha gaya) aur
+            # config['max-size'] mein hyphen vaise ka vaisa
+            # bachta tha. Quote hata kar key ka hyphen
+            # "hyphen" bolo; slice-colon wala hissa bhi
+            # quote key par nahi chalega (d['a:b']).
+            # Key ke andar ka colon bhi yahin "colon" bolo:
+            # d['a:b'] "a anupaat b" (ratio niyam), config
+            # ['db:host'] aur d['10:30'] mein colon vaise ka
+            # vaisa bachta tha. Dict key {'db:host': ...}
+            # pehle se "db colon host" bolta hai, wahi roop.
+            _qm = re.fullmatch(r"(['\"])(.+)\1", inner)
+            if _qm:
+                inner = re.sub(r"(?<=\w)-(?=\w)",
+                               " hyphen ", _qm.group(2))
+                inner = re.sub(r"\s*:\s*", " colon ",
+                               inner).strip()
+            elif ":" in inner and "?" not in inner:
                 parts = [part.strip() for part in inner.split(":")]
                 if len(parts) == 2:
                     inner = (parts[0] or "shuru") + " se " + \
@@ -6653,6 +7034,17 @@ def _clean_for_speech(text):
     text = text.replace("||=", " logical or barabar ")
     text = text.replace("&&=", " logical and barabar ")
     text = text.replace("??=", " nullish barabar ")
+    # JS template literal ka ${name} "dollars name" bolta tha
+    # (`Hello ${name}`, ${user.name}, ${a + b}); shell wala
+    # ${...} upar _shell_line mein pehle hi badal chuka hai,
+    # isliye bacha hua ${...} template/prose hai — $ aur
+    # brace hata kar andar wala expression hi bolo.
+    text = re.sub(r"\$\{([^{}]+)\}", r"\1", text)
+    # "spread ...args" / "spread operator ...args" mein
+    # spread do baar bolta tha; shabd pehle se ho to chinh
+    # wala dohraav hatao, akela ...args spread hi rahe.
+    text = re.sub(r"\b(spread(?:\s+operator)?)\s+\.\.\."
+                  r"(?=[A-Za-z_])", r"\1 ", text, flags=re.I)
     text = re.sub(r"(?<![\w.])\.\.\.(?=[A-Za-z_])", "spread ", text)
     text = re.sub(r"\s*:=\s*", " walrus assignment ", text)
     # Ternary operator ka niyam hi nahi tha: a > b ? a : b mein
@@ -7808,6 +8200,28 @@ def _clean_for_speech(text):
         return "Question %s se Question %s" % m.groups()
     text = re.sub(r"\bQ\.?\s*(\d+)\s*[-–—]\s*Q\.?\s*(\d+)\b",
                   _q_range_repl, text)
+    # Hyphen wala question label Q-1/Q-2 "Q minus 1" bolta tha,
+    # jabki Q1/Q.1 "Question 1" banta hai. Quartile/IQR ke paas
+    # Q-1 quartile hi hai; operator ke turant baad wala Q-1
+    # (x = Q-1) asal ghataav hai, use nahi chhuo. Space wala
+    # Q - 1 bhi ghataav hi rehta hai.
+    text = re.sub(r"\bquartile\s+Q[-–—]([123])\b",
+                  r"quartile \1", text, flags=re.I)
+    text = re.sub(r"(\bIQR\b[^.]{0,40})",
+                  lambda m: re.sub(r"\bQ[-–—]([123])\b",
+                                   r"quartile \1", m.group(1)),
+                  text)
+    def _q_hyphen_repl(m, _text=text):
+        before = _text[:m.start()].rstrip()
+        if before and before[-1] in "=+*/<>^%":
+            return m.group(0)
+        # =/+ jaise chinh is jagah tak "barabar/plus" shabd
+        # ban chuke hote hain, isliye woh roop bhi roko.
+        if re.search(r"(?:^|\s)(?:return|print|len|barabar|"
+                     r"plus|minus|guna|by)$", before):
+            return m.group(0)
+        return "Question " + m.group(1)
+    text = re.sub(r"\bQ[-–—](\d+)\b", _q_hyphen_repl, text)
     text = re.sub(r"\b(\d+(?:st|nd|rd|th))\s*[-–—]\s*"
                   r"(\d+(?:st|nd|rd|th))\b",
                   r"\1 se \2", text, flags=re.I)
@@ -7876,7 +8290,12 @@ def _clean_for_speech(text):
                   "Enrollment Number", text, flags=re.I)
     text = re.sub(r"\bCert\.?\s+No\.?(?=\s|$)",
                   "Certificate Number", text, flags=re.I)
-    text = re.sub(r"\bQ\.?\s+No\.?(?=\s|$)",
+    # Chipka roop Q.No.1/Q.No 1/Q No.1 bhi yahi kholo, warna
+    # "Q dot number1" bolta tha. Dot ya space mein se ek
+    # zaroor ho, taaki QNote jaisa shabd na phanse.
+    text = re.sub(r"\bQ(?:\.\s*|\s+)No\.?\s*(\d)",
+                  r"Question Number \1", text, flags=re.I)
+    text = re.sub(r"\bQ(?:\.\s*|\s+)No\.?(?=\s|$)",
                   "Question Number", text, flags=re.I)
     text = re.sub(r"\bPh\.?\s+No\.?(?=\s|$)", "Phone Number", text,
                   flags=re.I)
@@ -9591,8 +10010,33 @@ def _clean_for_speech(text):
     # Chipka hyphen wala roop bhi: sem-5 semester 5.
     text = re.sub(r"\bsem-(\d+)\b", r"semester \1", text,
                   flags=re.I)
-    text = re.sub(r"\b(Unit|Chapter|Module|Lecture)-(\d+)\b",
-                  r"\1 \2", text, flags=re.I)
+    # Baaki hyphen wale heading label bhi vaise ke vaise
+    # bachte the: Step-1/Phase-2/Figure-3.2/Table-2/
+    # Example-4/Exercise-5.1/Level-3/Class-10, aur
+    # Section-5C/Class-10A mein akshar coulomb/ampere ban
+    # jata tha. Ank ke saath chipka akshar vaise hi rakho
+    # (Section 5C), neeche wala Class/Section placeholder
+    # use section-akshar bana dega. Dashamlav wala ank
+    # (Figure-3.2) bhi chalega; well-known jaise shabd
+    # is list mein nahi hain, woh nahi phanste.
+    text = re.sub(
+        r"\b(Unit|Chapter|Module|Lecture|Step|Phase|Figure|"
+        r"Table|Example|Exercise|Section|Part|Level|Class|"
+        r"Grade|Division|Group|Batch|Room|Standard)"
+        r"-(\d+(?:\.\d+)?)([A-Za-z])?\b",
+        # Dashamlav ka dot yahin bolo, kyunki dot wala niyam
+        # is jagah se pehle nikal chuka hota hai.
+        lambda m: (m.group(1) + " "
+                   + m.group(2).replace(".", " dot ")
+                   + (m.group(3) or "")), text, flags=re.I)
+    text = re.sub(r"\bFig-(\d+(?:\.\d+)?)\b",
+                  lambda m: "Figure "
+                  + m.group(1).replace(".", " dot "),
+                  text, flags=re.I)
+    text = re.sub(r"\bEx-(\d+(?:\.\d+)?)\b",
+                  lambda m: "Example "
+                  + m.group(1).replace(".", " dot "),
+                  text, flags=re.I)
     # K-12 shiksha "K minus 12" banta tha; hyphen hata kar bolo.
     text = re.sub(r"\bK-12\b", "K 12", text)
     # COVID-19 / Omega-3 ka hyphen bhi minus jaisa padha ja sakta
