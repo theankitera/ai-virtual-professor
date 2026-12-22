@@ -1143,6 +1143,24 @@ def _clean_for_speech(text):
         r"√\[([0-9]+|[A-Za-z])\]\s*"
         r"([0-9]+(?:\.[0-9]+)?|[A-Za-z]\b)",
         lambda m: _root_words(m.group(1), m.group(2)), text)
+    # Plain sqrt[3](x)/sqrt[n](x)/sqrt[3]x "sqrt index 3 phir
+    # call of x" bolta tha, jabki \sqrt[3]{x} aur √[3](x)
+    # sahi the. Bina backslash wala index root bhi wahi
+    # shabdon mein bolo; akela sqrt[3] (indexing jaisa) aur
+    # aam sqrt(x)/sqrt16 nahi phanste.
+    text = re.sub(
+        r"\bsqrt\[([0-9]+|[A-Za-z])\]\{([^{}]{1,60})\}",
+        lambda m: _root_words(m.group(1), m.group(2)), text,
+        flags=re.I)
+    text = re.sub(
+        r"\bsqrt\[([0-9]+|[A-Za-z])\]\(([^()]{1,60})\)",
+        lambda m: _root_words(m.group(1), m.group(2)), text,
+        flags=re.I)
+    text = re.sub(
+        r"\bsqrt\[([0-9]+|[A-Za-z])\]\s*"
+        r"([0-9]+(?:\.[0-9]+)?|[A-Za-z]\b)",
+        lambda m: _root_words(m.group(1), m.group(2)), text,
+        flags=re.I)
     _sup_idx = {"²": "2", "³": "3", "⁴": "4", "⁵": "5",
                 "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
                 "ⁿ": "n", "ᵏ": "k"}
@@ -1271,6 +1289,9 @@ def _clean_for_speech(text):
         "notin": "∉", "subset": "⊂", "subseteq": "⊆",
         "supset": "⊃", "supseteq": "⊇", "cup": "∪",
         "cap": "∩", "emptyset": "∅", "varnothing": "∅",
+        "bigcup": "⋃", "bigcap": "⋂", "bigvee": "⋁",
+        "bigwedge": "⋀", "coprod": "∐", "bigoplus": "⨁",
+        "bigotimes": "⨂",
         "forall": "∀", "exists": "∃", "neg": "¬",
         "land": "∧", "lor": "∨", "to": "→",
         "rightarrow": "→", "leftarrow": "←",
@@ -1349,8 +1370,11 @@ def _clean_for_speech(text):
     text = text.replace("∫∫∫", " triple integral ")
     text = text.replace("∫∫", " double integral ")
     text = text.replace("∭", " triple integral ")
+    # Bounds wala int_a^b ... dx bhi integral line hai: usmein
+    # "integral" shabd us samay hota hi nahi, isliye dx chipka
+    # bachta tha jabki integral_a^b ... dx "d x" bolta tha.
     def _diff_line(line):
-        if not re.search(r"[∫∮]|integral", line):
+        if not re.search(r"[∫∮]|integral|\bint\s*_", line):
             return line
         line = re.sub(r"\bd([xyztrsuvVAS])(?![A-Za-z])",
                       r"d \1", line)
@@ -1532,11 +1556,20 @@ def _clean_for_speech(text):
     # shabdon mein badlo, warna neeche wala f-string niyam
     # use "f-string of x" bana deta tha. Bina bracket wala
     # f'' (x = f'', print(f'')) code wala khaali f-string
-    # hi raha, f'Hello {name}' bhi nahi phansta.
-    text = re.sub(r"(?<![\w'\"])f('''|'')(?=\s*\()",
-                  lambda m: "f " + ("triple prime"
-                  if m.group(1) == "'''" else "double prime")
-                  + " ", text)
+    # hi raha, f'Hello {name}' bhi nahi phansta. Ek prime
+    # wala f'(x) bhi yahin bachao: vaakya mein dusra prime
+    # (g'(x)) ho to f'...g' jodi f-string ban jati thi, aur
+    # f''''(x) chaar prime bhi f-string ''(x) bachta tha.
+    # Prime shabd ke baad space mat chhodo, warna "double
+    # prime (x) is" mein (x) suchi-marker samajh kar
+    # "double prime x, is" ban jata tha; chipka bracket
+    # aage prime-of niyam se "double prime of x" banta hai.
+    _f_prime_words = {"'": "prime", "''": "double prime",
+                      "'''": "triple prime",
+                      "''''": "four prime"}
+    text = re.sub(r"(?<![\w'\"])f(''''|'''|''|')(?=\s*\()",
+                  lambda m: "f " + _f_prime_words[m.group(1)],
+                  text)
     text = re.sub(r"(?<![\w'\"])f(['\"])"
                   r"((?:(?!\1).){0,120}?)\1",
                   _fstring_repl, text)
@@ -1752,6 +1785,82 @@ def _clean_for_speech(text):
         r"\b(?:return|await|yield|if|while|elif|and|or|not)\s+)"
         r"([a-z_]\w*(?:\.[a-z_]\w*)*)\s+\(([^()\n]{0,90})\)",
         _spaced_call_repl, text)
+    # Space wala ganit function bracket suchi-marker ban
+    # jata tha: "sin (x) is", "f (x) is", "arcsin (x) is",
+    # "sin^-1 (x) is", "P (A) is" sab "sin x, is" bolte
+    # the, aur "cos (1/2)"/"g (x+1)"/"h (t) =" mein bracket
+    # vaise ka vaisa ya guna banta tha — jabki chipka roop
+    # sin(x)/f(x+1)/inverse sin(x) sahi "of" bolta hai.
+    # Jaane-maane ganit naam (power/inverse samet), ek-
+    # akshar function aur prime ke baad wala space hata
+    # kar chipka roop bana do; tark ganit-roop hi ho (ek
+    # akshar/ank/Greek naam ya operator wala), taaki
+    # "Note (important)", "Hello Professor (sir)",
+    # "total (discount ke baad)", "option A (correct)"
+    # aur "print (hello world)" na phansein. Label wala
+    # point (a)/step (2) upar pehle hi khul chuka hai.
+    def _math_spaced_repl(match):
+        name = re.sub(r"\s+", "", match.group(1))
+        arg = match.group(2).strip()
+        words = re.findall(r"[A-Za-z]+", arg)
+        greek = {"theta", "alpha", "beta", "gamma",
+                 "delta", "phi", "pi", "omega", "lambda",
+                 "mu", "sin", "cos", "tan", "log", "ln"}
+        if not arg or any(len(w) > 1 and w.lower()
+                          not in greek for w in words):
+            return match.group(0)
+        if not (re.fullmatch(
+                r"[A-Za-z]|\d+(?:\.\d+)?", arg)
+                or arg.lower() in greek
+                or re.search(r"[+\-*/=<>|^°%,]|\d", arg)):
+            return match.group(0)
+        return name + "(" + arg + ")"
+    _math_names = (
+        r"arcsinh|arccosh|arctanh|arcsin|arccos|arctan|"
+        r"arcsec|arccsc|arccot|asin|acos|atan|sinh|cosh|"
+        r"tanh|coth|sech|csch|sin|cos|tan|cot|sec|cosec|"
+        r"csc|log|ln|exp|sqrt|inverse|prime")
+    _arc_full = {"arcsin": "arc sine",
+                 "arccos": "arc cosine",
+                 "arctan": "arc tangent",
+                 "arcsec": "arc secant",
+                 "arccsc": "arc cosecant",
+                 "arccot": "arc cotangent",
+                 "arcsinh": "arc hyperbolic sine",
+                 "arccosh": "arc hyperbolic cosine",
+                 "arctanh": "arc hyperbolic tangent"}
+    def _arc_repl(match):
+        arg = match.group(2).strip()
+        words = re.findall(r"[A-Za-z]+", arg)
+        greek = {"theta", "alpha", "beta", "gamma",
+                 "delta", "phi", "pi", "omega", "lambda",
+                 "mu", "sin", "cos", "tan", "log", "ln"}
+        if not arg or any(len(w) > 1 and w.lower()
+                          not in greek for w in words):
+            return match.group(0)
+        return (_arc_full[match.group(1).lower()]
+                + " of " + arg)
+    for _ in range(3):
+        # Arc naam ke bhinn tark mein bracket bachta tha:
+        # arccos(1/2)/arcsin (1/2) "arccos(1 bata 2)" bolte
+        # the, jabki arctan(1)/arcsin(x) sahi the. Poora
+        # naam + of seedha yahin bolo, tark aage ke
+        # niyamon se shabdon mein badlega.
+        text = re.sub(
+            r"\b(arcsinh|arccosh|arctanh|arcsin|arccos|"
+            r"arctan|arcsec|arccsc|arccot)\s*"
+            r"\(([^()\n]{1,40})\)",
+            _arc_repl, text, flags=re.I)
+        text = re.sub(
+            r"\b((?:" + _math_names +
+            r")(?:\s*\^\s*-?\d+)?)\s+\(([^()\n]{1,40})\)",
+            _math_spaced_repl, text, flags=re.I)
+        text = re.sub(
+            r"(?<![A-Za-z])([A-Za-z]|[α-ωΑ-Ω])"
+            r"\s+\(([^()\n]{1,40})\)",
+            _math_spaced_repl, text)
+        text = re.sub(r"([A-Za-z])('{1,4})\s+\(",
+                      r"\1\2(", text)
     # Chained/indexed call ke bracket vaise ke vaise
     # bachte ya argument gayab ho jata tha: `make()(5)`
     # "make(5)", `f(1)(2)` "f of 1(2)", `funcs[0](5)`
@@ -2385,20 +2494,24 @@ def _clean_for_speech(text):
                   r"\s*=\s*\|\s*\2\s*\|",
                   r"\1(\2) = determinant of \2", text,
                   flags=re.I)
-    text = re.sub(r"\bdeterminant\s*\|\s*([A-Z])\s*\|",
+    text = re.sub(r"\b(?:det|determinant)(?:\s+of)?\s*"
+                  r"\|\s*([A-Z])\s*\|",
                   r"determinant of \1", text, flags=re.I)
     # mod/modulus/absolute value ke saath wali khadi rekha
     # bhi table samajh kar "mod, x" ban jati thi. Shabd ke
     # baad ganit-roop andar wala |...| ho to "mod of x"
     # bolo; table wali | Name | Age | aur akela |x| nahi
-    # phanste kyunki unke pehle ye shabd nahi hote.
+    # phanste kyunki unke pehle ye shabd nahi hote. Akela
+    # absolute |x| bhi "absolute, x" banta tha, use bhi
+    # absolute value of x bolo.
     def _mod_word_repl(m):
         word = m.group(1).lower()
-        if word == "abs":
+        if word in ("abs", "absolute"):
             word = "absolute value"
         return word + " of " + m.group(2)
     text = re.sub(
-        r"\b(mod|modulus|absolute value|abs)(?:\s+of)?\s*"
+        r"\b(mod|modulus|absolute value|absolute|abs)"
+        r"(?:\s+of)?\s*"
         r"\|\s*(-?[\w.]+(?:\s*[-+*/^]\s*-?[\w.]+)*)\s*\|",
         _mod_word_repl, text, flags=re.I)
     def _table_line(line):
@@ -3252,6 +3365,14 @@ def _clean_for_speech(text):
                   flags=re.I)
     text = re.sub(r"\broot\s*√(?!\s*\()", "square root ", text,
                   flags=re.I)
+    # sqrt √x aur root ∛x/∜x bhi dohre bolte the; bracket
+    # wala roop neeche scope-niyam ke baad saaf hota hai.
+    text = re.sub(r"\bsqrt\s*√(?!\s*\()", "square root ", text,
+                  flags=re.I)
+    text = re.sub(r"\broot\s*∛(?!\s*\()", "cube root ", text,
+                  flags=re.I)
+    text = re.sub(r"\broot\s*∜(?!\s*\()", "fourth root ", text,
+                  flags=re.I)
     text = re.sub(r"∅\s*set\b", "empty set ", text, flags=re.I)
     text = re.sub(r"\b(?:set|empty)\s*∅", "empty set ", text,
                   flags=re.I)
@@ -3285,6 +3406,25 @@ def _clean_for_speech(text):
                   r"\s+(?:element|belongs)\b(?!\s+of\b)",
                   r"\1 belongs nahi karta \2", text,
                   flags=re.I)
+    # Line ki shuruaat wala label bhi dohra bolta tha:
+    # union A ∪ B "union A union B", Union: A ∪ B mein
+    # colon type ban jata tha, belongs x ∈ A aur implies
+    # p ⇒ q bhi dohre. Sirf shuruaat/vaakya ke baad wala
+    # label hatao; The union A ∪ B is a set aur union of
+    # A and B is A ∪ B nahi phanste.
+    for _label, _sym, _spoken in (
+            ("union", "∪", "union"),
+            ("intersection", "∩", "intersection"),
+            ("subset", "⊂", "subset"),
+            ("superset", "⊃", "superset"),
+            ("belongs", "∈", "belongs to"),
+            ("implies", "⇒", "implies")):
+        text = re.sub(
+            r"(^|(?<=[.;:]\s))" + _label + r"\s*:?\s*" +
+            _set_op + r"\s*" + re.escape(_sym) + r"\s*" +
+            _set_op,
+            r"\1\2 " + _spoken + r" \3", text,
+            flags=re.I | re.M)
     for _word, _symbol in (("sum", "∑"), ("integral", "∫"),
                            ("product", "∏")):
         # Limit chipki ho (∑_{i=1}) to beech mein space mat do,
@@ -3545,14 +3685,17 @@ def _clean_for_speech(text):
         text)
     _limit_name = {"∫": "integral", "∮": "contour integral",
                    "∑": "summation", "Σ": "summation",
-                   "∏": "product", "Π": "product"}
+                   "∏": "product", "Π": "product",
+                   "⋃": "union", "⋂": "intersection",
+                   "⋁": "or", "⋀": "and", "∐": "coproduct",
+                   "⨁": "direct sum", "⨂": "tensor product"}
     def _limit_repl(match):
         lower = match.group(2).replace("=", " barabar ")
         upper = match.group(3)
-        tail = "," if match.group(1) in "∑Σ∏Π" else ""
+        tail = "," if match.group(1) not in "∫∮" else ""
         return "%s %s se %s tak%s" % (
             _limit_name[match.group(1)], lower, upper, tail)
-    _sym = r"([∫∮∑Σ∏Π])"
+    _sym = r"([∫∮∑Σ∏Π⋃⋂⋁⋀∐⨁⨂])"
     text = re.sub(_sym + r"_\{([^{}]{1,24})\}\^\{([^{}]{1,24})\}",
                   _limit_repl, text)
     text = re.sub(_sym + r"_\{([^{}]{1,24})\}\^([-+0-9A-Za-z∞π]{1,10})",
@@ -3576,24 +3719,60 @@ def _clean_for_speech(text):
     # barabar 1 power n" banta tha. Unhi ko summation/product/
     # integral "se ... tak" bolo; aam shabd sum/int bina limit
     # ke nahi phanste. \infty bhi shabdon mein bolo.
+    # Poore shabd integral_0^1 / summation_{i=1}^n /
+    # product_i=1^n / union_{i=1}^n / intersection_i=1^n aur
+    # bina-brace barabar wala sum_i=1^n bhi "power n" bolte
+    # the — ve bhi wahi "se ... tak" bolo. integral calculus,
+    # product of, union of, sum_total, integral_value, x_1^2
+    # nahi phanste (limit ke dono sire chahiye).
     text = text.replace("\\infty", "infinity")
     _word_limit = {"sum": "summation", "prod": "product",
-                   "int": "integral"}
+                   "int": "integral", "integral": "integral",
+                   "summation": "summation",
+                   "product": "product", "union": "union",
+                   "intersection": "intersection",
+                   "bigcup": "union", "bigcap": "intersection",
+                   "bigvee": "or", "bigwedge": "and",
+                   "coprod": "coproduct",
+                   "bigoplus": "direct sum",
+                   "bigotimes": "tensor product"}
     def _word_limit_repl(match):
         lower = match.group(2).replace("=", " barabar ")
-        tail = "," if match.group(1) in ("sum", "prod") else ""
+        tail = "," if match.group(1) not in ("int", "integral") \
+            else ""
         return "%s %s se %s tak%s" % (
             _word_limit[match.group(1)], lower,
             match.group(3), tail)
-    _wl = r"\b(sum|prod|int)"
+    _wl = (r"\b(integral|summation|intersection|product|union"
+           r"|bigcup|bigcap|bigvee|bigwedge|coprod|bigoplus"
+           r"|bigotimes|sum|prod|int)")
+    _wl_lo = r"([-+0-9A-Za-z∞]{1,10}(?:=[-+0-9A-Za-z∞]{1,10})?)"
     text = re.sub(_wl + r"_\{([^{}]{1,24})\}\^\{([^{}]{1,24})\}",
                   _word_limit_repl, text)
     text = re.sub(_wl + r"_\{([^{}]{1,24})\}\^([-+0-9A-Za-z∞]{1,10})",
                   _word_limit_repl, text)
-    text = re.sub(_wl + r"_([-+0-9A-Za-z∞]{1,10})\^\{([^{}]{1,24})\}",
+    text = re.sub(_wl + r"_" + _wl_lo + r"\^\{([^{}]{1,24})\}",
                   _word_limit_repl, text)
-    text = re.sub(_wl + r"_([-+0-9A-Za-z∞]{1,10})\^([-+0-9A-Za-z∞]{1,10})",
+    text = re.sub(_wl + r"_" + _wl_lo + r"\^([-+0-9A-Za-z∞]{1,10})",
                   _word_limit_repl, text)
+    # Bina-limit plain int f(x) dx / int x dx mein int vaise
+    # ka vaisa aur dx chipka bachta tha, jabki integral f(x)
+    # dx sahi bolta tha. Sirf aage function/akshar + d<akshar>
+    # ho tabhi integral bolo; x: int, int(x) conversion, type
+    # union int | str nahi phanste. p iff q mein iff bhi
+    # vaise ka vaisa bachta tha — if and only if bolo;
+    # diff/stiff/cliff shabd seema ki wajah se nahi phanste.
+    # int sin x dx / int e^x dx / int 2x dx / int (x+1) dx /
+    # int 1/x dx bhi vaise ke vaise bachte the; integrand ka
+    # pakka ganit roop + d<akshar> ho tabhi integral bolo.
+    text = re.sub(
+        r"\bint\s+((?:(?:sin|cos|tan|sec|csc|cot|log|ln|exp)"
+        r"\s+[A-Za-z]|[A-Za-z]\([^()]{0,24}\)"
+        r"|[0-9]+[A-Za-z]|[A-Za-z]\^[A-Za-z0-9]"
+        r"|\([^()]{1,24}\)|[0-9]+/[A-Za-z]|[A-Za-z])\s+)"
+        r"d([a-z])\b",
+        r"integral \1d \2", text)
+    text = re.sub(r"\biff\b", "if and only if", text)
     text = text.replace("∮", " contour integral ")
     # Limit bina wala Σx/Σf/Πx "sigma x / pi x" bolta tha,
     # jabki stats mein ye summation/product hai (mean = Σx/n,
@@ -3826,6 +4005,15 @@ def _clean_for_speech(text):
         r"\1 of", text, flags=re.I)
     text = re.sub(r"\bceil\s+(?:of\s+)?ceiling\s+of\b",
                   "ceiling of", text, flags=re.I)
+    # Akela root/sqrt bracket wale chinh ke saath bhi dohra
+    # bolta tha: root √(x+1) "root square root of...",
+    # sqrt √x, root ∛(x+1) "root cube root of...". Poora
+    # root-naam rakho, pehla chhota shabd hatao; root of x
+    # aur sqrt x nahi phanste.
+    text = re.sub(
+        r"\b(?:root|sqrt)\s+(?:of\s+)?"
+        r"(square root|cube root|fourth root)\b",
+        r"\1", text, flags=re.I)
     text = re.sub(
         r"(?<![\w\)\]\|])\|\s*(-?[A-Za-z0-9]{1,3}"
         r"(?:\s*[-+*/^]\s*-?[A-Za-z0-9]{1,3})+)\s*\|"
@@ -4181,17 +4369,47 @@ def _clean_for_speech(text):
     text = re.sub(r"\b([fgh])\s*\^\s*(?:\{\s*-1\s*\}|-1)"
                   r"\s*(?=\()",
                   r"inverse \1 ", text)
-    def _lim_repl(match):
-        target = match.group(2)
-        if target.endswith("+"):
+    # limsup/liminf vaise ke vaise bachte the ("limsup n se
+    # inf", LaTeX roop mein "backslash toinfinity") aur lim ka
+    # target inf/infty/pi ek akshar pakad kar "tends to i, nf"
+    # / "tends to p, i" bolta tha. limsup = limit superior,
+    # liminf = limit inferior bolo, subscript wala tends bhi.
+    def _lim_target(target):
+        if target.endswith("+") and len(target) > 1 \
+                and target[-2].isalnum():
             target = target[:-1] + " plus side"
-        elif target.endswith("-") and len(target) > 1:
+        elif target.endswith("-") and len(target) > 1 \
+                and target[-2].isalnum():
             target = target[:-1] + " minus side"
-        return "limit, %s tends to %s, " % (match.group(1), target)
+        for _short in ("infty", "inf"):
+            target = re.sub(r"\b" + _short + r"\b",
+                            "infinity", target)
+        target = target.replace("\\pi", "pi")
+        if target.startswith("+"):
+            target = target[1:]
+        return target
+    def _limsup_repl(match):
+        word = "limit superior" if match.group(1) == "sup" \
+            else "limit inferior"
+        if match.group(2):
+            return "%s, %s tends to %s, " % (
+                word, match.group(2),
+                _lim_target(match.group(3)))
+        return word + " "
+    text = re.sub(
+        r"\\?\blim\s*(sup|inf)(?![a-z])"
+        r"(?:\s*_\{?\s*([A-Za-z])\s*"
+        r"(?:->|→|\\to(?=infinity)|\\to\b)\s*"
+        r"([+-]?(?:\\pi|infinity|infty|inf|∞|pi"
+        r"|[0-9]+(?:\.[0-9]+)?|[A-Za-z])[+-]?)\s*\}?)?",
+        _limsup_repl, text)
+    def _lim_repl(match):
+        return "limit, %s tends to %s, " % (
+            match.group(1), _lim_target(match.group(2)))
     text = re.sub(r"\\?\blim\s*(?:_\{\s*)?([A-Za-z])\s*"
-                  r"(?:->|→|\\to\b)\s*"
-                  r"(-?(?:infinity|∞|[0-9]+(?:\.[0-9]+)?|[A-Za-z])"
-                  r"[+-]?)\s*\}?",
+                  r"(?:->|→|\\to(?=infinity)|\\to\b)\s*"
+                  r"([+-]?(?:\\pi|infinity|infty|inf|∞|pi"
+                  r"|[0-9]+(?:\.[0-9]+)?|[A-Za-z])[+-]?)\s*\}?",
                   _lim_repl, text)
     # Upar wale chinh (hat/vector/bar) bole hi nahi jaate the:
     # x̂ / ŷ / v⃗ / AB̅ / x̄ (mean) / θ̂ mein combining chinh
@@ -7843,6 +8061,24 @@ def _clean_for_speech(text):
     # Aam vaakya ka "!" (bahut badhiya!) aise hi rehta hai.
     text = re.sub(r"\b(\d+|[a-zA-Z])!\s+factorial\b", r"\1 factorial", text, flags=re.I)
     text = re.sub(r"\b(\d+|[a-zA-Z])!(?=\s*=)", r"\1 factorial", text)
+    # Shabd ke saath wahi chinh dohra bolta tha: inverse
+    # A^-1 "inverse A inverse", transpose A^T, factorial
+    # n! bhi. Chinh shabdon mein badal chuka hai, isliye
+    # inverse of A roop rakho; akela A^-1/A^T/n! aur
+    # inverse of A nahi phanste.
+    text = re.sub(
+        r"\b(inverse|transpose|factorial)(?:\s+of)?\s+"
+        r"([A-Za-z]|\d+)\s+\1\b",
+        r"\1 of \2", text, flags=re.I)
+    # Bracket wala chhota operand bhi dohra bolta tha:
+    # inverse (AB)^-1 "inverse (AB) inverse", transpose
+    # (A)^T, factorial (n)! bhi. Bracket hata kar
+    # "inverse of AB" bolo; bada bracket-operand roop
+    # aakhri safai mein saaf hota hai.
+    text = re.sub(
+        r"\b(inverse|transpose|factorial)(?:\s+of)?\s+"
+        r"\(([A-Za-z0-9]+)\)\s+\1\b",
+        r"\1 of \2", text, flags=re.I)
     # Logical NOT: !flag / !(a>b) ka "!" vaise ka vaisa bachta tha,
     # professor use bolta hi nahi tha. "!=" upar pehle hi hat chuka
     # hai; factorial/exclamation mein "!" ke baad shabd chipka nahi
@@ -11042,7 +11278,8 @@ def _clean_for_speech(text):
     # students' / class' mein base lamba shabd hai, 'x' quote
     # mein akshar se pehle quote hai aur 5'6" mein base ank hai —
     # ye sab nahi phanste.
-    for _marks, _word in (("'''", "triple prime"),
+    for _marks, _word in (("''''", "four prime"),
+                          ("'''", "triple prime"),
                           ("''", "double prime"),
                           ("'", "prime")):
         _pat = _marks.replace("'", "['’]")
@@ -11058,7 +11295,7 @@ def _clean_for_speech(text):
     # f(x) upar "f of x" banta hai. Prime ke turant baad wale
     # chhote bracket ko "of" mein badlo; coordinate (2,3)
     # prime ke baad nahi aata, wo nahi phansta.
-    text = re.sub(r"\b((?:triple|double) prime|prime)\s*"
+    text = re.sub(r"\b((?:four|triple|double) prime|prime)\s*"
                   r"\(([A-Za-z0-9][A-Za-z0-9 ]{0,12})\)",
                   r"\1 of \2", text)
     text = text.replace("⌀", " diameter ").replace("∟", " right angle ")
@@ -12093,6 +12330,26 @@ def _clean_for_speech(text):
                   flags=re.I)
     text = re.sub(r"\b(product)\s+pi\b", r"\1", text, flags=re.I)
     text = re.sub(r"\b(limit)\s+limit\b", r"\1", text, flags=re.I)
+    # Baaki operator naam + chinh/shabd roop bhi dohre bolte
+    # the: The integral int_a^b "integral integral", product
+    # prod_{k=1}^n, union bigcup_{i=1}^n, intersection
+    # bigcap, coproduct coprod, direct sum bigoplus, tensor
+    # product bigotimes, or bigvee "or or", and bigwedge,
+    # The maximum max_{x} / minimum min_{x} / supremum
+    # sup_{x} / infimum inf_{x}. Sirf chipka dohra naam ek
+    # karo; integral value / product of / maximum value /
+    # the maximum is max_{x} nahi phanste. Bina-limit
+    # "integral int f(x) dx" mein int chipka bachta tha,
+    # woh bhi ek karo.
+    text = re.sub(
+        r"\b(integral|product|union|intersection|coproduct"
+        r"|maximum|minimum|supremum|infimum)\s+\1\b",
+        r"\1", text, flags=re.I)
+    text = re.sub(r"\b(direct sum|tensor product)\s+\1\b",
+                  r"\1", text, flags=re.I)
+    text = re.sub(r"\b(or|and)\s+\1\b", r"\1", text, flags=re.I)
+    text = re.sub(r"\b(integral)\s+int\s+(?=\w+ of\b)",
+                  r"\1 ", text, flags=re.I)
     text = re.sub(r"\b(star)\s+guna\b", r"\1", text, flags=re.I)
     text = re.sub(r"\b(at)\s+at\b", r"\1", text, flags=re.I)
     text = re.sub(r"\biff\s+(\w+)\s+spaceship comparison\s+",
@@ -12595,6 +12852,72 @@ def _clean_for_speech(text):
     text = re.sub(r"\b(salary|price|budget|cost)\s+"
                   r"(\d+(?:\.\d+)?)k\b",
                   r"\1 \2 thousand", text)
+    # Bracket wala operand bhi dohra bolta tha: inverse
+    # (A+B)^-1 "inverse bracket A plus B inverse",
+    # transpose (A+B)^T, factorial (n+1)! "factorial
+    # bracket n plus 1 ka factorial", square/cube
+    # (x+1)^2/^3 bhi. Shabd ek baar rakho, "of bracket"
+    # bolo; akela (A+B)^-1/(n+1)! aur inverse of
+    # bracket... nahi phanste.
+    text = re.sub(
+        r"\b(inverse|transpose|factorial|square|cube)"
+        r"(?:\s+of)?\s+"
+        r"(bracket\s+(?!(?:ka|ki|ke|mein|hai)\b)"
+        r"[A-Za-z0-9]+"
+        r"(?:\s+(?:plus|minus|times|bata|power)\s+"
+        r"[A-Za-z0-9]+)*)"
+        r"\s+(?:ka\s+)?\1\b",
+        r"\1 of \2", text, flags=re.I)
+    # determinant/mod/absolute ke baad bracket operand
+    # mein "of" gayab tha: determinant (A+B)
+    # "determinant bracket A plus B", mod (a-b),
+    # absolute (x-2) bhi. det (AB) pehle se sahi hai.
+    text = re.sub(r"\bdeterminant\s+(bracket\b)",
+                  r"determinant of \1", text, flags=re.I)
+    text = re.sub(r"\bmod\s+(bracket\b)", r"mod of \1",
+                  text, flags=re.I)
+    text = re.sub(r"\babsolute\s+(bracket\b)",
+                  r"absolute value of \1", text, flags=re.I)
+    # int (x+1) dx / int (x-2) dt aakhir tak "int of x plus 1
+    # dx" banta hai (bracket wala spaced-call beech mein chalta
+    # hai) — integral ... d x bolo. int of x (dx bina) aur
+    # point of b nahi phanste.
+    text = re.sub(
+        r"\bint\s+of\s+([A-Za-z0-9][A-Za-z0-9 +\-]{0,23}?)"
+        r"\s+d([a-z])\b",
+        r"integral \1 d \2", text)
+    # lim ka Greek target (\pi/\alpha) upar wale niyam se
+    # nahi pakda jata tha: "lim x tends to pi", "lim x se
+    # alpha", "lim x se - pi" bachte the; 2pi/pi/2 par galat
+    # comma ("tends to 2, pi" / "tends to pi, by 2") aur
+    # 0^+/0^- par "power plus/minus" aata tha. Bache hue roop
+    # aakhir mein saaf karo. Akela subscript lim_n/limsup_n
+    # ka matlab n tends to infinity hota hai, wo bhi bolo.
+    _greek = (r"(?:pi|alpha|beta|gamma|delta|epsilon|"
+              r"theta|lambda|mu|phi|omega|infinity)")
+    text = re.sub(r"\blim\s+([A-Za-z])\s+tends to\s+"
+                  r"((?:minus\s+)?" + _greek +
+                  r"(?:\s+by\s+[0-9]+)?"
+                  r"(?:\s+(?:plus|minus) side)?)(?=\s|$)",
+                  r"limit, \1 tends to \2, ", text)
+    text = re.sub(r"\blim\s+([A-Za-z])\s+se\s+(-\s*)?("
+                  + _greek + r")(?=\s|$)",
+                  lambda m: "limit, %s tends to %s%s, " % (
+                      m.group(1),
+                      "minus " if m.group(2) else "",
+                      m.group(3)), text)
+    text = re.sub(r"(tends to [0-9]+),\s+(pi)\b(?!\s+(?:is|was|are)\b)",
+                  r"\1 \2,", text)
+    text = re.sub(r"(tends to pi),\s+(by [0-9]+)",
+                  r"\1 \2,", text)
+    text = re.sub(r"(tends\s+to\s+[0-9]+(?:\.[0-9]+)?)"
+                  r"\s*,\s+power\s+(plus|minus)\b",
+                  r"\1 \2 side,", text)
+    text = re.sub(r"\blimit (superior|inferior)\s+([nkm])"
+                  r"(?=\s|$)",
+                  r"limit \1, \2 tends to infinity, ", text)
+    text = re.sub(r"\blim\s+([nkm])(?=\s|$)",
+                  r"limit, \1 tends to infinity, ", text)
     return " ".join(text.split())
 
 
