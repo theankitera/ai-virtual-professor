@@ -797,6 +797,360 @@ def _clean_for_speech(text):
         "X": "ex", "Y": "why", "Z": "zed",
     }
 
+    # Spreadsheet (Excel/Sheets) wala cell range colon samet
+    # bachta tha: range A1:B10 "A 1:B 10", AA10:AB20 chipka,
+    # SUM(A1:A10) mein colon, Sheet1!A1:B2 mein "Sheet1!",
+    # 'My Sheet'!A1:B2 mein "not", $A$1:$B$10 mein "A 1 type
+    # B 10" aur $A1/A$1 mein dollars chipka bolta tha. Sirf
+    # pakka spreadsheet sandarbh pakdo: sheet-naam! wala,
+    # $ absolute wala, jaane-maane Excel function ke andar
+    # wala, barabar se shuru formula wala, ya range/cell/
+    # column/row/sheet/Excel shabd ke paas wala. Column
+    # 1-3 bade akshar, row 1 se shuru ank; A:B column-range
+    # aur 1:10 row-range bhi sirf usi sandarbh mein. Q1:Q5
+    # sawal, H2:O2 formula, ratio 3:2, samay 10:30, a:b,
+    # URL/path wala A1:B2, chhota a1:b10, A0:B2, price $10
+    # aur Class 10A nahi phanste. Range "se ... tak" bolo,
+    # $ ko dollar bolo taaki likha roop samajh aaye.
+    _cell = r"(\$?)([A-Z]{1,3})(\$?)([1-9]\d{0,6})"
+
+    def _cell_words(m, base):
+        parts = []
+        if m.group(base):
+            parts.append("dollar")
+        parts.append(" ".join(m.group(base + 1)))
+        if m.group(base + 2):
+            parts.append("dollar")
+        parts.append(m.group(base + 3))
+        return " ".join(parts)
+
+    def _sheet_range_repl(m):
+        sheet = m.group(1).strip("'")
+        spoken = sheet + ", " + _cell_words(m, 2)
+        if m.group(7):
+            spoken += " se " + _cell_words(m, 6) + " tak"
+        return spoken
+
+    # Sankshipt + usi ka poora shabd dohra bolta tha:
+    # "etc. vagera" -> "vagera vagera", "Dr. doctor Sharma"
+    # -> "Doctor doctor Sharma", "Fig. figure 2", "vs.
+    # versus", "approx. lagbhag", "dept. department",
+    # "Jan. January" bhi. Bina dot wala roop bhi (etc vagera,
+    # vs versus, fig figure) aur beech comma wala (etc.,
+    # vagera) bhi. Poora shabd turant baad ho to sankshipt
+    # hata do, poora shabd hi bolo; chain (etc. etc. vagera)
+    # bhi ek. Asal dohra shabd (doctor doctor, very very,
+    # ha ha), akela sankshipt (etc. sab, Dr. Sharma) aur
+    # "no number" (no = nahi) nahi phanste — no/co/ave/rd
+    # sirf dot wale roop mein.
+    for _abbr, _full in (
+            ("etc", "vagera"), ("vs", "versus"),
+            ("approx", "lagbhag|approximately"),
+            ("fig", "figure"), ("figs", "figures"),
+            ("ref", "reference"), ("refs", "references"),
+            ("dr", "doctor"), ("mr", "mister"),
+            ("mrs", "missis|missus"), ("ms", "miss"),
+            ("prof", "professor"), ("dept", "department"),
+            ("govt", "government"), ("univ", "university"),
+            ("vol", "volume"), ("ch", "chapter"),
+            ("sec", "section"), ("eq", "equation"),
+            ("sr", "senior"), ("jr", "junior"),
+            ("st", "street|saint"), ("smt", "shrimati"),
+            ("est", "estimated|estimate"),
+            ("max", "maximum"), ("min", "minimum"),
+            ("inc", "incorporated"), ("ltd", "limited"),
+            ("bros", "brothers"),
+            ("jan", "january"), ("feb", "february"),
+            ("mar", "march"), ("apr", "april"),
+            ("jun", "june"), ("jul", "july"),
+            ("aug", "august"), ("sep", "september"),
+            ("sept", "september"), ("oct", "october"),
+            ("nov", "november"), ("dec", "december")):
+        text = re.sub(
+            r"\b(?:%s\.?\s*,?\s+)+(?=(?:%s)\b)"
+            % (_abbr, _full), "", text, flags=re.I)
+    for _abbr, _full in (("no", "number"), ("co", "company"),
+                         ("ave", "avenue"), ("rd", "road")):
+        text = re.sub(
+            r"\b(?:%s\.\s*,?\s+)+(?=%s\b)"
+            % (_abbr, _full), "", text, flags=re.I)
+
+    # Ikai sankshipt + usi ka poora shabd dohra bolta tha:
+    # "Rs 500 rupees" -> "500 rupees rupees", "5 km
+    # kilometres" -> "5 kilometre kilometres", "Rs. rupees
+    # 500"/"km kilometres 5"/"kg kilograms 2" vaise ke
+    # vaise bachte the, "5 km/h kilometres per hour" aur
+    # "5 sq m square metres" poora dohra bolta tha. Poora
+    # shabd saath ho (beech mein ank ho tab bhi) to sankshipt
+    # hata do. Poora+poora roop bhi ek karo: "2 litre
+    # litres", "50 percent percent", "5 feet feet".
+    # Akela sankshipt (5 km, Rs 500), "length in inches"
+    # (in = mein, isliye bare in nahi), "second second"
+    # (pehla ordinal ho sakta hai) aur asal dohra shabd
+    # (doctor doctor, very very) nahi phanste.
+    _unit_pairs = (
+        ("rs", r"rupees?|rupaye?"), ("inr", r"rupees?"),
+        ("km", r"kilometres?|kilometers?"),
+        ("cm", r"centimetres?|centimeters?"),
+        ("mm", r"millimetres?|millimeters?"),
+        ("nm", r"nanometres?|nanometers?"),
+        ("m", r"metres?|meters?"),
+        ("kg", r"kilograms?"), ("mg", r"milligrams?"),
+        ("g", r"grams?"), ("ml", r"millilitres?|milliliters?"),
+        ("kl", r"kilolitres?|kiloliters?"),
+        ("l", r"litres?|liters?"),
+        ("sec", r"seconds?"), ("secs", r"seconds?"),
+        ("s", r"seconds?"),
+        ("min", r"minutes?"), ("mins", r"minutes?"),
+        ("hr", r"hours?"), ("hrs", r"hours?"), ("h", r"hours?"),
+        ("ft", r"feet|foot"), ("yd", r"yards?"),
+        ("mi", r"miles?"),
+        ("w", r"watts?"), ("kw", r"kilowatts?"),
+        ("mw", r"megawatts?"), ("v", r"volts?"),
+        ("hz", r"hertz"), ("khz", r"kilohertz"),
+        ("mhz", r"megahertz"), ("ghz", r"gigahertz"),
+        ("kb", r"kilobytes?"), ("mb", r"megabytes?"),
+        ("gb", r"gigabytes?"), ("tb", r"terabytes?"),
+        ("cal", r"calories?"), ("kcal", r"kilocalories?"),
+        ("pa", r"pascals?"), ("rpm", r"revolutions per minute"),
+    )
+    # Pehle chipke hue jode (km/h, sq m) — inke hisse alag
+    # niyam se aadhe na bachein.
+    for _abbr, _full in (
+            (r"km\s*/\s*h(?:r)?", r"kilometres? per hour|kilometers? per hour"),
+            ("kmph", r"kilometres? per hour|kilometers? per hour"),
+            (r"m\s*/\s*s", r"metres? per second|meters? per second"),
+            (r"sq\.?\s*m", r"square metres?|square meters?"),
+            (r"sq\.?\s*km", r"square kilometres?|square kilometers?"),
+            (r"sq\.?\s*ft", r"square feet|square foot"),
+            (r"cu\.?\s*m", r"cubic metres?|cubic meters?"),
+            (r"in\.", r"inches|inch")):
+        text = re.sub(
+            r"\b(?:%s\s*,?\s+)+(?=(?:%s)\b)"
+            % (_abbr, _full), "", text, flags=re.I)
+    for _abbr, _full in _unit_pairs:
+        # Sankshipt + ank + poora shabd: Rs 500 rupees.
+        text = re.sub(
+            r"\b%s\.?\s+(\d[\d,]*(?:\.\d+)?)\s+(?=(?:%s)\b)"
+            % (_abbr, _full), r"\1 ", text, flags=re.I)
+        # Sankshipt + poora shabd: 5 km kilometres,
+        # Rs. rupees 500, chain km km kilometres bhi.
+        text = re.sub(
+            r"\b(?:%s\.?\s*,?\s+)+(?=(?:%s)\b)"
+            % (_abbr, _full), "", text, flags=re.I)
+        # Ank + sankshipt + sankshipt: 5 km km.
+        text = re.sub(
+            r"(\d[\d,]*(?:\.\d+)?\s+%s\.?)\s+%s\.?\b"
+            % (_abbr, _abbr), r"\1", text, flags=re.I)
+    # Degree wala dohraav: 30 °C degree celsius.
+    text = re.sub(r"°\s*C\b\s+degree\s+celsius\b",
+                  " degree Celsius", text, flags=re.I)
+    text = re.sub(r"°\s*F\b\s+degree\s+fahrenheit\b",
+                  " degree Fahrenheit", text, flags=re.I)
+    # Poora shabd + wahi poora shabd (ekvachan/bahuvachan):
+    # 2 litre litres, 50 percent percent, 5 feet feet.
+    for _full in (
+            r"rupees?", r"dollars?", r"euros?", r"pounds?", "yen",
+            r"kilometres?|kilometers?", r"centimetres?|centimeters?",
+            r"millimetres?|millimeters?", r"metres?|meters?",
+            r"kilograms?", r"milligrams?", r"grams?",
+            r"millilitres?|milliliters?", r"litres?|liters?",
+            r"tonnes?", r"minutes?", r"hours?",
+            r"inches|inch", "feet|foot", r"yards?", r"miles?",
+            "percent", "celsius", "fahrenheit",
+            r"watts?", r"kilowatts?", r"volts?", "hertz",
+            r"kilohertz", r"megahertz", r"gigahertz",
+            r"kilobytes?", r"megabytes?", r"gigabytes?",
+            r"terabytes?", r"bytes?", r"calories?",
+            r"pascals?", r"newtons?", r"joules?", r"amperes?"):
+        text = re.sub(
+            r"\b(%s)\s+(?:%s)\b" % (_full, _full),
+            r"\1", text, flags=re.I)
+    # Chipka poora joda dohra: kilometres per hour
+    # kilometres per hour, square metres square metres.
+    for _full in (r"kilometres? per hour|kilometers? per hour",
+                  r"metres? per second|meters? per second",
+                  r"square metres?|square meters?",
+                  r"square kilometres?|square kilometers?",
+                  r"square feet|square foot",
+                  r"cubic metres?|cubic meters?",
+                  r"degree celsius", r"degree fahrenheit"):
+        text = re.sub(
+            r"\b(%s)\s+(?:%s)\b" % (_full, _full),
+            r"\1", text, flags=re.I)
+    # Chipka ank-ikai + poora shabd dohra bolta tha:
+    # "5km kilometres" -> "5 kilometre kilometres",
+    # "5ft feet", "30min minutes", "100g grams",
+    # "2L litres", "5v volts", "500Rs rupees",
+    # "5km/h kilometres per hour" poora dohra,
+    # "5sq m square metres" mein "s q m" bachta tha,
+    # "5sec seconds" mein sec guna ban jata tha,
+    # "6in inches" mein "i n" bachta tha. Sankshipt
+    # ank se chipka ho tab bhi poora shabd saath ho to
+    # sankshipt hata do. Akela chipka roop (5km, Rs.500,
+    # 5G network, 90s music, 10am) nahi phansta kyunki
+    # poora shabd turant baad chahiye.
+    for _abbr, _full in (
+            (r"km\s*/\s*h(?:r)?", r"kilometres? per hour|kilometers? per hour"),
+            ("kmph", r"kilometres? per hour|kilometers? per hour"),
+            (r"m\s*/\s*s", r"metres? per second|meters? per second"),
+            (r"sq\.?\s*km", r"square kilometres?|square kilometers?"),
+            (r"sq\.?\s*ft", r"square feet|square foot"),
+            (r"sq\.?\s*m", r"square metres?|square meters?"),
+            (r"cu\.?\s*m", r"cubic metres?|cubic meters?"),
+            (r"in\.?", r"inches|inch")):
+        text = re.sub(
+            r"(\d[\d,]*(?:\.\d+)?)\s*%s\s*,?\s+(?=(?:%s)\b)"
+            % (_abbr, _full), r"\1 ", text, flags=re.I)
+    for _abbr, _full in _unit_pairs:
+        # Ank chipka sankshipt + poora shabd: 5km kilometres.
+        text = re.sub(
+            r"(\d[\d,]*(?:\.\d+)?)%s\.?\s*,?\s+(?=(?:%s)\b)"
+            % (_abbr, _full), r"\1 ", text, flags=re.I)
+        # Sankshipt chipka ank + poora shabd: Rs.500 rupees,
+        # INR500 rupees. Ek-akshar sankshipt (H2O, V5, M5)
+        # nahi pakda jata.
+        if len(_abbr) >= 2:
+            text = re.sub(
+                r"\b%s\.?(\d[\d,]*(?:\.\d+)?)\s*,?\s+(?=(?:%s)\b)"
+                % (_abbr, _full), r"\1 ", text, flags=re.I)
+    # Rs ank /- poora shabd: Rs 500/- rupees, Rs.500/- rupees.
+    text = re.sub(
+        r"\b(?:rs|inr)\.?\s*(\d[\d,]*(?:\.\d+)?)\s*/-\s*,?\s+"
+        r"(?=rupees?\b)", r"\1 ", text, flags=re.I)
+    # per cent + percent dohra: 50 per cent percent,
+    # percent per cent, per cent per cent. Beech mein
+    # shabd ho (per cent matlab percent) to nahi phansta.
+    text = re.sub(
+        r"\b(per\s+cent|percent)\s+(?:per\s+cent|percent)\b",
+        r"\1", text, flags=re.I)
+
+    text = re.sub(
+        r"(?<![\w/\\])('[^'\n]{1,40}'|[A-Za-z_]\w{0,40})!"
+        + _cell + r"(?:\s*:\s*" + _cell + r")?"
+        r"(?![A-Za-z0-9_])",
+        _sheet_range_repl, text)
+
+    def _dollar_range_repl(m):
+        spoken = _cell_words(m, 1)
+        if m.group(6):
+            spoken += " se " + _cell_words(m, 5) + " tak"
+        return spoken
+
+    # $ wala roop akele bhi pakka spreadsheet hai; bina $
+    # wala aam A1 yahan nahi pakdo (cell A1 purana roop).
+    text = re.sub(
+        r"(?<![\w/\\.:])" + _cell
+        + r"(?:\s*:\s*" + _cell + r")?(?![A-Za-z0-9_])",
+        lambda m: (_dollar_range_repl(m)
+                   if "$" in m.group(0) else m.group(0)),
+        text)
+
+    def _plain_range_repl(m):
+        return (_cell_words(m, 1) + " se "
+                + _cell_words(m, 5) + " tak")
+
+    _excel_funcs = (
+        r"SUM|AVERAGE|COUNT|COUNTA|COUNTIF|COUNTIFS|MAX|MIN|"
+        r"SUMIF|SUMIFS|AVERAGEIF|VLOOKUP|HLOOKUP|XLOOKUP|"
+        r"INDEX|MATCH|IF|AND|OR|PRODUCT|MEDIAN|MODE|STDEV|"
+        r"VAR|LARGE|SMALL|RANK|ROUND|ABS|SQRT|POWER")
+    text = re.sub(
+        r"\b(?:" + _excel_funcs + r")\s*\([^()\n]{0,60}?"
+        r"(?<![\w/\\.:])" + _cell + r"\s*:\s*" + _cell
+        + r"(?![A-Za-z0-9_])",
+        lambda m: m.group(0)[:m.start(1) - m.start()]
+        + _plain_range_repl(m), text)
+    # Barabar se shuru formula wala range: =A1:B10.
+    text = re.sub(
+        r"(?<![\w/\\.:])=\s*" + _cell + r"\s*:\s*" + _cell
+        + r"(?![A-Za-z0-9_])",
+        lambda m: "= " + _plain_range_repl(m), text)
+
+    _sheet_ctx = re.compile(
+        r"\b(?:range|cell|cells|column|columns|row|rows|"
+        r"sheet|sheets|excel|spreadsheet|select|"
+        + _excel_funcs + r")\b", re.I)
+
+    def _ctx_range_repl(m):
+        window = (text[max(0, m.start() - 45):m.start()]
+                  + " " + text[m.end():m.end() + 45])
+        if not _sheet_ctx.search(window):
+            return m.group(0)
+        return _plain_range_repl(m)
+
+    text = re.sub(
+        r"(?<![\w/\\.:])" + _cell + r"\s*:\s*" + _cell
+        + r"(?![A-Za-z0-9_])",
+        _ctx_range_repl, text)
+
+    def _ctx_col_row_repl(m):
+        window = (text[max(0, m.start() - 45):m.start()]
+                  + " " + text[m.end():m.end() + 45])
+        if not _sheet_ctx.search(window):
+            return m.group(0)
+        left, right = m.group(1), m.group(2)
+        if left.isalpha():
+            left, right = " ".join(left), " ".join(right)
+        return left + " se " + right + " tak"
+
+    # A:B column-range / 1:10 row-range sirf column/row/
+    # range/sheet sandarbh mein; a:b aur samay nahi phanste.
+    text = re.sub(
+        r"(?<![\w/\\.:])([A-Z]{1,3})\s*:\s*([A-Z]{1,3})"
+        r"(?![A-Za-z0-9_])",
+        _ctx_col_row_repl, text)
+    text = re.sub(
+        r"(?<![\w/\\.:])([1-9]\d{0,6})\s*:\s*([1-9]\d{0,6})"
+        r"(?![A-Za-z0-9_])",
+        lambda m: (_ctx_col_row_repl(m)
+                   if re.search(r"\b(?:row|rows|range)\b",
+                                text[max(0, m.start() - 45):
+                                     m.start()]
+                                + " "
+                                + text[m.end():m.end() + 45],
+                                re.I)
+                   and not re.search(
+                       r"\b(?:samay|time|baje|score|ratio|"
+                       r"anupaat)\b",
+                       text[max(0, m.start() - 45):m.start()]
+                       + " " + text[m.end():m.end() + 45],
+                       re.I)
+                   else m.group(0)),
+        text)
+
+    # Hex rang code chem/ikai niyamon se bigad jata tha:
+    # #FF0000 "hash E, F, F eff 0000", #C2185B "hash see
+    # 2185 bee", #00FF00 "number 00 eff eff 00" aur
+    # #2196F3 "number 2196 eff 3" bolta tha. Isliye
+    # formula niyam se pehle hi pakka hex rang (6/8 ank,
+    # ya a-f wala 3/4 ank) akshar-ank shabdon mein bolo.
+    # CSS brace ke andar wala rang chhodo, use CSS niyam
+    # "hex color ..." bolta hai. room #5, #physics,
+    # #include aur C# hex rang nahi hain, nahi phanste.
+    _digit_names = {
+        "0": "zero", "1": "one", "2": "two", "3": "three",
+        "4": "four", "5": "five", "6": "six", "7": "seven",
+        "8": "eight", "9": "nine",
+    }
+
+    def _hex_color_repl(match):
+        before = text[:match.start()]
+        if before.rfind("{") > before.rfind("}"):
+            return match.group(0)
+        body = match.group(1)
+        if len(body) in (3, 4) and not re.search(
+                r"[A-Fa-f]", body):
+            return match.group(0)
+        return "hash " + " ".join(
+            _letter_names[c.upper()] if c.isalpha()
+            else _digit_names[c] for c in body)
+
+    text = re.sub(
+        r"(?<!\w)#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}"
+        r"|[0-9A-Fa-f]{3,4})(?![0-9A-Za-z])",
+        _hex_color_repl, text)
+
     def _chem_spoken(body):
         # (spoken, element-count, has-lower, has-digit,
         #  has-paren) ya None agar asal formula na ho.
@@ -891,7 +1245,12 @@ def _clean_for_speech(text):
         return " ".join(spoken)
 
     text = re.sub(
-        r"(?<![A-Za-z0-9_/@.])(\d+)?"
+        # # ke baad wala hex rang formula nahi hai:
+        # #FF0000/#C2185B/#00FF00 chem rule se "eff eff
+        # 0000/see 2185 bee" bante the, isliye # ko
+        # peeche wale chinhon mein rakho; hex rang wala
+        # niyam aage use "hash F, F, 0..." bolta hai.
+        r"(?<![A-Za-z0-9_/@.#])(\d+)?"
         r"((?:\([A-Z][A-Za-z0-9]*\)\d*|[A-Z][a-z]?\d*)+)"
         r"(\^\d*[+-]|\(\d+[+-]\)"
         r"|[+-](?=$|[\s,;:!?)\]]))?"
@@ -8857,6 +9216,14 @@ def _clean_for_speech(text):
                   r"endif|elif|else|undef|error|warning|line)\b",
                   r"hash \1", text)
     text = re.sub(r"(?<=\s)#(?=[A-Za-z])", "hash ", text)
+    # Text ki bilkul shuruaat wala chipka hashtag (#physics
+    # padho / #PhysicsNotes) upar wale niyam se bachta tha
+    # kyunki pehle space nahi hai, aur aakhri safai # hata
+    # deti thi — hash gayab. Shuruaat mein bhi hash bolo;
+    # "# Heading" mein # ke baad space hai, wo markdown
+    # heading hi rehta hai. Dusri line wala hashtag pehle
+    # se hash bolta hai (newline space gin-ta hai).
+    text = re.sub(r"^#(?=[A-Za-z])", "hash ", text)
     # Item #5 / Rank #1 / #2 wala mein # chupchaap gayab ho jata
     # tha, sirf ank bachta tha. Ank se pehle wala # "number" bolo.
     # Pehle se number/No. likha ho to dohra mat bolo (No. ka
@@ -11477,6 +11844,45 @@ def _clean_for_speech(text):
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
     text = text.replace("@", " at ")
+    # Graph wala joda minus nahi hai: "distance - time graph",
+    # "kinetic energy - time graph", "P - V diagram",
+    # "stress-strain curve", "velocity - time ka graph" aur
+    # "graph of velocity - time" mein neeche wala niyam
+    # "minus" bol deta tha. Sirf graph/curve/diagram/plot/
+    # chart/characteristic ke turant pehle (ya graph of/mein
+    # ke turant baad) wala akshar-joda space se bolo. Ank
+    # wala 5 - 10 graph, barabar wala a = b - c graph aur
+    # bina graph shabd wala velocity - time / x - y / total
+    # - tax asal ghataav hi rehta hai.
+    def _graph_pair_repl(m):
+        _before = m.string[max(0, m.start() - 40):m.start()]
+        if re.search(r"\bbarabar\s*$", _before):
+            return m.group(0)
+        return m.group(1) + " " + m.group(2)
+
+    text = re.sub(
+        r"\b([A-Za-z]+(?: [A-Za-z]+){0,2}?)\s*-\s*"
+        r"([A-Za-z]+(?: [A-Za-z]+){0,2}?)"
+        r"(?=\s+(?:ka\s+|ki\s+|ke\s+)?"
+        r"(?:graphs?|curves?|diagrams?|plots?|charts?|"
+        r"characteristics?)\b)",
+        _graph_pair_repl, text, flags=re.I)
+
+    def _graph_of_repl(m):
+        _after = m.string[m.end():m.end() + 32]
+        if re.match(r"\s*(?:barabar|=)", _after):
+            return m.group(0)
+        return (m.group(1) + " " + m.group(2) + " "
+                + m.group(3) + " " + m.group(4))
+
+    text = re.sub(
+        r"\b(graphs?|curves?|diagrams?|plots?|charts?)\s+"
+        r"(of|mein|par)\s+"
+        r"([A-Za-z]+(?: [A-Za-z]+){0,2}?)\s+-\s+"
+        r"([A-Za-z]+(?: [A-Za-z]+){0,2}?)"
+        r"(?=\s*(?:[.,;:!?]|$|\s+(?:hai|hain|dikhao|dekho|"
+        r"banao|samjho|mein|par|ka|ki|ke)\b))",
+        _graph_of_repl, text, flags=re.I)
     # Prose wala spaced hyphen minus nahi hai: "Note - important
     # hai", "Chapter 1 - Introduction", "Delhi - Mumbai train",
     # "Dhyaan do - ye important hai" mein neeche wala niyam
@@ -13334,16 +13740,60 @@ def _clean_for_speech(text):
     text = re.sub(
         r"\b(decorator\s+)at (staticmethod|classmethod|property|"
         r"override|abstractmethod|dataclass|fixture|"
-        r"login_required)\b",
+        r"login(?:_| )required)\b",
         r"\1\2", text)
     text = re.sub(
         r"\bat (staticmethod|classmethod|property|override|"
-        r"abstractmethod|dataclass|fixture|login_required)\b",
+        r"abstractmethod|dataclass|fixture|"
+        r"login(?:_| )required)\b",
         r"decorator \1", text)
     text = re.sub(r"\b(decorator\s+)at ([A-Za-z_][\w ]*?) "
                   r"(?=(?:def|class)\b)", r"\1\2 ", text)
     text = re.sub(r"\bat ([A-Za-z_][\w ]*?) (?=(?:def|class)\b)",
                   r"decorator \1 ", text)
+    # Naam ke baad label phir likha ho to dohra banta tha:
+    # "@property decorator hai" upar "decorator property
+    # decorator hai", "@property ek/Python ka/naam ka/wala
+    # decorator hai" aur "@property, decorator hai"/
+    # "@property (decorator) hai" bhi dohre; aam naam wala
+    # "@cache decorator hai", "@app.route decorator hai",
+    # "@login_required decorator hai" mein "at" bachta tha.
+    # Peeche wala likha label hi rakho, aage wala vistaar
+    # wala shabd hatao (jaana-pehchana naam) ya "at" hatao
+    # (aam naam) — "property decorator hai", "cache
+    # decorator hai" saaf bolta hai. Email "ram at gmail
+    # dot com decorator", "meet at 5 decorator", "look at
+    # property decorator" aur bina-label wala "decorator
+    # property hai" nahi phanste.
+    _dec_desc = (r"(?:ek (?:Python )?|Python ka |naam ka |"
+                 r"wala )?")
+    text = re.sub(
+        r"(?<!look )(?<!see )\bdecorator "
+        r"(staticmethod|classmethod|property|"
+        r"override|abstractmethod|dataclass|fixture|"
+        r"login(?:_| )required)(,?)\s+(?:\(\s*)?("
+        + _dec_desc + r")decorator\b(?:\s*\))?",
+        r"\1\2 \3decorator", text)
+    text = re.sub(
+        r"(?<!look )(?<!see )\bat "
+        r"([A-Za-z_]\w*(?: dot "
+        r"(?!(?:com|in|org|net|io|co|edu|gov)\b)"
+        r"[A-Za-z_]\w*)+(?: of (?:slash )?[A-Za-z_][\w ]*?)?|"
+        r"[A-Za-z_]\w* required|"
+        r"(?!(?:home|school|office|college|night|work|"
+        r"first|last|least|once|all)\b)[A-Za-z_]\w*)"
+        r"(,?)\s+(?:\(\s*)?(" + _dec_desc
+        + r")decorator\b(?:\s*\))?",
+        r"\1\2 \3decorator", text)
+    # Naam hi decorator ho ya naam mein decorator chipka ho
+    # (@decorator hai, @my_decorator decorator hai) to
+    # "at decorator"/"my decorator decorator" bachta tha;
+    # Hindi sandarbh mein naam hi kaafi hai, dohra ek karo.
+    text = re.sub(
+        r"\bat decorator(?=\s+(?:hai|hain|hota|hoti|ka|ki|"
+        r"se|ko|bhi)\b)", "decorator", text)
+    text = re.sub(r"\bdecorator decorator\b", "decorator",
+                  text)
     # Type annotation colon ko "type" bolo (age: int = 20,
     # def greet(name: str):, data: list[int]); def-colon
     # niyam se pehle, warna colon comma ban jata tha.
