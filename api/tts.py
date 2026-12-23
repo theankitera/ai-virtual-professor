@@ -761,6 +761,223 @@ def _clean_for_speech(text):
                 continue
             out.append(text[i]); i += 1
         return "".join(out)
+    # Rasayanik formula ke akshar asaman bolte the:
+    # NaCl "en a C l", CaCO3 "C a C O 3", MgCl2 "M g C l 2",
+    # Ca(OH)2 "C a O aitch whole 2", H2O(l) "aitch 2 big O
+    # of l" aur NaCl(s) "of s" banta tha. Sirf pakka formula
+    # pakdo: saare hisse asal element chinh hon aur chhota
+    # akshar, ank, bracket-samooh ya charge mein se kuch ho.
+    # Bade-akshar wale OK/US/PC/KI/CO/NO, akela Ca/Na/Pb,
+    # Vitamin B12/D3, H2/O2, JavaScript, COVID19, MP3,
+    # Class 10A, ratio/samay nahi phanste. Formula ke akshar
+    # ek jaise shabdon mein bolo (en ay see el), (s)/(l)/
+    # (g)/(aq) haalat shabdon mein, hydrate wala dot bhi.
+    _elements = {
+        "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne",
+        "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar", "K",
+        "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni",
+        "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr", "Rb",
+        "Sr", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd",
+        "Ag", "Cd", "In", "Sn", "Sb", "Te", "I", "Xe", "Cs",
+        "Ba", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd",
+        "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta",
+        "W", "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl", "Pb",
+        "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa",
+        "U", "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm",
+        "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt",
+        "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og",
+    }
+    _letter_names = {
+        "A": "ay", "B": "bee", "C": "see", "D": "dee",
+        "E": "ee", "F": "eff", "G": "jee", "H": "aitch",
+        "I": "eye", "J": "jay", "K": "kay", "L": "el",
+        "M": "em", "N": "en", "O": "oh", "P": "pee",
+        "Q": "kyoo", "R": "aar", "S": "ess", "T": "tee",
+        "U": "you", "V": "vee", "W": "double you",
+        "X": "ex", "Y": "why", "Z": "zed",
+    }
+
+    def _chem_spoken(body):
+        # (spoken, element-count, has-lower, has-digit,
+        #  has-paren) ya None agar asal formula na ho.
+        words, count, i = [], 0, 0
+        has_lower = has_digit = has_paren = False
+        while i < len(body):
+            ch = body[i]
+            if ch == "(":
+                close = body.find(")", i + 1)
+                if close < 0:
+                    return None
+                inner = _chem_spoken(body[i + 1:close])
+                if inner is None or inner[1] == 0:
+                    return None
+                words.extend(inner[0])
+                count += inner[1]
+                has_lower = has_lower or inner[2]
+                has_digit = has_digit or inner[3]
+                has_paren = True
+                i = close + 1
+                digits = ""
+                while i < len(body) and body[i].isdigit():
+                    digits += body[i]
+                    i += 1
+                if digits:
+                    words.extend(("whole", digits))
+                    has_digit = True
+                continue
+            if ch.isdigit():
+                digits = ""
+                while i < len(body) and body[i].isdigit():
+                    digits += body[i]
+                    i += 1
+                if count == 0:
+                    return None
+                words.append(digits)
+                has_digit = True
+                continue
+            if not ch.isupper():
+                return None
+            two = body[i:i + 2]
+            if len(two) == 2 and two in _elements:
+                symbol, i = two, i + 2
+                has_lower = True
+            elif ch in _elements and not (
+                    i + 1 < len(body)
+                    and body[i + 1].islower()):
+                symbol, i = ch, i + 1
+            else:
+                return None
+            words.extend(_letter_names[c]
+                         for c in symbol.upper())
+            count += 1
+        return words, count, has_lower, has_digit, has_paren
+
+    def _chem_repl(match):
+        coeff = match.group(1) or ""
+        parsed = _chem_spoken(match.group(2))
+        if parsed is None:
+            return match.group(0)
+        words, count, has_lower, has_digit, has_paren = parsed
+        charge = match.group(3) or ""
+        hydrate = match.group(5) or ""
+        pakka = (
+            (count >= 2
+             and (has_lower or has_digit or has_paren))
+            or charge
+            or (coeff and has_lower)
+            or (count == 1 and has_lower and has_digit))
+        if not pakka:
+            return match.group(0)
+        spoken = ([coeff] if coeff else []) + list(words)
+        if charge:
+            digits = "".join(c for c in charge if c.isdigit())
+            spoken.extend(
+                ([digits] if digits else [])
+                + ["plus" if "+" in charge else "minus"])
+        if hydrate:
+            rest = _chem_spoken(hydrate[1:].lstrip("0123456789"))
+            if rest is None:
+                return match.group(0)
+            number = re.match(r"\d+", hydrate[1:]).group(0)
+            spoken.extend(["dot", number] + list(rest[0]))
+        state = match.group(4) or ""
+        if state:
+            spoken[-1] += ","
+            spoken.append({
+                "(s)": "solid", "(l)": "liquid",
+                "(g)": "gas",
+                "(aq)": "aqueous solution",
+            }[state])
+        return " ".join(spoken)
+
+    text = re.sub(
+        r"(?<![A-Za-z0-9_/@.])(\d+)?"
+        r"((?:\([A-Z][A-Za-z0-9]*\)\d*|[A-Z][a-z]?\d*)+)"
+        r"(\^\d*[+-]|\(\d+[+-]\)"
+        r"|[+-](?=$|[\s,;:!?)\]]))?"
+        r"(\((?:s|l|g|aq)\))?"
+        r"([\u00b7.]\d+"
+        r"(?:\([A-Z][A-Za-z0-9]*\)\d*|[A-Z][a-z]?\d*)+)?"
+        r"(?![A-Za-z0-9_/@])(?!\.[A-Za-z])",
+        _chem_repl, text)
+
+    # Akela element chinh sandarbh mein vaise ka vaisa bachta
+    # tha: "Ca ka symbol" mein Ca "ka", "Na matlab sodium"
+    # mein Na "na", "Pb lead hai" mein Pb chipka bolta tha.
+    # Sirf pakka rasayanik sandarbh pakdo: symbol/element ke
+    # baad, "ka symbol/atomic number/matlab/ek element/
+    # group" se pehle, sahi element-naam ke saath, periodic
+    # table/atomic number ke paas, ya teen+ chinhon ki list.
+    # In/As/At/He/No/Be jaise angrezi shabd akele nahi
+    # phanste, OK/US/PC, Class 10A, ratio/samay bhi nahi.
+    _el_alt = "|".join(sorted(_elements, key=len, reverse=True))
+    _el_names = {
+        "hydrogen": "H", "helium": "He", "lithium": "Li",
+        "beryllium": "Be", "boron": "B", "carbon": "C",
+        "nitrogen": "N", "oxygen": "O", "fluorine": "F",
+        "neon": "Ne", "sodium": "Na", "magnesium": "Mg",
+        "aluminium": "Al", "aluminum": "Al", "silicon": "Si",
+        "phosphorus": "P", "sulfur": "S", "sulphur": "S",
+        "chlorine": "Cl", "argon": "Ar", "potassium": "K",
+        "calcium": "Ca", "iron": "Fe", "copper": "Cu",
+        "zinc": "Zn", "silver": "Ag", "tin": "Sn",
+        "iodine": "I", "barium": "Ba", "tungsten": "W",
+        "platinum": "Pt", "gold": "Au", "mercury": "Hg",
+        "lead": "Pb", "uranium": "U",
+    }
+
+    def _el_spoken(sym):
+        return " ".join(_letter_names[c] for c in sym.upper())
+
+    def _el_context_repl(match):
+        return match.group(1) + _el_spoken(match.group(2))
+
+    text = re.sub(
+        r"\b((?:symbol|element|chinh|tatva|"
+        r"periodic table (?:mein|me|in)|"
+        r"atomic number)\s*[:\-]?\s*)(" + _el_alt + r")"
+        r"(?![A-Za-z0-9])",
+        _el_context_repl, text, flags=re.I)
+    text = re.sub(
+        r"(?<![A-Za-z0-9_])(" + _el_alt + r")"
+        r"(?=\s+(?:ka\s+(?:symbol|atomic number|chinh)|"
+        r"matlab\b|ek\s+element\b|group\s+\d|"
+        r"periodic table\b))",
+        lambda m: _el_spoken(m.group(1)), text)
+
+    def _el_name_repl(match):
+        sym, name = match.group(1), match.group(2)
+        if _el_names.get(name.lower()) != sym:
+            return match.group(0)
+        return _el_spoken(sym) + " " + name
+
+    text = re.sub(
+        r"(?<![A-Za-z0-9_])(" + _el_alt + r")\s+("
+        + "|".join(_el_names) + r")\b",
+        _el_name_repl, text, flags=re.I)
+
+    def _el_list_repl(match):
+        body = match.group(0)
+        syms = re.findall(
+            r"(?<![A-Za-z0-9_])(" + _el_alt + r")"
+            r"(?![A-Za-z0-9])", body)
+        english = {"In", "As", "At", "He", "Be", "No",
+                   "Am", "Pa", "La", "Ma"}
+        if len(syms) < 3:
+            return body
+        if all(s in english or len(s) == 1 for s in syms):
+            return body
+        return re.sub(
+            r"(?<![A-Za-z0-9_])(" + _el_alt + r")"
+            r"(?![A-Za-z0-9])",
+            lambda m: _el_spoken(m.group(1)), body)
+
+    text = re.sub(
+        r"(?<![A-Za-z0-9_])(?:" + _el_alt + r")"
+        r"(?:\s*,\s*(?:" + _el_alt + r"))+"
+        r"(?:\s+(?:aur|and)\s+(?:" + _el_alt + r"))?"
+        r"(?![A-Za-z0-9])",
+        _el_list_repl, text)
     text = _square_group(text)
 
     # Regex pattern vaise ka vaisa bachta tha: ^\d{10}$
@@ -1013,6 +1230,139 @@ def _clean_for_speech(text):
     # pehle badlo. Command se pehle akshar/ank ho to mat
     # pakdo (docs\sum jaisa path), \d/\w regex class aur
     # price $5 se $10 nahi phanste.
+    # printf space/apostrophe flag sirf quoted format string
+    # ke andar shabdon mein: printf("% d", x) mein space flag
+    # gayab hokar "percent d" (saada %d jaisa) bolta tha,
+    # "% 5d"/"%+ d"/"%- d"/"% .2f" mein bhi flag gayab ya
+    # minus chipka, "%'d" mein apostrophe bachta tha, aur
+    # "%5d and % d" mein doosra % modulo ban jata tha.
+    # Bina quote wala x % d asal modulo hai, isliye wahan
+    # haath nahi; quoted hissa tabhi pakdo jab andar chipka
+    # format spec ho, spec shuruaat mein ho, :/=/( ke baad
+    # ho, ya quote se pehle printf/scanf/format jaisa naam
+    # ho — "100% done"/"50% discount"/"x % d" nahi phanste.
+    # Python '% d' % x wala percent-format bhi chhodo, woh
+    # neeche argument se badalta hai.
+    def _quoted_space_flag(s):
+        spec_re = re.compile(
+            r"%(?:(\d+)\$)?([-+0# ']*?)"
+            r"(\*(?:\d+\$)?|\d*)(?:\.(\*(?:\d+\$)?|\d*))?"
+            r"(hh|ll|[hlLztj])?([diouxXeEfFgGcsapn])"
+            r"(?![A-Za-z])")
+
+        def _repl(m):
+            positional, flags, width, precision, length, \
+                kind = m.groups()
+            if " " not in flags and "'" not in flags:
+                return m.group(0)
+            parts = ["percent"]
+            if positional:
+                parts += [positional, "dollar"]
+            for flag in flags:
+                word = {"-": "minus", "+": "plus",
+                        "0": "zero", "#": "hash",
+                        " ": "space",
+                        "'": "apostrophe"}[flag]
+                if not parts or parts[-1] != word:
+                    parts.append(word)
+            if width and width.startswith("*"):
+                parts.append("star")
+                if width[1:]:
+                    parts += [width[1:-1], "dollar"]
+            elif width:
+                parts.append(width)
+            if precision is not None:
+                parts.append("dot")
+                if precision.startswith("*"):
+                    parts.append("star")
+                    if precision[1:]:
+                        parts += [precision[1:-1], "dollar"]
+                elif precision:
+                    parts.append(precision)
+            if length:
+                parts += list(length)
+            parts.append(kind)
+            return " ".join(parts) + " "
+
+        def _seg(m):
+            quote, inner = m.group(1), m.group(2)
+            if not any(" " in g[1] or "'" in g[1]
+                       for g in spec_re.findall(inner)):
+                return m.group(0)
+            chipka = re.search(
+                r"%[-+0#]*\d*(?:\.\d+)?(?:hh|ll|[hlLztj])?"
+                r"[diouxXeEfFgGcsapn%](?![A-Za-z])", inner)
+            before = s[max(0, m.start() - 40):m.start()]
+            if not (chipka or inner.lstrip().startswith("%")
+                    or re.search(r"[:=(\[,]\s*%[-+0# ']*[ ']",
+                                 inner)
+                    or re.search(r"\b(?:printf|scanf|sprintf|"
+                                 r"fprintf|snprintf|format)\b",
+                                 before)):
+                return m.group(0)
+            return quote + spec_re.sub(_repl, inner) + quote
+
+        return re.sub(r"(['\"`])((?:(?!\1).){0,200}?)\1"
+                      r"(?!\s*%)", _seg, s)
+    text = _quoted_space_flag(text)
+    # printf/scanf ke jatil format spec dollar-math/regex se pehle:
+    # "%.*f" mein .* ko regex samajh kar "koi bhi ek akshar,
+    # zero ya zyada baar" ban jata tha, "%*d" ka star gayab,
+    # "%2$s" mein $ ke baad modulo aur scanf "%[^\n]" mein
+    # bracket/power bigadta tha. Sirf jatil roop (positional
+    # n$, star width/precision, scanset) yahan shabdon mein;
+    # saada %d/%s neeche wale format niyam par hi rahega.
+    def _complex_format_repl(match):
+        positional, flags, width, precision, length, kind, \
+            scan_star, scan_body = match.groups()
+        parts = ["percent"]
+        if scan_body is not None:
+            if scan_star:
+                parts.append("star")
+            parts.append("bracket")
+            body = scan_body
+            if body.startswith("^"):
+                parts.append("caret")
+                body = body[1:]
+            body = body.replace("\\", " backslash ")
+            body = body.replace(",", " comma ")
+            body = body.replace("-", " dash ")
+            parts.append(re.sub(r"\s+", " ", body).strip())
+            return " ".join(p for p in parts if p) + " "
+        if positional:
+            parts += [positional, "dollar"]
+        for flag in flags or "":
+            parts.append({"-": "minus", "+": "plus",
+                          "0": "zero", "#": "hash"}[flag])
+        if width and width.startswith("*"):
+            parts.append("star")
+            if width[1:]:
+                parts += [width[1:-1], "dollar"]
+        elif width:
+            parts.append(width)
+        if precision is not None:
+            parts.append("dot")
+            if precision.startswith("*"):
+                parts.append("star")
+                if precision[1:]:
+                    parts += [precision[1:-1], "dollar"]
+            else:
+                parts.append(precision)
+        if length:
+            parts += list(length)
+        parts.append(kind)
+        return " ".join(parts) + " "
+    text = re.sub(
+        r"(?<![\w\)\]])%(?:(\d+)\$)?([-+0#]*)"
+        r"(\*(?:\d+\$)?|\d*)(?:\.(\*(?:\d+\$)?|\d*))?"
+        r"(hh|ll|[hlLztj])?([diouxXeEfFgGcsapn])"
+        r"(?![A-Za-z])"
+        r"|(?<![\w\)\]])%(\*)?\[(\^?[^\]\s]{1,30})\]",
+        lambda m: _complex_format_repl(m)
+        if (m.group(8) is not None or m.group(1)
+            or (m.group(3) or "").startswith("*")
+            or (m.group(4) or "").startswith("*"))
+        else m.group(0), text)
     text = re.sub(r"\$\$(.{1,300}?)\$\$", r" \1 ", text,
                   flags=re.S)
     # Saada $...$ ganit bhi: $x$, $a + b$, $f(x)$, $2x + 3$,
@@ -1386,6 +1736,71 @@ def _clean_for_speech(text):
     # Prose "Wait..." nahi phansta (peeche akshar hai).
     text = re.sub(r"(?<=[0-9+,])\s*(?:\.\.\.|…)\s*"
                   r"(?=[+,0-9A-Za-z]|$)", " aur aage ", text)
+    # Prose ellipsis vaise ka vaisa bachta tha: Wait...
+    # phir, socho... phir, etc... sab lao (etc. niyam pehla
+    # dot kha kar "vagera.." chhod deta tha). Shabd se chipka
+    # ... rukne ka comma hai, vaakya-ant par poora viram;
+    # a ... b jaise ek-akshar jode mein "aur aage" hai.
+    # print( ... ) / x = ... code ellipsis nahi phansta
+    # (peeche akshar/ank nahi hai).
+    text = re.sub(r"\betc\.\.\.(?=\s*$)", "vagera.",
+                  text, flags=re.I | re.M)
+    text = re.sub(r"\betc\.\.\.", "vagera,", text,
+                  flags=re.I)
+    text = re.sub(r"([A-Za-z])\.\.\.(?=\s*$)", r"\1.",
+                  text, flags=re.M)
+    text = re.sub(r"([A-Za-z])\.\.\.(?=\s)", r"\1,", text)
+    text = re.sub(r"(?<=\b[A-Za-z0-9])\s+\.\.\.\s+"
+                  r"(?=[A-Za-z0-9]\b)", " aur aage ", text)
+    # Range wala .. vaise ka vaisa bachta tha: 1..10,
+    # arr[0..5], x in 1..n, 'a'..'z', 1..=10 (samet),
+    # 0..<10 (aakhri shaamil nahi), arr[..5]/arr[2..]/
+    # arr[..] slice. Sirf pakka range roop pakdo — ank,
+    # akela akshar, quote wala akshar ya Q1 jaisa chhota
+    # naam dono ore, ya code sandarbh (in/=/bracket) mein
+    # bada naam; ..= aur ..< khud code chinh hain isliye
+    # unpar bada naam bhi chalega. Path ../folder, cd ..,
+    # path/to/../file, prose Delhi..Mumbai / Wait.. phir
+    # aur Wait... nahi phanste.
+    _range_atom = (r"(?:-?\d+(?:\.\d+)?|['\"][A-Za-z]['\"]"
+                   r"|[A-Za-z]\d*|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)")
+    _range_name = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
+    def _range_clean(tok):
+        return tok.strip().strip("'\"")
+    def _range_repl(suffix):
+        def repl(m):
+            return (_range_clean(m.group(1)) + " se "
+                    + _range_clean(m.group(2)) + suffix)
+        return repl
+    text = re.sub(r"\[\s*\.\.\s*\]",
+                  "[poora range]", text)
+    text = re.sub(r"\[\s*\.\.\s*(" + _range_atom + r")\s*\]",
+                  lambda m: "[shuru se "
+                  + _range_clean(m.group(1)) + " tak]", text)
+    text = re.sub(r"\[\s*(" + _range_atom + r")\s*\.\.\s*\]",
+                  lambda m: "[" + _range_clean(m.group(1))
+                  + " se aakhir tak]", text)
+    text = re.sub(r"(?<![\w.])(" + _range_name + r"|-?\d+(?:\.\d+)?"
+                  r"|['\"][A-Za-z]['\"])\s*\.\.=\s*("
+                  + _range_name + r"|-?\d+(?:\.\d+)?"
+                  r"|['\"][A-Za-z]['\"])(?![\w])",
+                  _range_repl(" tak samet"), text)
+    text = re.sub(r"(?<![\w.])(" + _range_name + r"|-?\d+(?:\.\d+)?"
+                  r"|['\"][A-Za-z]['\"])\s*\.\.<\s*("
+                  + _range_name + r"|-?\d+(?:\.\d+)?"
+                  r"|['\"][A-Za-z]['\"])(?![\w])",
+                  lambda m: (_range_clean(m.group(1)) + " se "
+                             + _range_clean(m.group(2))
+                             + " tak, aakhri shaamil nahi"), text)
+    text = re.sub(r"(?<![\w.])(" + _range_atom + r")\s*\.\.\s*("
+                  + _range_atom + r")(?![\w])",
+                  _range_repl(" tak"), text)
+    text = re.sub(
+        r"(\b(?:in|range|case)\s+|[\[({=,;:]\s*)("
+        + _range_name + r")\s*\.\.\s*(" + _range_name
+        + r")(?![\w])",
+        lambda m: (m.group(1) + m.group(2) + " se "
+                   + m.group(3) + " tak"), text)
     text = text.replace("î", " i hat ").replace("ĵ", " j hat ")
     # Windows/UNC/relative backslash path regex niyam se pehle
     # shabdon mein: C:\Users\anpur\Desktop\notes.pdf mein \D
@@ -1645,9 +2060,16 @@ def _clean_for_speech(text):
     # ho — @naam, @obj.method ya @naam(args) akela; prose
     # "@username ne kaha", email aur "meet @ 5" nahi
     # phanste.
+    # Naam hi "decorator" ho (@decorator akeli line par) to
+    # "decorator decorator" dohra banta tha; tab naam hi kaafi
+    # hai, label mat jodo. @decorator(args) mein bhi wahi.
+    def _decorator_line_repl(match):
+        if re.match(r"decorator(?:\(|$)", match.group(2)):
+            return match.group(1) + match.group(2)
+        return match.group(1) + "decorator " + match.group(2)
     text = re.sub(
         r"(?m)^(\s*)@([A-Za-z_][\w.]*(?:\([^()\n]{0,90}\))?)\s*$",
-        r"\1decorator \2", text)
+        _decorator_line_repl, text)
     # Control-flow wali shart ke bracket vaise ke vaise
     # bachte the: `if (x > 5):` "if (x bada hai 5),",
     # `while (running):`, `elif (score >= 90):`,
@@ -3255,6 +3677,34 @@ def _clean_for_speech(text):
         r"|\+?\d{2,5}(?:[ -]\d{2,5}){1,4}|\+?\d{4,18})"
         r"(?![\d%]|\.\d)",
         _identifier_digits, text, flags=re.I)
+    # Bina bracket wala root chinh operand ke saath "of" ke
+    # bina bolta tha: √16 "square root 16", ∛27, ∜16, √x,
+    # √π, 2√3, √-1 mein minus bhi bachta tha, √{16} "square
+    # root set 16" banta tha, aur square root of √16 dohra
+    # "square root of square root 16" bolta tha — jabki
+    # √(16)/sqrt16 mein "of" aata hai. Chipka operand (ank,
+    # akela akshar, Greek akshar, chipka minus, brace wala
+    # hissa) ho to poora "square/cube/fourth root of ..."
+    # yahin banao; dohra shabd neeche wale niyam ek kar
+    # denge. √ root 16, the √ symbol, √ akela, √ab, √x2,
+    # √16th nahi phanste.
+    _bare_root = {"√": "square root", "∛": "cube root",
+                  "∜": "fourth root"}
+    text = re.sub(
+        r"(√|∛|∜)\s*\{([^{}]{1,60})\}",
+        lambda m: " %s of %s%s " % (
+            _bare_root[m.group(1)], m.group(2).strip(),
+            " poora" if re.search(r"[-+*/^]", m.group(2))
+            else ""), text)
+    text = re.sub(
+        r"(√|∛|∜)\s*(-?(?:\d[\d,]*(?:\.\d+)?"
+        r"(?![0-9])(?!(?:st|nd|rd|th)\b)|[A-Za-z]\b"
+        r"|[\u0370-\u03ff](?![\u0370-\u03ffA-Za-z])))",
+        lambda m: " %s of %s " % (
+            _bare_root[m.group(1)],
+            ("minus " + m.group(2)[1:])
+            if m.group(2).startswith("-") else m.group(2)),
+        text)
     # Shabd ke saath wahi chinh dohra bolta tha: Copyright ©
     # "Copyright copyright", alpha α "alpha alpha", plus minus ±
     # aur square root √16 bhi dohre. Jahan shabd aur uska chinh
@@ -7235,8 +7685,19 @@ def _clean_for_speech(text):
     # bolo; line comment sirf line ki shuruaat ya ; { } ke baad
     # wala pakdo taaki a//b / a // b floor division aur https://
     # wala roop na phanse.
-    text = re.sub(r"/\*+\s*(.*?)\s*\*+/", r" comment \1 ", text,
-                  flags=re.S)
+    # Label pehle se likha ho ("comment /* hello */",
+    # "block comment /* hello */") ya comment ke andar hi
+    # "comment" se shuruaat ho ("/* comment */") to
+    # "comment comment" dohra banta tha; tab ek hi bolo.
+    def _block_comment_repl(match):
+        label, body = match.group(1), match.group(2)
+        if re.match(r"comment\b", body, flags=re.I):
+            return " " + body + " "
+        if label:
+            return label + body + " "
+        return " comment " + body + " "
+    text = re.sub(r"(\bcomment\s*:?\s*)?/\*+\s*(.*?)\s*\*+/",
+                  _block_comment_repl, text, flags=re.S | re.I)
     text = re.sub(r"(^|[;{}]\s*)//\s*(?=comment\b)", r"\1", text,
                   flags=re.M | re.I)
     text = re.sub(r"(^|[;{}]\s*)//\s*", r"\1comment ", text,
@@ -7265,18 +7726,111 @@ def _clean_for_speech(text):
                   r"(?=[A-Za-z_])", r"\1 ", text, flags=re.I)
     text = re.sub(r"(?<![\w.])\.\.\.(?=[A-Za-z_])", "spread ", text)
     text = re.sub(r"\s*:=\s*", " walrus assignment ", text)
+    # Q/A label-colon galat bolta tha: "Q: CPU kya hai? A: central"
+    # aur "Sawal: ...? Jawab: ..." mein sawal wala ? ternary ban
+    # kar "ho to A varna" bolta tha, kyunki segment mein label ka
+    # colon tha aur A/Jawab prose label list mein nahi the. Ques:/
+    # Ans:/Ans1:/A1./A2. vaise ke vaise ya chipke (answer1:) bachte
+    # the. Label vaakya-shuruaat ya . ! ? ke baad ho tabhi badlo,
+    # ternary se pehle, taaki colon hi na bache. MCQ options
+    # (A: RAM B: ROM) mein A: Answer nahi hai — B:/C:/D: dikhe to
+    # A: chhodo; A. sirf ? ke baad (A. Sharma initial na phanse),
+    # A: drive aur Q. No. 5 / Q.1 wale purane roop bhi na phanse.
+    # Colon label se chipka ho tabhi badlo — ternary wala
+    # "cond ? Answer : Other" (colon se pehle space) na phanse.
+    _label_prefix = r"(^|(?<=[.!?\n])\s*)"
+    text = re.sub(
+        _label_prefix + r"(Question|Answer|Sawal|Jawab|Prashna?|Uttar)"
+        r":\s*",
+        lambda m: m.group(1) + m.group(2) + ", ", text,
+        flags=re.I | re.M)
+    text = re.sub(
+        _label_prefix + r"(?:ques|quest)\.?\s*(\d*)\s*[:.]\s*"
+        r"(?=[A-Za-z])",
+        lambda m: m.group(1) + "Question"
+        + (" " + m.group(2) if m.group(2) else "") + ", ",
+        text, flags=re.I | re.M)
+    text = re.sub(
+        _label_prefix + r"ans\.?\s*(\d*)\s*[:.]\s*(?=[\w])",
+        lambda m: m.group(1) + "Answer"
+        + (" " + m.group(2) if m.group(2) else "") + ", ",
+        text, flags=re.I | re.M)
+    text = re.sub(
+        _label_prefix + r"Q\s*(\d+):\s*(?=[A-Za-z])",
+        lambda m: m.group(1) + "Question " + m.group(2) + ", ",
+        text, flags=re.M)
+    text = re.sub(
+        _label_prefix + r"Q\s*[:.]\s*(?=[A-Za-z])(?!No\.?\s*\d)",
+        lambda m: m.group(1) + "Question, ", text, flags=re.M)
+    text = re.sub(
+        _label_prefix + r"A\s*(\d+)\s*[:.]\s*"
+        r"(?=[A-Za-z]{2,}|\d+\s+[A-Za-z])",
+        lambda m: m.group(1) + "Answer " + m.group(2) + ", ",
+        text, flags=re.M)
+    if not re.search(r"(?:^|[\s.!?])[BCD]\s*[:.)]\s", text,
+                     flags=re.M):
+        text = re.sub(
+            _label_prefix + r"A:\s*(?![Dd]rive\b)"
+            r"(?=[A-Za-z]{2,}|\d+\s+[A-Za-z])",
+            lambda m: m.group(1) + "Answer, ", text, flags=re.M)
+        text = re.sub(r"(\?\s*)A\s*\.\s*(?=[A-Z][a-z]|[a-z]{2,})",
+                      r"\1Answer, ", text)
+    # Elvis operator a ?: b vaise ka vaisa bachta tha (x = a ?: b,
+    # name ?: 'Guest', a?:b sab); matlab hai a ho to a, varna b.
+    # Shell ${name:?error} ulta roop hai aur upar pehle hi badal
+    # chuka hai, ?. (optional chain) aur ?? (nullish) isse alag
+    # hain. Operand ke turant baad wala ?: hi badlo.
+    text = re.sub(
+        r"(?<=[\w\)\]\'\"])\s*\?\s*:\s*(?=[\w\"'\(\[])",
+        ", na ho to ", text)
     # Ternary operator ka niyam hi nahi tha: a > b ? a : b mein
     # "?" aur ":" vaise ke vaise bachte the (professor bolta hi
     # nahi tha). Condition ke baad ? ... : ... wala roop hi
     # badlo; ?. (optional chain), ?? (nullish) aur vaakya wala
     # sawal "kya hua? batao" nahi phansta kyunki wahan aage
     # colon wala hissa nahi hota. Nested ternary ke liye do baar.
+    # Lekin prose sawal ke baad label-colon bhi phans jata tha:
+    # "What is CPU? Answer: ..." aur "Kya samajh aaya? Note: ..."
+    # "ho to Answer varna" bante the. Isliye ? se pehle wala
+    # hissa dekho: code nishan (= < > bracket aadi) ya code
+    # keyword ho to ternary pakka; bina nishan ke kai saada
+    # shabd hon, ya beech mein Answer/Note/Example jaisa bada
+    # label ho, to ye prose sawal hai — vaise hi chhodo.
+    _prose_labels = {
+        "answer", "note", "example", "start", "yes", "no",
+        "haan", "really", "hint", "solution", "explanation",
+        "matlab", "dhyaan", "important", "definition",
+        "jawab", "uttar", "ans",
+    }
+
+    def _ternary_repl(match, _src=None):
+        middle = match.group(1).strip()
+        before = (_src or "")[:match.start()]
+        segment = re.split(r"[.;\n{}]", before)[-1].strip()
+        code_mark = bool(re.search(r"[=<>\!&|()\[\]+*/%0-9]", segment))
+        code_word = bool(re.match(
+            r"(?:return|print|if|while|for|let|const|var|echo|"
+            r"case|throw|yield)\b", segment))
+        plain_words = re.findall(r"[A-Za-z]+", segment)
+        prose = False
+        if not code_mark and not code_word:
+            if len(plain_words) >= 2 and segment.replace(
+                    " ", "").isalpha():
+                prose = True
+            elif (middle[:1].isupper()
+                    and middle.lower() in _prose_labels):
+                prose = True
+        if prose:
+            return match.group(0)
+        return " ho to " + match.group(1) + " varna "
+
     for _ in range(2):
+        _src = text
         text = re.sub(
             r"(?<=[\w\)\]])\s*\?(?![.?=])\s*"
             r"([\w\"'\(\[][\w\s.()\[\]'\"+\-*/%<>=!&|]{0,40}?)\s*"
             r":(?![=:])\s*(?=[\w\"'\(\[])",
-            r" ho to \1 varna ", text)
+            lambda m, s=_src: _ternary_repl(m, s), text)
     # Board ke chinh bolne layak shabdon mein: teer, barabar, plus
     # aur aam sankshipt shabd professor akshar-akshar na bole.
     # Spaceship <=> "chhota hai isliye" aur regex match =~ sirf
@@ -7639,6 +8193,31 @@ def _clean_for_speech(text):
     # 1/2 m kapda (aadha metre) aur 1/2 kg nahi phanste.
     text = re.sub(r"(\d\s*/\s*\d)\s+m(?=\s+[a-z]\s*(?:\^|²|³))",
                   r"\1 guna m", text)
+    # Dashak/umar wala "90s/1990s" ikai-niyam se "90 second"
+    # ban jata tha. Sirf pakke sandarbh badlo: saal wala
+    # dashak (1700s-2090s; 100s/1000s gintee wale roop
+    # nahi phanste), '90s, early/mid/late/the 90s, 90s ke
+    # baad music/gaane/film/fashion/era/zamana/style, aur
+    # umar wala "in his 30s / 30s ki umar". Asal seconds
+    # (5s, 30s timer, video 90s ka, 90s mein jawab) vaise
+    # ke vaise rahenge.
+    text = re.sub(r"(?<![\w.])(1[6-9]\d0|20\d0)s(?![A-Za-z])",
+                  r"\1 wala dashak", text)
+    text = re.sub(r"['’](\d0)s(?![A-Za-z])",
+                  r"\1 wala dashak", text)
+    text = re.sub(r"\b(early|mid|late|the)([- ])"
+                  r"([2-9]0)s(?![A-Za-z])",
+                  r"\1\2\3 wala dashak", text,
+                  flags=re.IGNORECASE)
+    text = re.sub(r"(?<![\w.])([2-9]0)s(?=\s+(?:ke\s+|ki\s+|ka\s+)?"
+                  r"(?:music|gaane|gane|film|films|fashion|era|"
+                  r"zamana|style)\b)",
+                  r"\1 wala dashak", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(his|her|their|my|your)\s+([2-9]0)s"
+                  r"(?![A-Za-z])",
+                  r"\1 \2 wali umar", text, flags=re.IGNORECASE)
+    text = re.sub(r"(?<![\w.])([2-9]0)s\s+ki\s+umar\b",
+                  r"\1 wali umar", text, flags=re.IGNORECASE)
     # Frequency/data-rate ikaiyaan camelCase todne se PEHLE poore
     # shabdon mein: warna GHz "G Hz", THz "tesla Hz" aur GBps
     # "G Bps" ban jata tha aur neeche wale ikai-niyam kabhi lagte
@@ -8119,6 +8698,21 @@ def _clean_for_speech(text):
     # (dono taraf chipka, ya dono taraf space) badlo taaki vaakya ka
     # "kya hua?? batao" na phanse; "~5" lagbhag wala pehle hat chuka
     # hai, isliye "~" ke baad shabd/bracket ho tabhi bitwise not.
+    # Optional call/index mein bracket bachte the:
+    # func?.() "func optional chain ()", func?.(x, y)
+    # "optional chain (x, y)", obj?.['key'] mein quote
+    # prime banta tha. ?. ke turant baad wala call/index
+    # pehle shabdon mein bolo (ek star nested bracket
+    # samet); obj?.method() / obj?.name aam optional
+    # chain hi rahen, ternary a ? b : c nahi phansta.
+    text = re.sub(r"(?<=[\w)\]])\?\.\(\s*\)",
+                  " optional call", text)
+    text = re.sub(r"(?<=[\w)\]])\?\.\(\s*"
+                  r"((?:[^()\n]|\([^()\n]*\))+?)\s*\)",
+                  r" optional call of \1", text)
+    text = re.sub(r"(?<=[\w)\]])\?\.\[\s*['\"]?([^'\"\]\n]+?)"
+                  r"['\"]?\s*\]",
+                  r" optional index \1", text)
     text = re.sub(r"(?<=[\w)\]])\?\.(?=[A-Za-z_(\[])", " optional chain ", text)
     text = re.sub(r"(?<=\w)\?\?(?=\w)", " nullish coalescing ", text)
     text = re.sub(r"(?<=[\w)\]]) \?\? (?=[\w(\[\"'])",
@@ -8236,6 +8830,18 @@ def _clean_for_speech(text):
     # Number system literals shabdon mein: 0xFF / 0b1010 / 0o17
     # professor akshar-akshar bolta tha, aur 0X1A ka A ampere ban
     # jata tha. Binary/octal ank alag-alag bolo, poora number nahi.
+    # Label pehle se likha ho ("hex 0x1F", "binary 0b1010",
+    # "octal: 0o17") to "hex hex" dohra banta tha; tab likha
+    # label hi rakho, vistaar wala shabd mat jodo.
+    text = re.sub(r"\b(hexadecimal|hex)(\s*:?\s*)0[xX]([0-9A-Fa-f]+)\b",
+                  lambda m: m.group(1) + " "
+                  + ", ".join(m.group(3).upper()), text, flags=re.I)
+    text = re.sub(r"\b(binary)(\s*:?\s*)0[bB]([01]+)\b",
+                  lambda m: m.group(1) + " "
+                  + " ".join(m.group(3)), text, flags=re.I)
+    text = re.sub(r"\b(octal)(\s*:?\s*)0[oO]([0-7]+)\b",
+                  lambda m: m.group(1) + " "
+                  + " ".join(m.group(3)), text, flags=re.I)
     text = re.sub(r"\b0[xX]([0-9A-Fa-f]+)\b",
                   lambda m: "hex " + ", ".join(m.group(1).upper()), text)
     text = re.sub(r"\b0[bB]([01]+)\b",
@@ -8354,9 +8960,11 @@ def _clean_for_speech(text):
     # bhi kholo, warna "i dot e" banta tha. Sirf abbr ho to
     # purana vistaar: i.e./viz. = matlab, e.g. = for example.
     _matlab_shabd = r"(?:matlab|arthaath|arthat|that\s+is)"
+    # Akela "example" bhi: "e.g. example dekho" /
+    # "example e.g. dekho" "for example example" bante the.
     _example_shabd = (r"(?:for\s+example|for\s+instance|"
                       r"jaise\s+ki|jaise|example\s+ke\s+taur\s+par|"
-                      r"udaharan\s+ke\s+taur\s+par|udaharan)")
+                      r"udaharan\s+ke\s+taur\s+par|udaharan|example)")
     text = re.sub(r"\b(?:i\.e|viz)\.?\s*[,:\s]\s*(" + _matlab_shabd +
                   r")\b", r"\1", text, flags=re.I)
     text = re.sub(r"\b(" + _matlab_shabd +
@@ -8533,6 +9141,24 @@ def _clean_for_speech(text):
                   r"Question Number \1", text, flags=re.I)
     text = re.sub(r"\bQ(?:\.\s*|\s+)No\.?(?=\s|$)",
                   "Question Number", text, flags=re.I)
+    # Label ke baad wala Qn dohra bolta tha: Question Q1
+    # "Question Question 1", Question number Q1, Sawal Q3
+    # "Sawal Question 3", prashn Q4, Q.No. Q1 "Question
+    # Number Question 1", Question Q1-Q5 bhi. Label pehle
+    # se likha hai to sirf ank bolo. "The question is Q1"
+    # mein beech mein "is" hai, nahi phansta; Chapter Q1
+    # aur labels wali list vaise hi rehti hai.
+    text = re.sub(
+        r"\b(Question|question|Sawal|sawal|Prashna|prashna|"
+        r"Prashn|prashn)(\s+(?i:number|no\.?))?\s+"
+        r"(?:Question\s+|Q\.?\s*)(\d+)",
+        lambda m: m.group(1) + (m.group(2) or "") + " "
+        + m.group(3), text)
+    # Range ke baad likha tak dohra bolta tha: Q1..Q5 tak
+    # "Question 1 se Question 5 tak tak", 1..10 tak bhi.
+    # Sirf ank ke baad wala tak tak ek karo, aam "ghar tak
+    # tak gaya" nahi phansta.
+    text = re.sub(r"(\d\s+)tak tak\b", r"\1tak", text)
     text = re.sub(r"\bPh\.?\s+No\.?(?=\s|$)", "Phone Number", text,
                   flags=re.I)
     text = re.sub(r"\bMob\.?\s+No\.?(?=\s|$)", "Mobile Number", text,
@@ -8774,7 +9400,10 @@ def _clean_for_speech(text):
     # schedule, recd. received, reqd. required, mfg.
     # manufacturing, opp. opposite, extn. extension, mob. ank se
     # pehle mobile.
-    text = re.sub(r"\blib\.", "library", text, flags=re.I)
+    # B.Lib./M.Lib. degree hai, library nahi — use chhodo,
+    # degree wala niyam neeche use "B Lib" bolega.
+    text = re.sub(r"(?<![BM]\.)\blib\.", "library", text,
+                  flags=re.I)
     text = re.sub(r"\bbldg\.", "building", text, flags=re.I)
     text = re.sub(r"\bblk\.(?=\s*[\dA-Z])", "block", text,
                   flags=re.I)
@@ -9935,7 +10564,8 @@ def _clean_for_speech(text):
                   r"\1 C A", text)
     text = re.sub(r"\b([BM])\.?\s*B\.?\s*A\.?(?=$|[\s,;:)\]])",
                   r"\1 B A", text)
-    text = re.sub(r"\bM\.?\s*Phil\.?(?=$|[\s,;:)\]])", "M Phil", text)
+    text = re.sub(r"\b([DM])(?:\.Phil|Phil)\.?(?=$|[\s,;:)\]])",
+                  r"\1 Phil", text)
     text = re.sub(r"\b([BDM])\.?\s*Pharm(?:a)?\.?(?=$|[\s,;:)\]])",
                   r"\1 Pharma", text)
     # Bache degree/course naam bhi akshar-akshar ya saaf roop mein:
@@ -9946,10 +10576,29 @@ def _clean_for_speech(text):
     for _deg in ("MBBS", "BAMS", "BHMS", "BUMS", "BNYS", "BMLT",
                  "DMLT", "BJMC", "MJMC", "BTTM", "DELED", "BDS",
                  "LLM", "BFA", "MFA", "BSW", "MSW", "BPT", "MPT",
-                 "ANM", "GNM", "ITI", "BHM", "BTC"):
+                 "ANM", "GNM", "ITI", "BHM", "BTC", "PGDCA",
+                 "PGDM", "ADCA", "DCA", "CCC"):
         text = re.sub(r"\b" + _deg + r"\b", " ".join(_deg), text)
-    text = re.sub(r"\b([BD])\.?\s*El\.?\s*Ed\.?(?=$|[\s,;:)\]])",
+    text = re.sub(r"\b([BDM])\.?\s*El\.?\s*Ed\.?(?=$|[\s,;:)\]])",
                   r"\1 El Ed", text)
+    # Bache dotted degree roop jinmein "dot" bola jata tha:
+    # LL.M., M.Arch, B.Hons/M.Hons, B.Lib.I.Sc/M.Lib.I.Sc,
+    # M.V.Sc, B.A.M.S. jaise bindu wale akshar, M.Ch. aur
+    # B.Ed./M.Ed. ke aakhir wala bindu. Sirf chipka roop
+    # (B.Hons) pakdo, taaki "D. Phil naam" / "M. Arch naam"
+    # jaise initial + naam na phansein.
+    text = re.sub(r"\b([BM])(?:\.Lib|Lib)\.?\s*I\.?\s*Sc\.?"
+                  r"(?=$|[\s,;:)\]])", r"\1 Lib I S C", text)
+    for _deg in ("BAMS", "BHMS", "BUMS", "BNYS", "BMLT", "DMLT",
+                 "BJMC", "MJMC", "MBBS", "BDS", "MDS"):
+        text = re.sub(r"\b" + r"\.?".join(_deg) + r"\.?"
+                      r"(?=$|[\s,;:)\]])", " ".join(_deg), text)
+    text = re.sub(r"\b([BM])(?:\.Hons|Hons)\.?(?=$|[\s,;:)\]])",
+                  r"\1 Hons", text)
+    text = re.sub(r"\bM(?:\.Ch|Ch)\.?(?=$|[\s,;:)\]])",
+                  "M Ch", text)
+    text = re.sub(r"\b([BM])(?:\.Ed|Ed)\.?(?=$|[\s,;:)\]])",
+                  r"\1 Ed", text)
     text = re.sub(r"\b([BM])\.?\s*P\.?\s*Ed\.?(?=$|[\s,;:)\]])",
                   r"\1 P Ed", text)
     text = re.sub(r"\b([BM])\.?\s*Des\.?(?=$|[\s,;:)\]])",
@@ -9960,10 +10609,12 @@ def _clean_for_speech(text):
                   r"\1 Lib", text)
     text = re.sub(r"\b([BM])\.?\s*Optometry\.?(?=$|[\s,;:)\]])",
                   r"\1 Optometry", text)
-    text = re.sub(r"\bB\.?\s*V\.?\s*Sc\.?(?=$|[\s,;:)\]])",
-                  "B V S C", text)
-    text = re.sub(r"\bB\.?\s*Arch\.?(?=$|[\s,;:)\]])", "B Arch", text)
-    text = re.sub(r"\bLL\.?\s*B\.?(?=$|[\s,;:)\]])", "L L B", text)
+    text = re.sub(r"\b([BM])\.?\s*V\.?\s*Sc\.?(?=$|[\s,;:)\]])",
+                  r"\1 V S C", text)
+    text = re.sub(r"\b([BM])(?:\.Arch|Arch)\.?(?=$|[\s,;:)\]])",
+                  r"\1 Arch", text)
+    text = re.sub(r"\bLL\.?\s*([BM])\.?(?=$|[\s,;:)\]])",
+                  r"L L \1", text)
     text = re.sub(r"\bM\.?\s*D\.?(?=$|[\s,;:)\]])", "M D", text)
     text = re.sub(r"\bPh\.?\s*D\.?(?=$|[\s,;:)\]])", "P H D", text)
     text = re.sub(r"\b([BM])\.?\s*Tech\.?(?=$|[\s,;:)\]])",
@@ -10826,6 +11477,67 @@ def _clean_for_speech(text):
     text = text.replace("<", " chhota hai ").replace(">", " bada hai ")
     text = text.replace("/", " by ").replace("|", " ya ")
     text = text.replace("@", " at ")
+    # Prose wala spaced hyphen minus nahi hai: "Note - important
+    # hai", "Chapter 1 - Introduction", "Delhi - Mumbai train",
+    # "Dhyaan do - ye important hai" mein neeche wala niyam
+    # "minus" bol deta tha, "Note: - important" aur aakhir wala
+    # "Hello Professor -" vaise ke vaise bachte the. Sirf pakke
+    # prose sandarbh mein comma karo: label shabd, label+ank ke
+    # baad bada akshar, dono taraf bade akshar wale naam, ya
+    # aas-paas Hindi prose shabd. Asal ghataav x - y, 5 - 3,
+    # total - tax, a - b - c, Range 5 - 10 nahi phansta.
+    text = re.sub(r"(?<=:) - (?=\S)", " ", text)
+    text = re.sub(r"(?<=\S) -(?=\s*(?:[.!?]|$))", "", text,
+                  flags=re.M)
+
+    def _prose_dash_repl(m):
+        _before = m.string[max(0, m.start() - 48):m.start()]
+        _after = m.string[m.end():m.end() + 48]
+        _bw = re.findall(r"[A-Za-z]+|\d+[A-Za-z]?", _before)
+        _aw = re.findall(r"[A-Za-z]+|\d+[A-Za-z]?", _after)
+        if not _bw or not _aw:
+            return m.group(0)
+        _last, _first = _bw[-1], _aw[0]
+        _seg = re.split(r"[.!?\n]", _after, maxsplit=1)[0]
+        if re.search(r"\b(barabar|plus|guna|bhaag)\b|=", _seg):
+            return m.group(0)
+        if re.search(r"\b(chapter|unit|lesson|part|section|"
+                     r"topic|lecture|class|question|step|phase|"
+                     r"level)\s+\d+[A-Za-z]?$", _before, re.I) \
+                and _first[:1].isupper():
+            return ", "
+        if len(_last) == 1 or len(_first) == 1 \
+                or _last[0].isdigit() or _first[0].isdigit():
+            # CPU - RAM - ROM: phaila hua sankshipt naam
+            # (C P U) ke baad bade akshar wala naam ho to
+            # soochi wala dash hai, ghataav nahi.
+            if re.search(r"(?:\b[A-Z] )+[A-Z]$", _before) \
+                    and re.fullmatch(r"[A-Z]{2,}", _first):
+                return ", "
+            return m.group(0)
+        if _last.lower() in (
+                "note", "tip", "warning", "example", "result",
+                "input", "output", "hello", "summary", "dhyaan",
+                "yaad", "definition", "meaning", "do", "karo",
+                "samjho", "dekho", "suno", "rakho"):
+            return ", "
+        if _first.lower() in (
+                "ye", "yeh", "is", "us", "ab", "phir", "toh",
+                "matlab", "kyunki", "lekin", "aur"):
+            return ", "
+        if _last[:1].isupper() and _first[:1].isupper():
+            return ", "
+        if _last.lower() not in (
+                "total", "price", "cost", "marks", "score",
+                "sum", "amount", "balance", "income", "expense",
+                "profit", "loss") and any(
+                w.lower() in ("hai", "hain", "ho", "gaya",
+                              "gayi", "karo", "samjho", "padho")
+                for w in _aw[1:5]):
+            return ", "
+        return m.group(0)
+
+    text = re.sub(r"(?<=\S) - (?=\S)", _prose_dash_repl, text)
     # Minus chinh shabdon mein: plus/barabar/guna pehle se shabdon
     # mein hain, par "-" vaise hi reh jata tha (x - y, x = -5,
     # temp -10 degree). Spaces wala ghataav, shuruaat/operator ke
@@ -12616,10 +13328,20 @@ def _clean_for_speech(text):
     # tha. Sirf jaane-pehchane decorator naam ya def/class se
     # pehle wala at badlo; email ram at gmail aur meet at 5
     # nahi phanste.
+    # Label pehle se likha ho ("decorator @property hai") to
+    # "decorator decorator property" dohra banta tha; tab
+    # likha label hi rakho, vistaar wala shabd mat jodo.
+    text = re.sub(
+        r"\b(decorator\s+)at (staticmethod|classmethod|property|"
+        r"override|abstractmethod|dataclass|fixture|"
+        r"login_required)\b",
+        r"\1\2", text)
     text = re.sub(
         r"\bat (staticmethod|classmethod|property|override|"
         r"abstractmethod|dataclass|fixture|login_required)\b",
         r"decorator \1", text)
+    text = re.sub(r"\b(decorator\s+)at ([A-Za-z_][\w ]*?) "
+                  r"(?=(?:def|class)\b)", r"\1\2 ", text)
     text = re.sub(r"\bat ([A-Za-z_][\w ]*?) (?=(?:def|class)\b)",
                   r"decorator \1 ", text)
     # Type annotation colon ko "type" bolo (age: int = 20,
@@ -12918,6 +13640,21 @@ def _clean_for_speech(text):
                   r"limit \1, \2 tends to infinity, ", text)
     text = re.sub(r"\blim\s+([nkm])(?=\s|$)",
                   r"limit, \1 tends to infinity, ", text)
+    # Em/en dash aur Greek akshar ke baad "space-comma"
+    # bachta tha: "Wait — what" -> "Wait , what",
+    # "mu , sigma", "alpha , beta"; dash shuruaat/aakhir
+    # mein ho to latka comma (", Hello Professor",
+    # "Hello Professor ,"), do dash/ellipsis+dash par
+    # dohra comma ("Wait, , socho") aur "Note: , important"
+    # bhi. Aakhri safai mein viram-chinh shabd se chipka
+    # rakho, dohra/latka comma hatao. Sahi comma, ratio
+    # 3:2, samay 10:30, Class 10A nahi phanste.
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    text = re.sub(r",(?:\s*,)+", ",", text)
+    text = re.sub(r"([:;])\s*,\s*", r"\1 ", text)
+    text = re.sub(r",\s*([.!?;:])", r"\1", text)
+    text = re.sub(r"^[\s,;:]+", "", text)
+    text = re.sub(r"[\s,;:]+$", "", text)
     return " ".join(text.split())
 
 
